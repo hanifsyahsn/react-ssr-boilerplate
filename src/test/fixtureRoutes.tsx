@@ -19,6 +19,12 @@ BrokenData.fetchData = async () => {
 };
 
 const Secret: PageComponent = () => <p>secret page</p>;
+
+// A protected page that loads data on the server: must only run for a confirmed user.
+const SecretData: PageComponent = () => <p>secret data page</p>;
+SecretData.fetchData = async (store) => {
+    store.dispatch(fetchAbout({ about: { salary: "confidential" } }));
+};
 const Fallback: PageComponent = () => <p>fallback</p>;
 
 // Records that the server ran fetchData, so tests can tell which route matched.
@@ -32,6 +38,7 @@ export const routes: AppRoute[] = [
     { path: "/crash", component: Crash },
     { path: "/broken-data", component: BrokenData },
     { path: "/secret", component: Secret, protected: true },
+    { path: "/secret-data", component: SecretData, protected: true },
     { path: "/café", component: Cafe },
     { path: "*", component: Fallback },
 ];

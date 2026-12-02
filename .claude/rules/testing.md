@@ -18,11 +18,11 @@ CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on eve
 **Helpers (`src/test/`):**
 - `renderWithProviders(ui, { store, route, path })`: renders inside Router + Redux + Loading like the real app; returns `location()` to assert navigation.
 - `makeStore()`, `authenticated`, `checking`, `TEST_USER`: seed state.
-- `setupMswServer()`, `server`, `API`, `apiError()` (`mswServer.ts`): fake backend mirroring the mock auth contract.
-- `testApp(overrides)`: the real Express app (`createApp`) with no auth latency and live reload off; `preloadedState(html)` reads the state out of SSR HTML.
+- `setupMswServer()`, `server`, `API`, `apiError(status, code, detail)`, `userDocument()`, `meResponse()` (`mswServer.ts`): fake backend following the backend's session contract (JSON:API, 401 `code`, `GET /api/me`).
+- `testApp(overrides)`: the real Express app (`createApp`) with the mock session endpoints on (`mockAuth: true`, no latency) and live reload off; pass `mockAuth: false` + `apiBaseUrl` of a fake backend started on port 0 to test the real contract. `VALID_ACCESS` / `EXPIRED_ACCESS`: mock access cookies. `preloadedState(html)` reads the state out of SSR HTML.
 - `fixtureRoutes.tsx`: fake route table, swapped in with `vi.mock("../routes", () => import("../test/fixtureRoutes"))` to test the server's page contract.
 
 **Layers:**
 - Unit: reducers/thunks, `authApi`, axios 401-refresh interceptor, live reload config/script/endpoint.
 - Component: pages, `PrivateRoute`, `Loading`.
-- Integration: `LoginPage` → thunk → axios → MSW; `App` with the real route table; `src/server/app*.test.ts` (SSR, auth, redirects, proxy, static, via supertest); `src/client/index.test.tsx` hydrates real server HTML with the real client entry and fails on a hydration mismatch (checks the server's DOM nodes survive, since React 19 reports mismatches via `reportError`, not `console.error`).
+- Integration: `LoginPage` → thunk → axios → MSW; `App` with the real route table; `src/server/app*.test.ts` (SSR, auth, redirects, proxy, static, via supertest); `src/server/resumeSession.test.ts` (AD-25: resume flow, loop guard, session-end codes, safe `next`, mock and real contract); `src/client/index.test.tsx` hydrates real server HTML with the real client entry and fails on a hydration mismatch (checks the server's DOM nodes survive, since React 19 reports mismatches via `reportError`, not `console.error`).

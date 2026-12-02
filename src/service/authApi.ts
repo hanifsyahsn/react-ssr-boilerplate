@@ -1,6 +1,6 @@
-import axios from "axios";
 import api from "./api";
-import type { JsonApiDataResponse, JsonApiErrorResponse, User, UserAttributes } from "../types/auth";
+import { firstApiError } from "./session";
+import type { JsonApiDataResponse, User, UserAttributes } from "../types/auth";
 
 export interface Credentials {
     email: string;
@@ -8,37 +8,34 @@ export interface Credentials {
 }
 
 function toErrorMessage(err: unknown, fallback: string): string {
-    if (axios.isAxiosError<JsonApiErrorResponse>(err)) {
-        const apiError = err.response?.data?.errors?.[0];
-        if (apiError) {
-            return apiError.detail || apiError.title;
-        }
-    }
-    return fallback;
+    const apiError = firstApiError(err);
+    return apiError ? apiError.detail || apiError.title : fallback;
 }
 
-export async function login(credentials: Credentials): Promise<void> {
+function toUser({ data }: JsonApiDataResponse<UserAttributes>): User {
+    const { email, name, role } = data.attributes;
+    return { id: data.id, email, name, role };
+}
+
+/** Logs in (the backend sets the session cookies) and returns the account. */
+export async function login(credentials: Credentials): Promise<User> {
     try {
-        await api.post("/auth/login", credentials);
+        const { data } = await api.post<JsonApiDataResponse<UserAttributes>>("/auth/login", {
+            data: { type: "sessions", attributes: credentials },
+        });
+        return toUser(data);
     } catch (err) {
         throw new Error(toErrorMessage(err, "Failed to log in"));
     }
 }
 
+/** The caller's own account, read live (the role may be newer than at login). */
 export async function fetchMe(): Promise<User> {
     try {
-        const { data } = await api.get<JsonApiDataResponse<UserAttributes>>("/auth/me");
-        return { id: data.data.id, ...data.data.attributes };
+        const { data } = await api.get<JsonApiDataResponse<UserAttributes>>("/me");
+        return toUser(data);
     } catch (err) {
         throw new Error(toErrorMessage(err, "Failed to load current user"));
-    }
-}
-
-export async function refresh(): Promise<void> {
-    try {
-        await api.post("/auth/refresh");
-    } catch (err) {
-        throw new Error(toErrorMessage(err, "Failed to refresh session"));
     }
 }
 

@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { preloadedState, testApp } from "../test/testApp";
+import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
 // Server contract for pages, tested with purpose-built routes (src/test/fixtureRoutes.tsx)
 // instead of the real route table: context.url redirects, crashing pages, protected pages.
 
 vi.mock("../routes", () => import("../test/fixtureRoutes"));
+
+/** The marker the resume route sets: the next page whose token is still rejected renders CHECKING. */
+const RESUMED = "app-resumed=1";
 
 describe("SSR page contract", () => {
     it("answers with a temporary 302 to context.url when a page sets it during render", async () => {
@@ -30,7 +33,7 @@ describe("SSR page contract", () => {
     });
 
     it("renders a protected page for a logged-in visitor", async () => {
-        const res = await request(testApp()).get("/secret").set("Cookie", "access_token=abc");
+        const res = await request(testApp()).get("/secret").set("Cookie", VALID_ACCESS);
         expect(res.status).toBe(200);
         expect(res.text).toContain("secret page");
     });
@@ -40,6 +43,46 @@ describe("SSR page contract", () => {
         expect(res.status).toBe(302); // not 301: browsers would cache it and keep bouncing after login
         expect(res.headers.location).toBe("/auth/login");
         expect(res.text).not.toContain("secret page");
+    });
+
+    it("sends a protected page with an expired access token to the server-side resume first, not to login", async () => {
+        const res = await request(testApp()).get("/secret").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/api/auth/resume?next=%2Fsecret");
+    });
+
+    it("renders a protected page (no redirect) while the session is CHECKING right after a resume: the browser decides", async () => {
+        const res = await request(testApp())
+            .get("/secret")
+            .set("Accept", "text/html")
+            .set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
+        expect(res.status).toBe(200);
+        expect(preloadedState(res.text).data.auth.status).toBe("CHECKING");
+        expect(res.text).not.toContain("secret page"); // PrivateRoute renders nothing until the check is done
+    });
+
+    it("does not load a protected page's server data while the session is CHECKING (a forged cookie gets there too)", async () => {
+        const res = await request(testApp())
+            .get("/secret-data")
+            .set("Accept", "text/html")
+            .set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
+        expect(res.status).toBe(200);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(preloadedState(res.text).data.about).toEqual({});
+        expect(res.text).not.toContain("confidential");
+    });
+
+    it("does not redirect or load a protected page's server data for a non-HTML request with an expired access token", async () => {
+        const res = await request(testApp()).get("/secret-data").set("Accept", "*/*").set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(200);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(preloadedState(res.text).data.about).toEqual({});
+        expect(res.text).not.toContain("confidential");
+    });
+
+    it("loads a protected page's server data for a confirmed user", async () => {
+        const res = await request(testApp()).get("/secret-data").set("Cookie", VALID_ACCESS);
+        expect(preloadedState(res.text).data.about).toEqual({ salary: "confidential" });
     });
 
     it("matches the route for a percent-encoded path, like React Router does on the client", async () => {

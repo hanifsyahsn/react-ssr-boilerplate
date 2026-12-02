@@ -4,113 +4,138 @@ import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
-import { testApp } from "../test/testApp";
+import { mockMe } from "./mockAuth";
+import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 
+// The mock (MOCK_AUTH=true) must behave like the backend's session contract,
+// so the app works the same with or without the real API.
 const app = testApp();
-const VALID = { email: "demo@example.com", password: "password123" };
+const JSON_API = "application/vnd.api+json";
+const credentials = (email: string, password: string) => ({ data: { type: "sessions", attributes: { email, password } } });
+const VALID = credentials("demo@example.com", "password123");
 
-function cookieNames(res: request.Response): Record<string, string> {
+function cookieMap(res: request.Response): Record<string, string> {
     const raw = ([] as string[]).concat(res.headers["set-cookie"] ?? []);
     return Object.fromEntries(raw.map((c) => [c.split("=")[0], c]));
 }
 
-describe("POST /api/auth/login", () => {
-    it("sets httpOnly access and refresh cookies for valid credentials", async () => {
-        const res = await request(app).post("/api/auth/login").send(VALID);
+const login = () => request(app).post("/api/auth/login").set("Content-Type", JSON_API).send(JSON.stringify(VALID));
+
+describe("mock POST /api/auth/login", () => {
+    it("sets both session cookies like the backend: HttpOnly, Lax, living as long as the session", async () => {
+        const res = await login();
 
         expect(res.status).toBe(200);
-        const cookies = cookieNames(res);
-        expect(cookies.access_token).toMatch(/HttpOnly/);
-        expect(cookies.access_token).toMatch(/SameSite=Lax/);
-        expect(cookies.access_token).toMatch(/Max-Age=900;/); // 15 minutes
-        expect(cookies.refresh_token).toMatch(/HttpOnly/);
-        expect(cookies.refresh_token).toMatch(/Max-Age=604800;/); // 7 days
+        const cookies = cookieMap(res);
+        expect(cookies["app-access-token"]).toMatch(/HttpOnly/);
+        expect(cookies["app-access-token"]).toMatch(/SameSite=Lax/);
+        expect(cookies["app-access-token"]).toMatch(/Path=\//);
+        expect(cookies["app-access-token"]).toMatch(/Max-Age=604800;/); // the cookie: 7 days, not the token's 15 min
+        expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth/); // SSR page requests never see it
+        expect(cookies["app-refresh-token"]).toMatch(/Max-Age=604800;/);
     });
 
-    it("never exposes token values in the response body", async () => {
+    it("answers with the account as a JSON:API users resource", async () => {
+        const res = await login();
+        expect(res.body).toEqual({
+            data: { type: "users", id: "1", attributes: { email: "demo@example.com", name: "Demo User", role: "user" } },
+        });
+    });
+
+    it("accepts a plain application/json body too", async () => {
         const res = await request(app).post("/api/auth/login").send(VALID);
-        expect(res.text).not.toMatch(/dummy-/);
+        expect(res.status).toBe(200);
     });
 
     it.each([
-        ["wrong password", { email: VALID.email, password: "nope" }],
-        ["unknown email", { email: "x@y.z", password: VALID.password }],
+        ["wrong password", credentials("demo@example.com", "nope")],
+        ["unknown email", credentials("x@y.z", "password123")],
         ["empty body", {}],
-    ])("rejects %s with a JSON:API 401 and no cookies", async (_case, body) => {
-        const res = await request(app).post("/api/auth/login").send(body);
+    ])("rejects %s with a 401 `unauthorized` and no cookies", async (_case, body) => {
+        const res = await request(app).post("/api/auth/login").set("Content-Type", JSON_API).send(JSON.stringify(body));
 
         expect(res.status).toBe(401);
-        expect(res.body).toEqual({
-            errors: [{ status: "401", title: "Unauthorized", detail: "Invalid email or password" }],
-        });
+        expect(res.body.errors[0]).toMatchObject({ code: "unauthorized", detail: "The email or password is incorrect." });
         expect(res.headers["set-cookie"]).toBeUndefined();
     });
-
-    it("rejects a request without a JSON body", async () => {
-        const res = await request(app).post("/api/auth/login");
-        expect(res.status).toBe(401);
-    });
 });
 
-describe("POST /api/auth/refresh", () => {
-    it("rotates both cookies when a refresh token is present (sliding session)", async () => {
-        const res = await request(app).post("/api/auth/refresh").set("Cookie", "refresh_token=abc");
+describe("mock POST /api/auth/refresh", () => {
+    it("rotates both cookies when the refresh cookie is valid", async () => {
+        const res = await request(app).post("/api/auth/refresh").set("Cookie", "app-refresh-token=mock-refresh.1");
         expect(res.status).toBe(200);
-        expect(Object.keys(cookieNames(res)).sort()).toEqual(["access_token", "refresh_token"]);
+        expect(Object.keys(cookieMap(res)).sort()).toEqual(["app-access-token", "app-refresh-token"]);
     });
 
-    it("returns 401 without a refresh token", async () => {
-        const res = await request(app).post("/api/auth/refresh");
+    it.each([
+        ["no refresh cookie", ""],
+        ["an unknown refresh token", "app-refresh-token=forged"],
+    ])("answers %s with 401 `session_expired` and clears both cookies", async (_case, cookie) => {
+        const res = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+
         expect(res.status).toBe(401);
-        expect(res.body.errors[0].detail).toBe("Missing or expired refresh token");
+        expect(res.body.errors[0].code).toBe("session_expired");
+        const cookies = cookieMap(res);
+        expect(cookies["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
+        expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth.*Expires=Thu, 01 Jan 1970|Expires=Thu, 01 Jan 1970.*Path=\/api\/auth/);
     });
 });
 
-describe("GET /api/auth/me", () => {
-    it("returns the user as a JSON:API resource for a valid session", async () => {
-        const res = await request(app).get("/api/auth/me").set("Cookie", "access_token=abc");
+describe("mock GET /api/me", () => {
+    it("returns the user while the access token is valid", async () => {
+        const res = await request(app).get("/api/me").set("Cookie", VALID_ACCESS);
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({
-            data: { type: "users", id: "1", attributes: { email: "demo@example.com", name: "Demo User" } },
-        });
+        expect(res.body.data).toMatchObject({ type: "users", id: "1", attributes: { role: "user" } });
     });
 
-    it("returns 401 without a session", async () => {
-        const res = await request(app).get("/api/auth/me");
+    it("answers 401 `unauthorized` when the token inside the cookie has expired", async () => {
+        const res = await request(app).get("/api/me").set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(401);
-        expect(res.body.errors[0].detail).toBe("Not authenticated");
+        expect(res.body.errors[0].code).toBe("unauthorized");
+    });
+
+    it("answers 401 `unauthorized` without a session", async () => {
+        const res = await request(app).get("/api/me");
+        expect(res.status).toBe(401);
+        expect(res.body.errors[0].code).toBe("unauthorized");
+    });
+
+    it("rejects a forged token", () => {
+        expect(mockMe("not-a-mock-token").status).toBe(401);
     });
 });
 
-describe("POST /api/auth/logout", () => {
-    it("clears both session cookies", async () => {
-        const res = await request(app).post("/api/auth/logout").set("Cookie", "access_token=a; refresh_token=b");
-        expect(res.status).toBe(200);
-        const cookies = cookieNames(res);
-        expect(cookies.access_token).toMatch(/Expires=Thu, 01 Jan 1970/);
-        expect(cookies.refresh_token).toMatch(/Expires=Thu, 01 Jan 1970/);
+describe("mock POST /api/auth/logout", () => {
+    it("answers 204 and clears both session cookies", async () => {
+        const res = await request(app).post("/api/auth/logout").set("Cookie", `${VALID_ACCESS}; app-refresh-token=mock-refresh.1`);
+        expect(res.status).toBe(204);
+        const cookies = cookieMap(res);
+        expect(cookies["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
+        expect(cookies["app-refresh-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
     });
 });
 
-describe("full session flow", () => {
-    it("login -> me -> logout -> me is rejected", async () => {
+describe("mock: full session flow", () => {
+    it("login -> me -> refresh -> me -> logout -> me is rejected", async () => {
         const agent = request.agent(app);
 
         await agent.post("/api/auth/login").send(VALID).expect(200);
-        await agent.get("/api/auth/me").expect(200);
-        await agent.post("/api/auth/logout").expect(200);
-        await agent.get("/api/auth/me").expect(401);
+        await agent.get("/api/me").expect(200);
+        await agent.post("/api/auth/refresh").expect(200); // the refresh cookie (path /api/auth) is sent here
+        await agent.get("/api/me").expect(200);
+        await agent.post("/api/auth/logout").expect(204);
+        await agent.get("/api/me").expect(401);
     });
 });
 
 describe("mock latency", () => {
     it(`waits ${MOCK_LATENCY_MS}ms by default before answering, like a real network call`, async () => {
-        const mini = express().use(cookieParser(), express.json(), createAuthRouter());
+        const mini = express().use(cookieParser(), createAuthRouter());
         const started = performance.now();
 
         const res = await request(mini).post("/auth/logout");
 
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(204);
         expect(performance.now() - started).toBeGreaterThanOrEqual(MOCK_LATENCY_MS - 20);
     });
 });

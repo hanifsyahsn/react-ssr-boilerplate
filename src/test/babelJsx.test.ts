@@ -23,5 +23,6 @@ describe("webpack's Babel config", () => {
 
         expect(out).toContain("react/jsx-runtime");
         expect(out).not.toContain("React.createElement");
-    });
+        // Loads Babel and its presets from cold: ~2 s alone, past 5 s when every test file runs in parallel.
+    }, 30_000);
 });

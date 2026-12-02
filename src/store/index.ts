@@ -13,6 +13,8 @@ export interface DataState {
     items: unknown[];
     about: Record<string, unknown>;
     auth: AuthState;
+    /** Why the session ended, shown on the login page (e.g. "Your account is no longer active."). */
+    authNotice: string | null;
     error: string | null;
 }
 
@@ -23,6 +25,7 @@ const initialState: DataState = {
         user: null,
         status: AuthEnums.CHECKING,
     },
+    authNotice: null,
     error: null,
 };
 
@@ -36,10 +39,19 @@ const dataSlice = createSlice({
         setAuthUser: (state, action: PayloadAction<{ user: User }>) => {
             state.auth.user = action.payload.user;
             state.auth.status = AuthEnums.AUTHENTICATED;
+            state.authNotice = null;
         },
+        /** Logged out for an ordinary reason (logout, failed login, failed check): no old notice survives. */
         setAuthUnauthenticated: (state) => {
             state.auth.user = null;
             state.auth.status = AuthEnums.UNAUTHENTICATED;
+            state.authNotice = null;
+        },
+        /** The backend ended the session (expired, signed out elsewhere, account deactivated). */
+        sessionEnded: (state, action: PayloadAction<{ notice: string | null }>) => {
+            state.auth.user = null;
+            state.auth.status = AuthEnums.UNAUTHENTICATED;
+            state.authNotice = action.payload.notice;
         },
         fetchAbout: (state, action: PayloadAction<{ about: Record<string, unknown> }>) => {
             state.about = action.payload.about;
@@ -53,6 +65,7 @@ const dataSlice = createSlice({
 export const {
     fetchAbout,
     fetchError,
+    sessionEnded,
     setAuthChecking,
     setAuthUser,
     setAuthUnauthenticated,
@@ -62,14 +75,13 @@ function errorMessage(err: unknown, fallback: string): string {
     return err instanceof Error ? err.message : fallback;
 }
 
-// Login only confirms the session cookie was set - user details always come
-// from a separate `me` call, matching how a real cookie-auth backend works.
+// The backend sets the session cookies and answers with the account, so no
+// separate `me` call is needed right after logging in.
 export const loginThunk = createAsyncThunk<User, Credentials, { rejectValue: string }>(
     "auth/login",
     async (credentials, { dispatch, rejectWithValue }) => {
         try {
-            await authApi.login(credentials);
-            const user = await authApi.fetchMe();
+            const user = await authApi.login(credentials);
             dispatch(setAuthUser({ user }));
             return user;
         } catch (err) {
@@ -85,19 +97,23 @@ export const logoutThunk = createAsyncThunk("auth/logout", async (_: void, { dis
     dispatch(setAuthUnauthenticated());
 });
 
-// Sliding refresh: every call rotates both the access and refresh cookies
-// on the backend, so an active session's expiry keeps pushing forward.
-export const refreshSessionThunk = createAsyncThunk<User, void, { rejectValue: string }>(
-    "auth/refresh",
-    async (_arg, { dispatch, rejectWithValue }) => {
+// The server rendered CHECKING (session cookie present, access token expired):
+// `me` through the API client refreshes once on its 401 and retries. A failed
+// check leaves the user logged out, unless the API client already ended the
+// session itself (that also sets the notice).
+export const checkSessionThunk = createAsyncThunk<User, void, { rejectValue: string }>(
+    "auth/check",
+    async (_arg, { dispatch, getState, rejectWithValue }) => {
         try {
-            await authApi.refresh();
             const user = await authApi.fetchMe();
             dispatch(setAuthUser({ user }));
             return user;
         } catch (err) {
-            dispatch(setAuthUnauthenticated());
-            return rejectWithValue(errorMessage(err, "Session refresh failed"));
+            const { data } = getState() as { data: DataState };
+            if (data.auth.status === AuthEnums.CHECKING) {
+                dispatch(setAuthUnauthenticated());
+            }
+            return rejectWithValue(errorMessage(err, "Session check failed"));
         }
     }
 );

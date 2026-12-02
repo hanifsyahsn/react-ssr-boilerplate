@@ -3,24 +3,45 @@ import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import { match as pathMatch } from "path-to-regexp";
 import { createProxyMiddleware } from "http-proxy-middleware";
-import { createStore, setAuthUnauthenticated, setAuthUser } from "../store";
+import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
 import { routes } from "../routes";
 import { createAuthRouter } from "./authRoutes";
-import { getUserFromAccessToken } from "./mockAuth";
+import { mockMe } from "./mockAuth";
+import { backendMeFetcher, forwardedFor, resolveSsrSession, type MeFetcher } from "./ssrSession";
+import { ACCESS_COOKIE } from "../service/session";
+import {
+    LOGIN_PATH,
+    RESUME_PATH,
+    RESUMED_COOKIE,
+    RESUMED_COOKIE_OPTIONS,
+    backendRefresher,
+    createResumeHandler,
+    isPageNavigation,
+    loginReasonNotice,
+    mockRefresher,
+    resumeUrl,
+} from "./resumeSession";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
 import type { RouteContext } from "../types/routing";
 
 export interface AppConfig {
     isDev: boolean;
-    /** Backend that `/api/*` (except the mock `/api/auth/*`) is proxied to. */
+    /** Backend that `/api/*` is proxied to, path unchanged (`/api/me` → `{apiBaseUrl}/api/me`). */
     apiBaseUrl: string;
     /** Directory with the built client bundle (bundle.js, styles.css). */
     clientDir: string;
     liveReloadMode: LiveReloadMode;
     buildId: string;
+    /**
+     * MOCK_AUTH=true: the session endpoints (`/api/auth/*`, `/api/me`) are served
+     * by the in-process mock and SSR asks the mock, so the app runs without the backend.
+     */
+    mockAuth?: boolean;
     /** Simulated latency of the mock auth endpoints. */
     authLatencyMs?: number;
+    /** How long the server waits for the backend on a page request (`/api/me`, resume's refresh). */
+    ssrMeTimeoutMs?: number;
 }
 
 /**
@@ -36,6 +57,28 @@ function decodedPath(rawPath: string): string {
     }
 }
 
+/**
+ * Which requests the /api proxy forwards. Not the string "/api": that matches by
+ * prefix, so a page like /apiary would be proxied. A path with a `.` or `..`
+ * segment (raw or percent-encoded, e.g. /api/../healthz, /api/%2e%2e/metrics) is
+ * never forwarded: the proxy sends it raw and the backend could resolve it to a
+ * route outside /api. Such a request falls through to the pages (404).
+ */
+export function isApiPath(path: string): boolean {
+    if (path !== "/api" && !path.startsWith("/api/")) return false;
+    let decoded: string;
+    try {
+        decoded = decodeURIComponent(path);
+    } catch {
+        return false;
+    }
+    if (decoded.split(/[/\\]/).some((segment) => segment === "." || segment === "..")) return false;
+    // The FE-only resume route (and any trailing-slash / sub-path variant) is never proxied.
+    const lower = decoded.toLowerCase();
+    if (lower === RESUME_PATH || lower.startsWith(`${RESUME_PATH}/`)) return false;
+    return true;
+}
+
 export function createApp(config: AppConfig): Express {
     const app = express();
     const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev);
@@ -46,34 +89,77 @@ export function createApp(config: AppConfig): Express {
 
     app.use(express.static(config.clientDir));
 
+    // No body parser at app level: the /api proxy must forward request bodies
+    // untouched (a parsed body is a consumed stream). The mock parses per route.
     app.use(cookieParser());
-    app.use(express.json());
 
-    // Dummy auth backend for this boilerplate - intercepts /api/auth/* before
-    // the proxy below forwards everything else to the real API.
-    app.use("/api", createAuthRouter(config.authLatencyMs));
+    // AD-25: server-side refresh for a page whose access token expired. Before
+    // the mock and the proxy: the one /api/auth path that is never forwarded.
+    app.all(
+        RESUME_PATH,
+        createResumeHandler(config.mockAuth ? mockRefresher : backendRefresher(config.apiBaseUrl, config.ssrMeTimeoutMs))
+    );
 
+    if (config.mockAuth) {
+        // Answers the session endpoints before the proxy; every other /api path still goes to the backend.
+        app.use("/api", createAuthRouter(config.authLatencyMs));
+    }
+
+    // Whole /api path forwarded as-is (the backend's routes start with /api),
+    // with X-Forwarded-For / -Host / -Proto so the backend sees the visitor's IP
+    // (it trusts them only from TRUSTED_PROXIES).
     app.use(
-        "/api",
         createProxyMiddleware({
             target: config.apiBaseUrl,
+            pathFilter: isApiPath,
             changeOrigin: true,
+            xfwd: true,
         })
     );
+
+    const meFetcherFor = (req: Request): MeFetcher =>
+        config.mockAuth
+            ? async () => mockMe(req.cookies?.[ACCESS_COOKIE])
+            : backendMeFetcher(
+                  config.apiBaseUrl,
+                  { cookie: req.headers.cookie, forwardedFor: forwardedFor(req), userAgent: req.get("user-agent") },
+                  config.ssrMeTimeoutMs
+              );
 
     app.get(/.*/, async (req: Request, res: Response) => {
         try {
             const store = createStore();
             const context: RouteContext = {};
 
-            // Resolve auth from the session cookie up front so the very first
-            // render (and PrivateRoute) already knows the user's auth status -
-            // no CHECKING flash and no client-side re-fetch of `me` on load.
-            const user = getUserFromAccessToken(req.cookies?.access_token);
-            if (user) {
-                store.dispatch(setAuthUser({ user }));
+            // Resolve the session before the first render (see ssrSession.ts):
+            // a user, a guest, "expired" or "checking".
+            const session = await resolveSsrSession(req.cookies?.[ACCESS_COOKIE], meFetcherFor(req));
+
+            // Expired access token on a page navigation: refresh on the server
+            // first (AD-25), so the HTML comes back already signed in. Right
+            // after a resume (marker cookie) the page renders CHECKING instead:
+            // never a redirect loop, and the browser still gets its own try.
+            if (session.kind === "expired" && isPageNavigation(req) && req.cookies?.[RESUMED_COOKIE] !== "1") {
+                res.set("Cache-Control", "no-store");
+                return res.redirect(302, resumeUrl(req.originalUrl));
+            }
+
+            if (session.kind === "user") {
+                // Signed-in HTML (and clearing the marker cookie) must never be stored by a shared cache.
+                res.set("Cache-Control", "no-store");
+                // The resume worked: drop its marker, so a later expiry resumes again.
+                if (req.cookies?.[RESUMED_COOKIE]) res.clearCookie(RESUMED_COOKIE, RESUMED_COOKIE_OPTIONS);
+                store.dispatch(setAuthUser({ user: session.user }));
+            } else if (session.kind === "guest" && session.notice) {
+                res.set("Cache-Control", "no-store");
+                store.dispatch(sessionEnded({ notice: session.notice }));
+            } else if (session.kind === "guest") {
+                // Sent here by the resume route after the backend ended the session.
+                const notice = req.path === LOGIN_PATH ? loginReasonNotice(req.query.reason) : null;
+                store.dispatch(notice ? sessionEnded({ notice }) : setAuthUnauthenticated());
             } else {
-                store.dispatch(setAuthUnauthenticated());
+                // "checking" / "expired" (non-HTML or just-resumed): depends on the visitor's cookie.
+                res.set("Cache-Control", "no-store");
             }
 
             const path = decodedPath(req.path);
@@ -81,15 +167,19 @@ export function createApp(config: AppConfig): Express {
                 routes.find((r) => r.path !== "*" && pathMatch(r.path)(path)) ||
                 routes.find((r) => r.path === "*");
 
-            // The server already knows the auth status, so a protected page is
-            // never rendered for a logged-out visitor: redirect before render.
+            // A protected page is never rendered for a guest: redirect before
+            // render. "Checking" / "expired" are not a guest: the browser decides after its refresh.
             // 302, not 301: browsers cache a 301 forever, which would keep
             // bouncing the user to the login page even after they log in.
-            if (matchedRoute?.protected && !user) {
-                return res.redirect(302, "/auth/login");
+            if (matchedRoute?.protected && session.kind === "guest") {
+                return res.redirect(302, LOGIN_PATH);
             }
 
-            if (matchedRoute?.component?.fetchData) {
+            // A protected page loads its data only for a confirmed user. While
+            // CHECKING (any cookie, even a forged one, gets there) it renders
+            // without it; the page fetches on the client once the session is confirmed.
+            const mayLoadData = !matchedRoute?.protected || session.kind === "user";
+            if (mayLoadData && matchedRoute?.component?.fetchData) {
                 await matchedRoute.component.fetchData(store);
             }
 

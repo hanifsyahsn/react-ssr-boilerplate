@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
-import About from "./About";
+import About, { ABOUT_URL } from "./About";
 import { createStore } from "../../store";
 import { makeStore, renderWithProviders } from "../../test/render";
 
@@ -20,12 +20,12 @@ describe("About page (client)", () => {
         expect(screen.getByText("from SSR")).toBeInTheDocument();
     });
 
-    it("fetches /api/todos/1 on mount and shows the result (client-side navigation)", async () => {
+    it("fetches the demo data on mount and shows the result (client-side navigation)", async () => {
         const fetchMock = stubFetch(() => jsonResponse({ title: "fresh title" }));
         const { store } = renderWithProviders(<About />);
 
         expect(await screen.findByText("fresh title")).toBeInTheDocument();
-        expect(fetchMock).toHaveBeenCalledWith("/api/todos/1");
+        expect(fetchMock).toHaveBeenCalledWith(ABOUT_URL); // not /api: that path belongs to the backend
         expect(store.getState().data.about).toEqual({ title: "fresh title" });
     });
 

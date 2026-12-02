@@ -14,9 +14,13 @@ const isDev = process.env.NODE_ENV !== "production";
 const { mode: liveReloadMode, warning } = resolveLiveReloadMode(process.env.LIVE_RELOAD, isDev);
 if (warning) console.warn(warning);
 
+const mockAuth = process.env.MOCK_AUTH === "true";
+if (mockAuth) console.warn("MOCK_AUTH=true: session endpoints are served by the in-process mock, not the backend.");
+
 const app = createApp({
     isDev,
     apiBaseUrl: process.env.API_BASE_URL as string,
+    mockAuth,
     clientDir: path.resolve(__dirname, "../../dist/client"),
     liveReloadMode,
     buildId: computeBuildId([

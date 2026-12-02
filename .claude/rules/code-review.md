@@ -12,7 +12,7 @@ Binding for every repo (see `architecture-decisions.md`, AD-23). Reference imple
 ## Flow
 
 - **Reviewer, in this order:**
-  1. Antigravity (agy) with **Opus 5.5**; when agy's Opus quota is out, agy with **Gemini 4 Argon high**. Preferred: an external reviewer keeps the review fully separate from the context that fixes the code.
+  1. Antigravity (agy) with **Gemini 4 Neon**; when agy's Neon quota is out, agy with **Gemini 4 Argon**. Effort per round as below (high for risky areas). Neon since 2026-11-28 (owner's decision); before that Opus 5.5 came first. Preferred: an external reviewer keeps the review fully separate from the context that fixes the code.
   2. **No agy quota at all:** Claude Code's **`/code-review`**, run by the owner in a **fresh session** (not the one that wrote or fixes the code), at `high` for risky areas and `medium` otherwise (never `max`/`ultra` unless the owner asks), never with `--fix` (review only). Same rules: only a/b/c count (other findings become Backlog lines), each needs a scenario + exact code line, and the round is recorded in `REVIEW.md` with `Reviewer: Claude Code /code-review <level>`, then verified, fixed and moved to `history/` the same way. The `.agent/` permission tips below don't apply to it.
 - **The reviewer only reviews.** The only file it may write is `docs/review/REVIEW.md`. **Claude Code** verifies every finding against the code, fills `Claude verdict`, fixes, then moves the round to `docs/review/history/`.
 - **One round per scope.** Round 2 only if round 1 had a/b/c findings, and it checks only those fixes. If `REVIEW.md` is not empty when a round starts, the previous one isn't processed: stop.

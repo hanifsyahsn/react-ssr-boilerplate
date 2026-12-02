@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import LoginPage from "./LoginPage";
 import { AuthEnums } from "../../enums/auth";
-import { API, server, setupMswServer } from "../../test/mswServer";
-import { TEST_USER, renderWithProviders } from "../../test/render";
+import { API, server, setupMswServer, userDocument } from "../../test/mswServer";
+import { TEST_USER, makeStore, renderWithProviders } from "../../test/render";
 
 // Integration: LoginPage -> loginThunk -> authApi -> axios -> (fake) backend.
 setupMswServer();
@@ -41,7 +41,7 @@ describe("Login page", () => {
 
         await submit("demo@example.com", "wrong");
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password");
+        expect(await screen.findByRole("alert")).toHaveTextContent("The email or password is incorrect.");
         expect(location()).toBe("/auth/login");
         expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
     });
@@ -56,7 +56,7 @@ describe("Login page", () => {
 
         await user.click(screen.getByRole("button", { name: "Log in" }));
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password");
+        expect(await screen.findByRole("alert")).toHaveTextContent("The email or password is incorrect.");
         expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
         expect(screen.getByLabelText("Password")).toHaveValue("wrong");
     });
@@ -78,7 +78,7 @@ describe("Login page", () => {
         server.use(
             http.post(`${API}/auth/login`, async () => {
                 await delay(50);
-                return new HttpResponse(null, { status: 200 });
+                return HttpResponse.json(userDocument());
             })
         );
         const { location } = renderWithProviders(<LoginPage />, { route: "/auth/login" });
@@ -90,15 +90,61 @@ describe("Login page", () => {
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
+    it("tells a user whose account was deactivated why they were logged out", () => {
+        renderWithProviders(<LoginPage />, {
+            route: "/auth/login",
+            store: makeStore({ authNotice: "Your account is no longer active." }),
+        });
+        expect(screen.getByRole("alert")).toHaveTextContent("Your account is no longer active.");
+    });
+
+    it("replaces the logged-out notice with the login error when the next attempt fails", async () => {
+        renderWithProviders(<LoginPage />, {
+            route: "/auth/login",
+            store: makeStore({ authNotice: "Your account is no longer active." }),
+        });
+
+        await submit("demo@example.com", "wrong");
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("The email or password is incorrect.");
+        expect(screen.queryByText("Your account is no longer active.")).not.toBeInTheDocument();
+    });
+
+    it("does not bring the old logged-out notice back when the user tries again after a failed attempt", async () => {
+        renderWithProviders(<LoginPage />, {
+            route: "/auth/login",
+            store: makeStore({ authNotice: "Your account is no longer active." }),
+        });
+        await submit("demo@example.com", "wrong");
+        expect(await screen.findByRole("alert")).toHaveTextContent("The email or password is incorrect.");
+
+        server.use(
+            http.post(`${API}/auth/login`, async () => {
+                await delay(100);
+                return HttpResponse.json(userDocument());
+            })
+        );
+        const user = userEvent.setup();
+        await user.clear(screen.getByLabelText("Password"));
+        await user.type(screen.getByLabelText("Password"), "password123");
+        await user.click(screen.getByRole("button", { name: "Log in" }));
+
+        // While the second request runs, the error is cleared and nothing old shows instead.
+        expect(screen.queryByText("Your account is no longer active.")).not.toBeInTheDocument();
+    });
+
     it("clears the previous error when the user tries again", async () => {
         server.use(
             http.post(`${API}/auth/login`, async ({ request }) => {
-                const body = (await request.json()) as { password: string };
-                if (body.password === "wrong") {
-                    return HttpResponse.json({ errors: [{ status: "401", title: "Unauthorized", detail: "Invalid email or password" }] }, { status: 401 });
+                const body = (await request.json()) as { data: { attributes: { password: string } } };
+                if (body.data.attributes.password === "wrong") {
+                    return HttpResponse.json(
+                        { errors: [{ status: "401", code: "unauthorized", title: "Unauthorized", detail: "The email or password is incorrect." }] },
+                        { status: 401 }
+                    );
                 }
                 await delay(50);
-                return new HttpResponse(null, { status: 200 });
+                return HttpResponse.json(userDocument());
             })
         );
         renderWithProviders(<LoginPage />, { route: "/auth/login" });

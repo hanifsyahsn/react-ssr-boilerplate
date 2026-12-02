@@ -7,7 +7,7 @@ import { AuthEnums } from "../enums/auth";
 import { Loading } from "../components/loading";
 import type { User } from "../types/auth";
 
-export const TEST_USER: User = { id: "1", email: "demo@example.com", name: "Demo User" };
+export const TEST_USER: User = { id: "1", email: "demo@example.com", name: "Demo User", role: "user" };
 
 /** Store seeded like the server would seed it, with optional overrides. */
 export function makeStore(data: Partial<DataState> = {}): AppStore {
@@ -16,6 +16,7 @@ export function makeStore(data: Partial<DataState> = {}): AppStore {
             items: [],
             about: {},
             auth: { user: null, status: AuthEnums.UNAUTHENTICATED },
+            authNotice: null,
             error: null,
             ...data,
         },

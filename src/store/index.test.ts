@@ -6,13 +6,14 @@ import {
     fetchError,
     loginThunk,
     logoutThunk,
-    refreshSessionThunk,
+    checkSessionThunk,
+    sessionEnded,
     setAuthChecking,
     setAuthUnauthenticated,
     setAuthUser,
 } from "./index";
 import { AuthEnums } from "../enums/auth";
-import { TEST_USER, makeStore, authenticated } from "../test/render";
+import { TEST_USER, makeStore, authenticated, checking } from "../test/render";
 
 describe("store: initial state", () => {
     it("starts with auth CHECKING, no user, empty data and no error", () => {
@@ -20,6 +21,7 @@ describe("store: initial state", () => {
             items: [],
             about: {},
             auth: { user: null, status: AuthEnums.CHECKING },
+            authNotice: null,
             error: null,
         });
     });
@@ -51,6 +53,12 @@ describe("store: reducers", () => {
         expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
+    it("setAuthUnauthenticated (logout, failed login) drops an old 'why you were logged out' notice", () => {
+        const store = makeStore({ authNotice: "Your account is no longer active." });
+        store.dispatch(setAuthUnauthenticated());
+        expect(store.getState().data.authNotice).toBeNull();
+    });
+
     it("setAuthChecking puts the session back into CHECKING", () => {
         const store = makeStore();
         store.dispatch(setAuthChecking());
@@ -71,41 +79,38 @@ describe("store: reducers", () => {
 });
 
 describe("loginThunk", () => {
-    it("logs in, loads the user from `me` and marks the session AUTHENTICATED", async () => {
-        const login = vi.spyOn(authApi, "login").mockResolvedValue();
-        vi.spyOn(authApi, "fetchMe").mockResolvedValue(TEST_USER);
+    it("logs in, stores the account the login answered with and marks the session AUTHENTICATED", async () => {
+        const login = vi.spyOn(authApi, "login").mockResolvedValue(TEST_USER);
+        const fetchMe = vi.spyOn(authApi, "fetchMe");
         const store = createStore();
 
         const result = await store.dispatch(loginThunk({ email: "a@b.c", password: "pw" }));
 
         expect(login).toHaveBeenCalledWith({ email: "a@b.c", password: "pw" });
+        expect(fetchMe).not.toHaveBeenCalled(); // the login response already carries the account
         expect(loginThunk.fulfilled.match(result)).toBe(true);
         expect(result.payload).toEqual(TEST_USER);
         expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
+    it("clears the 'why you were logged out' notice once the user logs in again", async () => {
+        vi.spyOn(authApi, "login").mockResolvedValue(TEST_USER);
+        const store = makeStore({ authNotice: "Your account is no longer active." });
+
+        await store.dispatch(loginThunk({ email: "a@b.c", password: "pw" }));
+
+        expect(store.getState().data.authNotice).toBeNull();
+    });
+
     it("rejects with the API error message and marks the session UNAUTHENTICATED when login fails", async () => {
-        vi.spyOn(authApi, "login").mockRejectedValue(new Error("Invalid email or password"));
-        const fetchMe = vi.spyOn(authApi, "fetchMe");
+        vi.spyOn(authApi, "login").mockRejectedValue(new Error("The email or password is incorrect."));
         const store = makeStore(authenticated);
 
         const result = await store.dispatch(loginThunk({ email: "x", password: "y" }));
 
         expect(loginThunk.rejected.match(result)).toBe(true);
-        expect(result.payload).toBe("Invalid email or password");
-        expect(fetchMe).not.toHaveBeenCalled();
+        expect(result.payload).toBe("The email or password is incorrect.");
         expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
-    });
-
-    it("rejects and stays logged out when the login succeeds but `me` fails", async () => {
-        vi.spyOn(authApi, "login").mockResolvedValue();
-        vi.spyOn(authApi, "fetchMe").mockRejectedValue(new Error("Failed to load current user"));
-        const store = createStore();
-
-        const result = await store.dispatch(loginThunk({ email: "x", password: "y" }));
-
-        expect(result.payload).toBe("Failed to load current user");
-        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
     it("falls back to 'Login failed' when the failure is not an Error", async () => {
@@ -137,33 +142,53 @@ describe("logoutThunk", () => {
     });
 });
 
-describe("refreshSessionThunk", () => {
-    it("refreshes the session, reloads the user and marks the session AUTHENTICATED", async () => {
-        const refresh = vi.spyOn(authApi, "refresh").mockResolvedValue();
+describe("sessionEnded", () => {
+    it("logs the user out and keeps the reason to show on the login page", () => {
+        const store = makeStore(authenticated);
+        store.dispatch(sessionEnded({ notice: "Your account is no longer active." }));
+        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
+        expect(store.getState().data.authNotice).toBe("Your account is no longer active.");
+    });
+});
+
+describe("checkSessionThunk (server rendered CHECKING)", () => {
+    it("loads the user from `me` and marks the session AUTHENTICATED", async () => {
         vi.spyOn(authApi, "fetchMe").mockResolvedValue(TEST_USER);
-        const store = createStore();
+        const store = makeStore(checking);
 
-        const result = await store.dispatch(refreshSessionThunk());
+        const result = await store.dispatch(checkSessionThunk());
 
-        expect(refresh).toHaveBeenCalled();
         expect(result.payload).toEqual(TEST_USER);
         expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
-    it("rejects and logs the user out when the refresh fails", async () => {
-        vi.spyOn(authApi, "refresh").mockRejectedValue(new Error("Missing or expired refresh token"));
-        const store = makeStore(authenticated);
+    it("leaves the user logged out when the check fails", async () => {
+        vi.spyOn(authApi, "fetchMe").mockRejectedValue(new Error("Failed to load current user"));
+        const store = makeStore(checking);
 
-        const result = await store.dispatch(refreshSessionThunk());
+        const result = await store.dispatch(checkSessionThunk());
 
-        expect(refreshSessionThunk.rejected.match(result)).toBe(true);
-        expect(result.payload).toBe("Missing or expired refresh token");
-        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(checkSessionThunk.rejected.match(result)).toBe(true);
+        expect(result.payload).toBe("Failed to load current user");
+        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
-    it("falls back to 'Session refresh failed' when the failure is not an Error", async () => {
-        vi.spyOn(authApi, "refresh").mockRejectedValue(undefined);
-        const result = await createStore().dispatch(refreshSessionThunk());
-        expect(result.payload).toBe("Session refresh failed");
+    it("keeps the notice when the API client already ended the session during the check", async () => {
+        const store = makeStore(checking);
+        vi.spyOn(authApi, "fetchMe").mockImplementation(async () => {
+            store.dispatch(sessionEnded({ notice: "Your account is no longer active." }));
+            throw new Error("Your account is no longer active.");
+        });
+
+        await store.dispatch(checkSessionThunk());
+
+        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(store.getState().data.authNotice).toBe("Your account is no longer active.");
+    });
+
+    it("falls back to 'Session check failed' when the failure is not an Error", async () => {
+        vi.spyOn(authApi, "fetchMe").mockRejectedValue(undefined);
+        const result = await makeStore(checking).dispatch(checkSessionThunk());
+        expect(result.payload).toBe("Session check failed");
     });
 });

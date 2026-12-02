@@ -2,8 +2,9 @@ import { hydrateRoot } from "react-dom/client";
 import App from "../pages/App";
 import { BrowserRouter } from "react-router-dom";
 import { Provider } from "react-redux";
-import { createStore, type PreloadedRootState } from "../store/index";
+import { checkSessionThunk, createStore, type PreloadedRootState } from "../store/index";
 import { setStore } from "../store/storeRef";
+import { AuthEnums } from "../enums/auth";
 import { Loading } from "../components/loading";
 import "../styles/global.css";
 
@@ -15,6 +16,12 @@ declare global {
 
 const store = createStore(window.__PRELOADED_STATE__);
 setStore(store);
+
+// The server saw a session cookie but the access token had expired: the
+// browser holds the refresh cookie, so it finishes the check (refresh + me).
+if (store.getState().data.auth.status === AuthEnums.CHECKING) {
+    store.dispatch(checkSessionThunk());
+}
 
 hydrateRoot(
     document.getElementById("root") as HTMLElement,

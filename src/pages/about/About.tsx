@@ -4,6 +4,9 @@ import { fetchAbout, fetchError } from "../../store";
 import type { AppDispatch, AppStore, RootState } from "../../store";
 import type { PageComponent } from "../../types/routing";
 
+/** Public demo data for the About page (no backend needed). */
+export const ABOUT_URL = "https://jsonplaceholder.typicode.com/todos/1";
+
 interface AboutData {
     title?: string;
     [key: string]: unknown;
@@ -14,7 +17,8 @@ const About: PageComponent = () => {
     const dispatch = useDispatch<AppDispatch>();
 
     useEffect(() => {
-        const getAbout = () => fetch("/api/todos/1").then((res) => res.json());
+        // Same source as fetchData. Not through /api: that path belongs to the backend.
+        const getAbout = () => fetch(ABOUT_URL).then((res) => res.json());
 
         getAbout()
             .then((result) => {
@@ -35,7 +39,7 @@ const About: PageComponent = () => {
 
 // Server-side data fetching function
 About.fetchData = async (store: AppStore) => {
-    const data = await fetch("https://jsonplaceholder.typicode.com/todos/1")
+    const data = await fetch(ABOUT_URL)
         .then((res) => res.json())
         .catch((err) => {
             store.dispatch(fetchError({ error: err instanceof Error ? err.message : String(err) }));

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { loginThunk } from "../../store";
-import type { AppDispatch } from "../../store";
+import type { AppDispatch, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
 import "./styles.css";
@@ -14,6 +14,7 @@ function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
+    const notice = useSelector((state: RootState) => state.data.authNotice);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -35,6 +36,11 @@ function LoginPage() {
         <div className="login-page-container">
             <h1>Login</h1>
             <p className="login-hint">Demo credentials: demo@example.com / password123</p>
+            {notice && !error && (
+                <p className="login-error" role="alert">
+                    {notice}
+                </p>
+            )}
             <form onSubmit={handleSubmit}>
                 <div className="login-field">
                     <label htmlFor="email">Email</label>

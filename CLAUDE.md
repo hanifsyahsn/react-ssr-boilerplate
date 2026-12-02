@@ -18,7 +18,7 @@ npm run build         # webpack client + server bundles into dist/
 npm start             # production server (run build first)
 ```
 
-`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (where `/api/*` is proxied), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000).
+`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000).
 
 ## Always
 
@@ -39,4 +39,5 @@ npm start             # production server (run build first)
 | `code-review.md` | rules, `CLAUDE.md`, `.agent/**`, `docs/review/**` | AD-23: read-only review (agy, else `/code-review`), a/b/c stop rule, "safe for production" gate, reviewer rules template |
 | `derived-repos.md` | rules, configs, CI, `src/server/**` | **local only (gitignored)**: derived repos, reference labels, how to propagate a change |
 | `password-input.md` | `src/pages/**`, `src/components/**`, `src/**/*.css` | AD-24: shared show / hide password button, binding behaviour, required tests + real-browser check |
+| `login-otp.md` | `src/pages/login/**`, `src/service/authApi*`, `src/server/mockAuth.ts`, `src/store/**`, `src/types/auth.ts` | AD-26: login step 2 (email OTP code, BE decision 0023): plan, not built yet |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |

@@ -1,70 +1,63 @@
-import { Router } from "express";
-import { DUMMY_CREDENTIALS, clearSession, getUserFromAccessToken, issueSession } from "./mockAuth";
-import type { JsonApiDataResponse, JsonApiErrorResponse, UserAttributes } from "../types/auth";
+import express, { Router } from "express";
+import { DUMMY_CREDENTIALS, DUMMY_USER, apiError, clearSession, isValidRefreshToken, issueSession, mockMe, userDocument } from "./mockAuth";
+import { ACCESS_COOKIE, JSON_API, REFRESH_COOKIE } from "../service/session";
 
 // Simulated network latency so the dummy endpoints feel like a real API call
 // (login "loading" states etc.) instead of resolving instantly. Tests pass 0.
 export const MOCK_LATENCY_MS = 400;
 
-function unauthorized(detail: string): JsonApiErrorResponse {
-    return { errors: [{ status: "401", title: "Unauthorized", detail }] };
-}
-
+/**
+ * Mock of the backend's session endpoints (mounted on /api with MOCK_AUTH=true):
+ * POST /auth/login, POST /auth/refresh, POST /auth/logout, GET /me.
+ * Bodies are parsed per route, never router-wide, so a request this router
+ * doesn't handle reaches the /api proxy with its body untouched.
+ */
 export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS): Router {
     const delay = () => new Promise((resolve) => setTimeout(resolve, latencyMs));
+    const json = express.json({ type: [JSON_API, "application/json"] });
     const authRouter = Router();
 
-    authRouter.post("/auth/login", async (req, res) => {
+    authRouter.post("/auth/login", json, async (req, res) => {
         await delay();
-        const { email, password } = req.body ?? {};
+        const { email, password } = req.body?.data?.attributes ?? {};
 
         if (email !== DUMMY_CREDENTIALS.email || password !== DUMMY_CREDENTIALS.password) {
-            res.status(401).json(unauthorized("Invalid email or password"));
+            res.status(401).json(
+                apiError(401, "unauthorized", "Unauthorized", "The email or password is incorrect.")
+            );
             return;
         }
 
-        // Real backend would set these as Set-Cookie headers; the client never
-        // sees the token values, only the 200.
         issueSession(res);
-        res.sendStatus(200);
+        res.status(200).json(userDocument(DUMMY_USER));
     });
 
     authRouter.post("/auth/refresh", async (req, res) => {
         await delay();
-        const refreshToken = req.cookies?.refresh_token;
 
-        if (!refreshToken) {
-            res.status(401).json(unauthorized("Missing or expired refresh token"));
+        if (!isValidRefreshToken(req.cookies?.[REFRESH_COOKIE])) {
+            // Can never succeed again: clear both cookies, like the backend.
+            clearSession(res);
+            res.status(401).json(
+                apiError(401, "session_expired", "Unauthorized", "Your session has expired. Please log in again.")
+            );
             return;
         }
 
         issueSession(res);
-        res.sendStatus(200);
+        res.status(200).json({ meta: {} });
     });
 
-    authRouter.get("/auth/me", async (req, res) => {
+    authRouter.get("/me", async (req, res) => {
         await delay();
-        const user = getUserFromAccessToken(req.cookies?.access_token);
-
-        if (!user) {
-            res.status(401).json(unauthorized("Not authenticated"));
-            return;
-        }
-
-        const body: JsonApiDataResponse<UserAttributes> = {
-            data: {
-                type: "users",
-                id: user.id,
-                attributes: { email: user.email, name: user.name },
-            },
-        };
-        res.status(200).json(body);
+        const { status, body } = mockMe(req.cookies?.[ACCESS_COOKIE]);
+        res.status(status).json(body);
     });
 
     authRouter.post("/auth/logout", async (_req, res) => {
         await delay();
         clearSession(res);
-        res.sendStatus(200);
+        res.sendStatus(204);
     });
 
     return authRouter;

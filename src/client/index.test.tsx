@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createStore, setAuthUser } from "../store";
+import { createStore, setAuthUnauthenticated, setAuthUser } from "../store";
+import { meResponse } from "../test/mswServer";
 import { renderAppHtml } from "../server/render";
 import { AuthEnums } from "../enums/auth";
 import { TEST_USER } from "../test/render";
@@ -13,10 +14,14 @@ import type { RouteContext } from "../types/routing";
 // entry. Catches the two trees drifting apart (hydration mismatch).
 setupMswServer();
 
-/** Puts server-rendered HTML + preloaded state into the page, like the HTML shell does. */
-function serverRender(url: string, loggedIn = false) {
-    const store = createStore();
-    if (loggedIn) store.dispatch(setAuthUser({ user: TEST_USER }));
+/**
+ * Puts server-rendered HTML + preloaded state into the page, like the HTML shell does.
+ * The session is resolved like the server does: logged in, a guest, or "checking".
+ */
+function serverRender(url: string, session: boolean | "checking" = false) {
+    const store = createStore(); // starts CHECKING
+    if (session === true) store.dispatch(setAuthUser({ user: TEST_USER }));
+    if (session === false) store.dispatch(setAuthUnauthenticated());
     const context: RouteContext = {};
     document.body.innerHTML = `<div id="server-loader"></div><div id="root">${renderAppHtml(url, store, context)}</div>`;
     window.__PRELOADED_STATE__ = store.getState();
@@ -76,10 +81,40 @@ describe("client entry (hydration)", () => {
         expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
+    it("finishes a session the server left CHECKING: refreshes, loads the user and shows them logged in", async () => {
+        let meCalls = 0;
+        server.use(
+            http.get(`${API}/me`, () => {
+                meCalls += 1;
+                return meCalls === 1 ? apiError(401, "unauthorized") : meResponse();
+            })
+        );
+        serverRender("/", "checking");
+        const store = await bootClient();
+
+        await waitFor(() =>
+            expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED })
+        );
+        expect(meCalls).toBe(2); // 401 -> refresh -> retry
+    });
+
+    it("does not call the backend on boot when the server already resolved the session", async () => {
+        let meCalls = 0;
+        server.use(
+            http.get(`${API}/me`, () => {
+                meCalls += 1;
+                return meResponse();
+            })
+        );
+        serverRender("/", true);
+        await bootClient();
+        expect(meCalls).toBe(0);
+    });
+
     it("registers the store for the API client, so a failed session refresh logs the user out", async () => {
         server.use(
-            http.get(`${API}/things`, () => apiError(401, "expired")),
-            http.post(`${API}/auth/refresh`, () => apiError(401, "Missing or expired refresh token"))
+            http.get(`${API}/things`, () => apiError(401, "unauthorized")),
+            http.post(`${API}/auth/refresh`, () => apiError(401, "session_expired"))
         );
         serverRender("/", true);
         const store = await bootClient();

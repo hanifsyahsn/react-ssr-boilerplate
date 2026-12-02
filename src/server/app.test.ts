@@ -1,13 +1,37 @@
 // @vitest-environment node
 import type http from "node:http";
+import nodeHttp from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
-import { preloadedState, testApp } from "../test/testApp";
+import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
 // Integration: the real Express app (SSR + static + mock auth + proxy).
+
+/** A fake backend on a real port: answers every request through `handler`. */
+function startBackend(handler: express.RequestHandler): Promise<{ url: string; server: http.Server }> {
+    const api = express();
+    api.use(handler);
+    return new Promise((resolve) => {
+        const server = api.listen(0, "127.0.0.1", () =>
+            resolve({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })
+        );
+    });
+}
+
+/**
+ * Serves the app on 127.0.0.1 so the address that connects to it is known
+ * exactly (supertest's own listener may report "::ffff:127.0.0.1").
+ */
+function listenOnLoopback(app: express.Express): Promise<{ url: string; server: http.Server }> {
+    return new Promise((resolve) => {
+        const server = app.listen(0, "127.0.0.1", () =>
+            resolve({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })
+        );
+    });
+}
 
 function stubTodoApi(body: unknown = { title: "SSR todo" }) {
     const fetchMock = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(body) }));
@@ -72,19 +96,25 @@ describe("SSR: data fetching", () => {
     });
 });
 
-describe("SSR: auth and state hydration", () => {
-    it("marks a visitor without a session cookie as UNAUTHENTICATED (no CHECKING flash)", async () => {
+describe("SSR: auth and state hydration (mock session endpoints)", () => {
+    it("marks a visitor without a session cookie as UNAUTHENTICATED", async () => {
         const res = await request(testApp()).get("/");
         expect(preloadedState(res.text).data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
         expect(res.text).toMatch(/<a href="\/auth\/login"[^>]*>Login<\/a>/);
     });
 
     it("resolves the user from the session cookie and renders them logged in", async () => {
-        const res = await request(testApp()).get("/").set("Cookie", "access_token=abc");
+        const res = await request(testApp()).get("/").set("Cookie", VALID_ACCESS);
         const { auth } = preloadedState(res.text).data;
         expect(auth.status).toBe(AuthEnums.AUTHENTICATED);
-        expect(auth.user).toEqual({ id: "1", email: "demo@example.com", name: "Demo User" });
+        expect(auth.user).toEqual({ id: "1", email: "demo@example.com", name: "Demo User", role: "user" });
         expect(res.text).toContain("Demo User");
+    });
+
+    it("renders CHECKING when the access token is still rejected right after a resume, so the browser gets its own try", async () => {
+        const res = await request(testApp()).get("/").set("Accept", "text/html").set("Cookie", `${EXPIRED_ACCESS}; app-resumed=1`);
+        expect(res.status).toBe(200);
+        expect(preloadedState(res.text).data.auth).toEqual({ user: null, status: AuthEnums.CHECKING });
     });
 
     it("escapes `<` in the inlined state so data cannot break out of the <script> tag", async () => {
@@ -98,9 +128,86 @@ describe("SSR: auth and state hydration", () => {
 
     it("gives each request a fresh store (no state leaks between users)", async () => {
         const app = testApp();
-        await request(app).get("/").set("Cookie", "access_token=abc");
+        await request(app).get("/").set("Cookie", VALID_ACCESS);
         const anonymous = await request(app).get("/");
         expect(preloadedState(anonymous.text).data.auth.user).toBeNull();
+    });
+});
+
+describe("SSR: auth against the real backend contract (MOCK_AUTH off)", () => {
+    let backend: http.Server | undefined;
+    afterEach(() => backend?.close());
+
+    async function appWithBackend(handler: express.RequestHandler) {
+        const started = await startBackend(handler);
+        backend = started.server;
+        return testApp({ mockAuth: false, apiBaseUrl: started.url });
+    }
+
+    it("asks the backend's GET /api/me with the visitor's cookie and renders the user it returns", async () => {
+        let seen: { path: string; cookie?: string; forwardedFor?: string } | undefined;
+        const app = await appWithBackend((req, res) => {
+            seen = { path: req.path, cookie: req.headers.cookie, forwardedFor: req.get("x-forwarded-for") };
+            res.json({ data: { type: "users", id: "7", attributes: { email: "a@b.c", name: "Ana", role: "admin" } } });
+        });
+
+        const res = await request(app).get("/").set("Cookie", "app-access-token=jwt");
+
+        expect(seen?.path).toBe("/api/me");
+        expect(seen?.cookie).toBe("app-access-token=jwt");
+        expect(seen?.forwardedFor).toBe("127.0.0.1"); // nothing in front: the connecting address alone
+        expect(preloadedState(res.text).data.auth).toEqual({
+            user: { id: "7", email: "a@b.c", name: "Ana", role: "admin" },
+            status: AuthEnums.AUTHENTICATED,
+        });
+    });
+
+    it.each([
+        ["one proxy in front (nginx)", "203.0.113.7", "203.0.113.7, 127.0.0.1"],
+        ["a longer chain, kept whole and in order", "198.51.100.4, 10.0.0.2", "198.51.100.4, 10.0.0.2, 127.0.0.1"],
+    ])("passes the visitor's IP chain on to GET /api/me with %s, appending the address that connected", async (_case, incoming, expected) => {
+        let forwarded: string | undefined;
+        const app = await appWithBackend((req, res) => {
+            forwarded = req.get("x-forwarded-for");
+            res.json({ data: { type: "users", id: "7", attributes: { email: "a@b.c", name: "Ana", role: "user" } } });
+        });
+        const site = await listenOnLoopback(app);
+        try {
+            await request(site.url).get("/").set("Cookie", "app-access-token=jwt").set("X-Forwarded-For", incoming);
+        } finally {
+            site.server.close();
+        }
+        expect(forwarded).toBe(expected);
+    });
+
+    it("renders a guest when the backend says the session ended", async () => {
+        const app = await appWithBackend((_req, res) => {
+            res.status(401).json({ errors: [{ status: "401", code: "session_ended", title: "Unauthorized" }] });
+        });
+        const res = await request(app).get("/").set("Cookie", "app-access-token=jwt");
+        expect(preloadedState(res.text).data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+    });
+
+    it("tells a deactivated user why on the login page it renders (account_inactive from /me)", async () => {
+        const app = await appWithBackend((_req, res) => {
+            res.status(401).json({
+                errors: [{ status: "401", code: "account_inactive", title: "Unauthorized", detail: "Your account is no longer active." }],
+            });
+        });
+
+        const res = await request(app).get("/auth/login").set("Cookie", "app-access-token=jwt");
+
+        const { data } = preloadedState(res.text);
+        expect(data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(data.authNotice).toBe("Your account is no longer active.");
+        expect(res.text).toContain("Your account is no longer active.");
+    });
+
+    it("renders CHECKING (not a logout) when the backend is down", async () => {
+        const app = testApp({ mockAuth: false }); // nothing listens on the default apiBaseUrl
+        const res = await request(app).get("/").set("Cookie", "app-access-token=jwt");
+        expect(res.status).toBe(200);
+        expect(preloadedState(res.text).data.auth.status).toBe(AuthEnums.CHECKING);
     });
 });
 
@@ -115,35 +222,115 @@ describe("static files", () => {
 });
 
 describe("/api proxy", () => {
-    let upstream: http.Server | undefined;
-    afterEach(() => upstream?.close());
+    let backend: http.Server | undefined;
+    afterEach(() => backend?.close());
 
-    function startUpstream(): Promise<string> {
-        const api = express();
-        api.use(express.json());
-        api.all(/.*/, (req, res) => {
-            res.json({ method: req.method, path: req.originalUrl, body: req.body, cookie: req.headers.cookie });
+    /** Echoes what reached the backend: method, full path, raw body, cookie, forwarded IP. */
+    async function echoBackend() {
+        const started = await startBackend((req, res) => {
+            let body = "";
+            req.setEncoding("utf8");
+            req.on("data", (chunk) => {
+                body += chunk;
+            });
+            req.on("end", () => {
+                res.json({
+                    method: req.method,
+                    path: req.originalUrl,
+                    body,
+                    contentType: req.headers["content-type"],
+                    cookie: req.headers.cookie,
+                    forwardedFor: req.headers["x-forwarded-for"],
+                });
+            });
         });
-        return new Promise((resolve) => {
-            upstream = api.listen(0, "127.0.0.1", () =>
-                resolve(`http://127.0.0.1:${(upstream!.address() as AddressInfo).port}`)
-            );
+        backend = started.server;
+        return started.url;
+    }
+
+    it("forwards /api requests to API_BASE_URL with the path unchanged (the backend's routes start with /api)", async () => {
+        const app = testApp({ apiBaseUrl: await echoBackend() });
+        const res = await request(app).get("/api/notes/1?x=1").set("Cookie", "app-access-token=jwt");
+
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ method: "GET", path: "/api/notes/1?x=1", cookie: "app-access-token=jwt" });
+    });
+
+    it("tells the backend the visitor's IP: the incoming X-Forwarded-For chain plus the address that connected", async () => {
+        const site = await listenOnLoopback(testApp({ apiBaseUrl: await echoBackend() }));
+        try {
+            const res = await request(site.url).get("/api/notes").set("X-Forwarded-For", "203.0.113.7");
+            // http-proxy joins with "," (no space); both are valid list syntax for the backend
+            expect(res.body.forwardedFor).toBe("203.0.113.7,127.0.0.1");
+        } finally {
+            site.server.close();
+        }
+    });
+
+    it("forwards a JSON:API request body untouched", async () => {
+        const app = testApp({ apiBaseUrl: await echoBackend() });
+        const doc = JSON.stringify({ data: { type: "notes", attributes: { title: "Groceries" } } });
+
+        const res = await request(app).post("/api/notes").set("Content-Type", "application/vnd.api+json").send(doc);
+
+        expect(res.body).toMatchObject({ method: "POST", body: doc, contentType: "application/vnd.api+json" });
+    });
+
+    it("with MOCK_AUTH on, answers the session endpoints locally instead of proxying them", async () => {
+        const app = testApp({ mockAuth: true, apiBaseUrl: await echoBackend() });
+        const res = await request(app).get("/api/me");
+        expect(res.status).toBe(401);
+        expect(res.body.errors[0].code).toBe("unauthorized");
+    });
+
+    it("with MOCK_AUTH off, sends the session endpoints to the backend too", async () => {
+        const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+        const doc = JSON.stringify({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
+
+        const me = await request(app).get("/api/me");
+        const login = await request(app).post("/api/auth/login").set("Content-Type", "application/vnd.api+json").send(doc);
+
+        expect(me.body).toMatchObject({ method: "GET", path: "/api/me" });
+        expect(login.body).toMatchObject({ method: "POST", path: "/api/auth/login", body: doc });
+    });
+
+    /** Sends the path byte-for-byte (supertest / fetch would resolve the `..` before sending). */
+    function rawGet(app: ReturnType<typeof testApp>, path: string): Promise<{ status: number; body: string }> {
+        return new Promise((resolve, reject) => {
+            const fe = app.listen(0, "127.0.0.1", () => {
+                const req = nodeHttp.request(
+                    { host: "127.0.0.1", port: (fe.address() as AddressInfo).port, path, method: "GET" },
+                    (res) => {
+                        let body = "";
+                        res.on("data", (chunk) => {
+                            body += chunk;
+                        });
+                        res.on("end", () => {
+                            fe.close();
+                            resolve({ status: res.statusCode ?? 0, body });
+                        });
+                    }
+                );
+                req.on("error", reject);
+                req.end();
+            });
         });
     }
 
-    it("forwards non-auth /api requests to API_BASE_URL without the /api prefix", async () => {
-        const app = testApp({ apiBaseUrl: await startUpstream() });
-        const res = await request(app).get("/api/todos/1?x=1").set("Cookie", "access_token=abc");
+    it.each(["/api/../healthz", "/api/%2e%2e/healthz", "/api/..%2fhealthz", "/api/notes/../../metrics", "/api/./me", "/api/%E0%A4%A"])(
+        "never forwards %s: a dot segment (or an undecodable path) could reach a backend route outside /api",
+        async (path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await rawGet(app, path);
+            expect(res.status).toBe(404);
+            expect(res.body).not.toContain('"method"'); // the echo backend never answered
+        }
+    );
 
-        expect(res.status).toBe(200);
-        expect(res.body).toMatchObject({ method: "GET", path: "/todos/1?x=1", cookie: "access_token=abc" });
-    });
-
-    it("keeps handling /api/auth/* locally instead of proxying it", async () => {
-        const app = testApp({ apiBaseUrl: await startUpstream() });
-        const res = await request(app).get("/api/auth/me");
-        expect(res.status).toBe(401);
-        expect(res.body.errors).toBeDefined();
+    it("leaves page routes alone (only /api is proxied)", async () => {
+        const app = testApp({ apiBaseUrl: await echoBackend() });
+        const res = await request(app).get("/apiary");
+        expect(res.text).toContain("404 - Page Not Found");
     });
 });
 
