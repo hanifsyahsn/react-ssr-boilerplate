@@ -1,10 +1,18 @@
+import crypto from "node:crypto";
 import type { CookieOptions, Response } from "express";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "../service/session";
-import type { JsonApiDataResponse, JsonApiErrorResponse, User, UserAttributes } from "../types/auth";
+import type {
+    JsonApiDataResponse,
+    JsonApiErrorResponse,
+    LoginChallengeAttributes,
+    User,
+    UserAttributes,
+} from "../types/auth";
 
 // Dummy backend for running the boilerplate without the real API
 // (MOCK_AUTH=true). It follows the backend's session contract (cookie names
-// and paths, cookie lifetime, 401 codes, JSON:API bodies) but has no database
+// and paths, cookie lifetime, 401 codes, JSON:API bodies, the two-step login
+// with an email code: always MOCK_LOGIN_CODE) but has no database, no email
 // and no token signing. It does not simulate refresh_superseded,
 // session_ended or account_inactive: test those against the real backend.
 export const DUMMY_CREDENTIALS = {
@@ -18,6 +26,48 @@ export const DUMMY_USER: User = {
     name: "Demo User",
     role: "user",
 };
+
+/** The mock's emailed sign-in code (AD-26): there is no email, so it is always this one. */
+export const MOCK_LOGIN_CODE = "123456";
+export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000; // a code works 5 minutes
+export const RESEND_INTERVAL_MS = 60 * 1000; // at least 60 s between sends
+export const MAX_RESENDS = 3;
+export const MAX_WRONG_CODES = 5; // the 5th wrong code ends the challenge
+
+/** A pending login of the mock's one account. A new login replaces it, like the backend's "only the latest code". */
+export interface MockChallenge {
+    token: string;
+    expiresAt: number;
+    resendAvailableAt: number;
+    resendsLeft: number;
+    wrongCodes: number;
+}
+
+export function newChallenge(now: number): MockChallenge {
+    return {
+        token: crypto.randomBytes(32).toString("base64url"),
+        expiresAt: now + LOGIN_CODE_TTL_MS,
+        resendAvailableAt: now + RESEND_INTERVAL_MS,
+        resendsLeft: MAX_RESENDS,
+        wrongCodes: 0,
+    };
+}
+
+export function challengeDocument(challenge: MockChallenge): JsonApiDataResponse<LoginChallengeAttributes> {
+    return {
+        data: {
+            type: "login-challenges",
+            id: challenge.token.slice(0, 8),
+            attributes: {
+                challenge_token: challenge.token,
+                email_masked: "d***@example.com",
+                expires_at: new Date(challenge.expiresAt).toISOString(),
+                resend_available_at: new Date(challenge.resendAvailableAt).toISOString(),
+                resends_left: challenge.resendsLeft,
+            },
+        },
+    };
+}
 
 export const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000; // the token inside: 15 minutes
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // both cookies: the refresh token's lifetime

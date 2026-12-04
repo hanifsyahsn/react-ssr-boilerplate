@@ -17,6 +17,7 @@ export function makeStore(data: Partial<DataState> = {}): AppStore {
             about: {},
             auth: { user: null, status: AuthEnums.UNAUTHENTICATED },
             authNotice: null,
+            loginChallenge: null,
             error: null,
             ...data,
         },

@@ -23,3 +23,30 @@
     color: var(--danger);
     font-size: var(--fs-sm);
 }
+
+.login-step-title {
+    font-size: var(--fs-base);
+    margin: 0;
+}
+
+.login-info {
+    color: var(--gray-600);
+    font-size: var(--fs-sm);
+}
+
+.login-secondary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.login-link-button {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}

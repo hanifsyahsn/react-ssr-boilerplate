@@ -32,3 +32,25 @@ export interface JsonApiErrorObject {
 export interface JsonApiErrorResponse {
     errors: JsonApiErrorObject[];
 }
+
+/** `login-challenges` attributes (AD-26): the backend's answer to a right password, before the email code. */
+export interface LoginChallengeAttributes {
+    challenge_token: string;
+    email_masked: string;
+    expires_at: string;
+    resend_available_at: string;
+    resends_left: number;
+}
+
+/** A pending login waiting for its email code. Kept in memory only (the Redux store), never persisted. */
+export interface LoginChallenge {
+    /** Sent back with the code; dies with the challenge. Never put it in storage, a cookie or a URL. */
+    token: string;
+    /** Where the code went, e.g. "j***@example.com". */
+    emailMasked: string;
+    /** Epoch ms: the code stops working then, so the page goes back to the password step. */
+    expiresAt: number;
+    /** Epoch ms: no resend before this. */
+    resendAvailableAt: number;
+    resendsLeft: number;
+}

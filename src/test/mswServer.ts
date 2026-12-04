@@ -5,7 +5,9 @@ import type { JsonApiErrorResponse } from "../types/auth";
 import { TEST_USER } from "./render";
 
 // Fake backend for client-side tests, following the backend's session contract
-// (its docs/API.md): JSON:API bodies, 401s with a `code`, `GET /api/me`.
+// (its docs/API.md): JSON:API bodies, 401s with a `code`, `GET /api/me`, and the
+// two-step login (AD-26): the right password answers 202 + a challenge, then
+// TEST_LOGIN_CODE signs in.
 export const API = "http://localhost:3000/api";
 
 export const apiError = (status: number, code: string, detail = "", title = "Unauthorized") =>
@@ -21,15 +23,53 @@ export const userDocument = () => ({
 
 export const meResponse = () => HttpResponse.json(userDocument());
 
+export const TEST_CHALLENGE_TOKEN = "test-challenge-token";
+export const TEST_LOGIN_CODE = "123456";
+
+/** A `login-challenges` document; times are ms from now (expiry 5 min, resend 60 s, like the backend). */
+export const challengeDocument = ({
+    expiresInMs = 5 * 60 * 1000,
+    resendInMs = 60 * 1000,
+    resendsLeft = 3,
+    token = TEST_CHALLENGE_TOKEN,
+}: { expiresInMs?: number; resendInMs?: number; resendsLeft?: number; token?: string } = {}) => ({
+    data: {
+        type: "login-challenges",
+        id: "c1",
+        attributes: {
+            challenge_token: token,
+            email_masked: "d***@example.com",
+            expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+            resend_available_at: new Date(Date.now() + resendInMs).toISOString(),
+            resends_left: resendsLeft,
+        },
+    },
+});
+
+export const challengeResponse = (options?: Parameters<typeof challengeDocument>[0]) =>
+    HttpResponse.json(challengeDocument(options), { status: 202 });
+
 export const defaultHandlers = [
     http.post(`${API}/auth/login`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { email?: string; password?: string } } };
         const { email, password } = body.data?.attributes ?? {};
         if (email === "demo@example.com" && password === "password123") {
-            return HttpResponse.json(userDocument());
+            return challengeResponse();
         }
         return apiError(401, "unauthorized", "The email or password is incorrect.");
     }),
+    http.post(`${API}/auth/login-otp-verifications`, async ({ request }) => {
+        const body = (await request.json()) as { data?: { attributes?: { challenge_token?: string; code?: string } } };
+        const { challenge_token: token, code } = body.data?.attributes ?? {};
+        if (token !== TEST_CHALLENGE_TOKEN) {
+            return apiError(422, "invalid_challenge", "This sign-in has expired. Please sign in again.", "Unprocessable Entity");
+        }
+        if (code !== TEST_LOGIN_CODE) {
+            return apiError(422, "wrong_code", "That code is incorrect.", "Unprocessable Entity");
+        }
+        return HttpResponse.json(userDocument());
+    }),
+    http.post(`${API}/auth/login-otp-resends`, () => HttpResponse.json(challengeDocument({ resendsLeft: 2 }))),
     http.get(`${API}/me`, () => meResponse()),
     http.post(`${API}/auth/refresh`, () => HttpResponse.json({ meta: {} })),
     http.post(`${API}/auth/logout`, () => new HttpResponse(null, { status: 204 })),

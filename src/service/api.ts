@@ -31,7 +31,14 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
 }
 
 /** A 401 from these is about the credentials or the refresh itself, never an expired access token. */
-const AUTH_ENDPOINTS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
+const AUTH_ENDPOINTS = [
+    "/auth/login",
+    "/auth/login-otp-verifications",
+    "/auth/login-otp-resends",
+    "/auth/register",
+    "/auth/refresh",
+    "/auth/logout",
+];
 
 export const REFRESH_LOCK = "app-auth-refresh";
 

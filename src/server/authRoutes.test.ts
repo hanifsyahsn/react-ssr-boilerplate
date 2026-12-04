@@ -4,7 +4,7 @@ import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
-import { mockMe } from "./mockAuth";
+import { MOCK_LOGIN_CODE, mockMe } from "./mockAuth";
 import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 
 // The mock (MOCK_AUTH=true) must behave like the backend's session contract,
@@ -19,32 +19,47 @@ function cookieMap(res: request.Response): Record<string, string> {
     return Object.fromEntries(raw.map((c) => [c.split("=")[0], c]));
 }
 
+const verification = (challengeToken: unknown, code: unknown) => ({
+    data: { type: "login-otp-verifications", attributes: { challenge_token: challengeToken, code } },
+});
+const resend = (challengeToken: unknown) => ({ data: { type: "login-otp-resends", attributes: { challenge_token: challengeToken } } });
+const token = (res: request.Response): string => res.body.data.attributes.challenge_token;
+
+/** The mock router alone with a clock the test moves. */
+function clockedMock() {
+    let time = Date.parse("2026-12-03T10:00:00Z");
+    const app = express().use(cookieParser(), createAuthRouter(0, () => time));
+    return {
+        app,
+        advance: (ms: number) => {
+            time += ms;
+        },
+        login: () => request(app).post("/auth/login").send(VALID),
+        verify: (t: unknown, code: unknown) => request(app).post("/auth/login-otp-verifications").send(verification(t, code)),
+        resend: (t: unknown) => request(app).post("/auth/login-otp-resends").send(resend(t)),
+    };
+}
+
 const login = () => request(app).post("/api/auth/login").set("Content-Type", JSON_API).send(JSON.stringify(VALID));
 
-describe("mock POST /api/auth/login", () => {
-    it("sets both session cookies like the backend: HttpOnly, Lax, living as long as the session", async () => {
+describe("mock POST /api/auth/login (step 1 of 2, AD-26)", () => {
+    it("answers a right password with 202 + a login-challenges resource and sets no cookie yet", async () => {
         const res = await login();
 
-        expect(res.status).toBe(200);
-        const cookies = cookieMap(res);
-        expect(cookies["app-access-token"]).toMatch(/HttpOnly/);
-        expect(cookies["app-access-token"]).toMatch(/SameSite=Lax/);
-        expect(cookies["app-access-token"]).toMatch(/Path=\//);
-        expect(cookies["app-access-token"]).toMatch(/Max-Age=604800;/); // the cookie: 7 days, not the token's 15 min
-        expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth/); // SSR page requests never see it
-        expect(cookies["app-refresh-token"]).toMatch(/Max-Age=604800;/);
-    });
-
-    it("answers with the account as a JSON:API users resource", async () => {
-        const res = await login();
-        expect(res.body).toEqual({
-            data: { type: "users", id: "1", attributes: { email: "demo@example.com", name: "Demo User", role: "user" } },
-        });
+        expect(res.status).toBe(202);
+        expect(res.headers["set-cookie"]).toBeUndefined();
+        expect(res.body.data.type).toBe("login-challenges");
+        const attrs = res.body.data.attributes;
+        expect(attrs.challenge_token).toEqual(expect.any(String));
+        expect(attrs.email_masked).toBe("d***@example.com");
+        expect(Date.parse(attrs.expires_at) - Date.now()).toBeGreaterThan(4 * 60 * 1000); // 5 minutes
+        expect(Date.parse(attrs.resend_available_at)).toBeGreaterThan(Date.now());
+        expect(attrs.resends_left).toBe(3);
     });
 
     it("accepts a plain application/json body too", async () => {
         const res = await request(app).post("/api/auth/login").send(VALID);
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(202);
     });
 
     it.each([
@@ -116,10 +131,11 @@ describe("mock POST /api/auth/logout", () => {
 });
 
 describe("mock: full session flow", () => {
-    it("login -> me -> refresh -> me -> logout -> me is rejected", async () => {
+    it("login -> code -> me -> refresh -> me -> logout -> me is rejected", async () => {
         const agent = request.agent(app);
 
-        await agent.post("/api/auth/login").send(VALID).expect(200);
+        const step1 = await agent.post("/api/auth/login").send(VALID).expect(202);
+        await agent.post("/api/auth/login-otp-verifications").send(verification(token(step1), MOCK_LOGIN_CODE)).expect(200);
         await agent.get("/api/me").expect(200);
         await agent.post("/api/auth/refresh").expect(200); // the refresh cookie (path /api/auth) is sent here
         await agent.get("/api/me").expect(200);
@@ -137,5 +153,165 @@ describe("mock latency", () => {
 
         expect(res.status).toBe(204);
         expect(performance.now() - started).toBeGreaterThanOrEqual(MOCK_LATENCY_MS - 20);
+    });
+});
+
+describe("mock POST /api/auth/login-otp-verifications (step 2, AD-26)", () => {
+    it("the right code sets both session cookies and answers with the account", async () => {
+        const mock = clockedMock();
+        const res = await mock.verify(token(await mock.login()), MOCK_LOGIN_CODE);
+
+        expect(res.status).toBe(200);
+        expect(res.body.data).toMatchObject({ type: "users", id: "1", attributes: { email: "demo@example.com" } });
+        const cookies = cookieMap(res);
+        expect(cookies["app-access-token"]).toMatch(/HttpOnly/);
+        expect(cookies["app-access-token"]).toMatch(/SameSite=Lax/);
+        expect(cookies["app-access-token"]).toMatch(/Path=\//);
+        expect(cookies["app-access-token"]).toMatch(/Max-Age=604800;/); // the cookie: 7 days, not the token's 15 min
+        expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth/); // SSR page requests never see it
+    });
+
+    it("a code works once: using it again is `invalid_challenge`", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        await mock.verify(t, MOCK_LOGIN_CODE).expect(200);
+
+        const again = await mock.verify(t, MOCK_LOGIN_CODE);
+
+        expect(again.status).toBe(422);
+        expect(again.body.errors[0].code).toBe("invalid_challenge");
+    });
+
+    it("a wrong code is 422 `wrong_code`, sets no cookie and leaves the challenge alive for another try", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+
+        const wrong = await mock.verify(t, "000000");
+
+        expect(wrong.status).toBe(422);
+        expect(wrong.body.errors[0]).toMatchObject({ code: "wrong_code", detail: "That code is incorrect." });
+        expect(wrong.headers["set-cookie"]).toBeUndefined();
+        await mock.verify(t, MOCK_LOGIN_CODE).expect(200);
+    });
+
+    it("the 5th wrong code ends the challenge (`invalid_challenge`), so even the right code no longer works", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        for (let i = 0; i < 4; i++) {
+            expect((await mock.verify(t, "000000")).body.errors[0].code).toBe("wrong_code");
+        }
+
+        const fifth = await mock.verify(t, "000000");
+
+        expect(fifth.body.errors[0]).toMatchObject({ code: "invalid_challenge", detail: "Too many wrong codes. Please sign in again." });
+        expect((await mock.verify(t, MOCK_LOGIN_CODE)).body.errors[0].code).toBe("invalid_challenge");
+    });
+
+    it("after 5 minutes the code has expired: `invalid_challenge`", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        mock.advance(5 * 60 * 1000);
+
+        const res = await mock.verify(t, MOCK_LOGIN_CODE);
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0].code).toBe("invalid_challenge");
+    });
+
+    it("a newer login ends the earlier challenge: only the latest one works", async () => {
+        const mock = clockedMock();
+        const first = token(await mock.login());
+        const second = token(await mock.login());
+
+        expect((await mock.verify(first, MOCK_LOGIN_CODE)).body.errors[0].code).toBe("invalid_challenge");
+        await mock.verify(second, MOCK_LOGIN_CODE).expect(200);
+    });
+
+    it.each([
+        ["a code that isn't 6 digits", "12345"],
+        ["a code with letters", "12a456"],
+        ["a code sent as a number", 123456],
+    ])("rejects %s with 422 `unprocessable_entity`", async (_case, code) => {
+        const mock = clockedMock();
+        const res = await mock.verify(token(await mock.login()), code);
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0].code).toBe("unprocessable_entity");
+    });
+
+    it("rejects a missing challenge token with 422 `unprocessable_entity`", async () => {
+        const res = await clockedMock().verify(undefined, MOCK_LOGIN_CODE);
+        expect(res.body.errors[0].code).toBe("unprocessable_entity");
+    });
+});
+
+describe("mock POST /api/auth/login-otp-resends (AD-26)", () => {
+    it("before `resend_available_at` it answers 429 with a Retry-After of the seconds left", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        mock.advance(20 * 1000);
+
+        const res = await mock.resend(t);
+
+        expect(res.status).toBe(429);
+        expect(res.headers["retry-after"]).toBe("40");
+        expect(res.body.errors[0].code).toBe("too_many_requests");
+    });
+
+    it("after 60 s it sends a new code: same token, one fewer resend, new expiry and resend times", async () => {
+        const mock = clockedMock();
+        const step1 = await mock.login();
+        mock.advance(60 * 1000);
+
+        const res = await mock.resend(token(step1));
+
+        expect(res.status).toBe(200);
+        const before = step1.body.data.attributes;
+        const after = res.body.data.attributes;
+        expect(after.challenge_token).toBe(before.challenge_token);
+        expect(after.resends_left).toBe(2);
+        expect(Date.parse(after.expires_at)).toBe(Date.parse(before.expires_at) + 60 * 1000);
+        expect(Date.parse(after.resend_available_at)).toBe(Date.parse(before.resend_available_at) + 60 * 1000);
+    });
+
+    it("after 3 resends it answers 422 `resend_limit_reached`, and the last code still signs in", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        for (let i = 0; i < 3; i++) {
+            mock.advance(60 * 1000);
+            await mock.resend(t).expect(200);
+        }
+        mock.advance(60 * 1000);
+
+        const res = await mock.resend(t);
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0].code).toBe("resend_limit_reached");
+        await mock.verify(t, MOCK_LOGIN_CODE).expect(200);
+    });
+
+    it("rejects a missing challenge token with 422 `unprocessable_entity`", async () => {
+        const res = await clockedMock().resend(undefined);
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0].code).toBe("unprocessable_entity");
+    });
+
+    it("a new code doesn't reset the wrong-code count: 4 wrong before and 1 after the resend end the challenge", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        for (let i = 0; i < 4; i++) await mock.verify(t, "000000");
+        mock.advance(60 * 1000);
+        await mock.resend(t).expect(200);
+
+        const fifth = await mock.verify(t, "000000");
+
+        expect(fifth.body.errors[0].code).toBe("invalid_challenge");
+    });
+
+    it("an unknown or expired challenge is 422 `invalid_challenge`", async () => {
+        const mock = clockedMock();
+        const t = token(await mock.login());
+        expect((await mock.resend("forged")).body.errors[0].code).toBe("invalid_challenge");
+        mock.advance(5 * 60 * 1000);
+        expect((await mock.resend(t)).body.errors[0].code).toBe("invalid_challenge");
     });
 });

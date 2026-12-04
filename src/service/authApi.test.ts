@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
-import { fetchMe, login, logout } from "./authApi";
-import { API, apiError, server, setupMswServer, userDocument } from "../test/mswServer";
+import { AuthApiError, fetchMe, login, logout, resendLoginCode, verifyLoginCode } from "./authApi";
+import {
+    API,
+    TEST_CHALLENGE_TOKEN,
+    TEST_LOGIN_CODE,
+    apiError,
+    challengeDocument,
+    server,
+    setupMswServer,
+    userDocument,
+} from "../test/mswServer";
 import { TEST_USER } from "../test/render";
 
 setupMswServer();
 
 describe("authApi.login", () => {
-    it("posts the credentials as a JSON:API sessions document and returns the account", async () => {
+    it("posts the credentials as a JSON:API sessions document; a 200 (backend without the email code) signs in at once", async () => {
         let body: unknown;
         server.use(
             http.post(`${API}/auth/login`, async ({ request }) => {
@@ -16,8 +25,55 @@ describe("authApi.login", () => {
             })
         );
 
-        await expect(login({ email: "a@b.c", password: "pw" })).resolves.toEqual(TEST_USER);
+        await expect(login({ email: "a@b.c", password: "pw" })).resolves.toEqual({ kind: "signedIn", user: TEST_USER });
         expect(body).toEqual({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
+    });
+
+    it("a 202 login-challenges answer means a code was emailed: returns the challenge with times as epoch ms", async () => {
+        const doc = challengeDocument({ resendsLeft: 3 });
+        server.use(http.post(`${API}/auth/login`, () => HttpResponse.json(doc, { status: 202 })));
+
+        const result = await login({ email: "demo@example.com", password: "password123" });
+
+        expect(result).toEqual({
+            kind: "challenge",
+            challenge: {
+                token: TEST_CHALLENGE_TOKEN,
+                emailMasked: "d***@example.com",
+                expiresAt: Date.parse(doc.data.attributes.expires_at),
+                resendAvailableAt: Date.parse(doc.data.attributes.resend_available_at),
+                resendsLeft: 3,
+            },
+        });
+    });
+
+    it("a 429 carries the backend's code and its Retry-After seconds", async () => {
+        server.use(
+            http.post(`${API}/auth/login`, () =>
+                HttpResponse.json(
+                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Too many wrong attempts." }] },
+                    { status: 429, headers: { "Retry-After": "120" } }
+                )
+            )
+        );
+
+        const err = await login({ email: "a", password: "b" }).catch((e) => e);
+
+        expect(err).toBeInstanceOf(AuthApiError);
+        expect(err).toMatchObject({ message: "Too many wrong attempts.", code: "too_many_requests", retryAfterSeconds: 120 });
+    });
+
+    it("ignores a Retry-After that isn't a positive number of seconds", async () => {
+        server.use(
+            http.post(`${API}/auth/login`, () =>
+                HttpResponse.json(
+                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests" }] },
+                    { status: 429, headers: { "Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT" } }
+                )
+            )
+        );
+        const err = await login({ email: "a", password: "b" }).catch((e) => e);
+        expect(err.retryAfterSeconds).toBeUndefined();
     });
 
     it("throws the API's error detail on failure", async () => {
@@ -68,5 +124,107 @@ describe("authApi.logout", () => {
     it("throws a generic message when logout fails", async () => {
         server.use(http.post(`${API}/auth/logout`, () => new HttpResponse(null, { status: 503 })));
         await expect(logout()).rejects.toThrow("Failed to log out");
+    });
+});
+
+describe("authApi: a 401 from the login code endpoints never triggers a refresh (AD-26)", () => {
+    it.each([
+        ["verification", "/auth/login-otp-verifications", () => verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)],
+        ["resend", "/auth/login-otp-resends", () => resendLoginCode(TEST_CHALLENGE_TOKEN)],
+    ])("the %s endpoint: a 401 `unauthorized` is rejected as-is, no refresh, no retry", async (_name, path, call) => {
+        let calls = 0;
+        let refreshed = false;
+        server.use(
+            http.post(`${API}${path}`, () => {
+                calls += 1;
+                return apiError(401, "unauthorized", "Unauthorized");
+            }),
+            http.post(`${API}/auth/refresh`, () => {
+                refreshed = true;
+                return HttpResponse.json({ meta: {} });
+            })
+        );
+
+        await expect(call()).rejects.toMatchObject({ code: "unauthorized" });
+        expect(refreshed).toBe(false);
+        expect(calls).toBe(1);
+    });
+});
+
+describe("authApi.verifyLoginCode (login step 2, AD-26)", () => {
+    it("posts the challenge token and the code as a JSON:API login-otp-verifications document and returns the account", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/login-otp-verifications`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(userDocument());
+            })
+        );
+
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, "042917")).resolves.toEqual(TEST_USER);
+        expect(body).toEqual({
+            data: { type: "login-otp-verifications", attributes: { challenge_token: TEST_CHALLENGE_TOKEN, code: "042917" } },
+        });
+    });
+
+    it.each([
+        ["wrong_code", "That code is incorrect."],
+        ["invalid_challenge", "This sign-in has expired. Please sign in again."],
+    ])("a 422 `%s` rejects with that code and the backend's detail", async (code, detail) => {
+        server.use(http.post(`${API}/auth/login-otp-verifications`, () => apiError(422, code, detail, "Unprocessable Entity")));
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, "000000")).rejects.toMatchObject({ code, message: detail });
+    });
+
+    it("a 401 `account_inactive` is rejected as-is: no refresh, no retry", async () => {
+        let refreshed = false;
+        server.use(
+            http.post(`${API}/auth/login-otp-verifications`, () => apiError(401, "account_inactive", "Your account is no longer active.")),
+            http.post(`${API}/auth/refresh`, () => {
+                refreshed = true;
+                return HttpResponse.json({ meta: {} });
+            })
+        );
+
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toMatchObject({ code: "account_inactive" });
+        expect(refreshed).toBe(false);
+    });
+
+    it("throws a generic message on a network error", async () => {
+        server.use(http.post(`${API}/auth/login-otp-verifications`, () => HttpResponse.error()));
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toThrow("Failed to verify the code");
+    });
+});
+
+describe("authApi.resendLoginCode (AD-26)", () => {
+    it("posts the challenge token as a JSON:API login-otp-resends document and returns the updated challenge", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/login-otp-resends`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(challengeDocument({ resendsLeft: 1 }));
+            })
+        );
+
+        const challenge = await resendLoginCode(TEST_CHALLENGE_TOKEN);
+
+        expect(body).toEqual({ data: { type: "login-otp-resends", attributes: { challenge_token: TEST_CHALLENGE_TOKEN } } });
+        expect(challenge).toMatchObject({ token: TEST_CHALLENGE_TOKEN, resendsLeft: 1 });
+    });
+
+    it("a 429 before the resend time rejects with its Retry-After", async () => {
+        server.use(
+            http.post(`${API}/auth/login-otp-resends`, () =>
+                HttpResponse.json(
+                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Please wait a moment before asking for a new code." }] },
+                    { status: 429, headers: { "Retry-After": "42" } }
+                )
+            )
+        );
+        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toMatchObject({ code: "too_many_requests", retryAfterSeconds: 42 });
+    });
+
+    it("throws a generic message on a network error", async () => {
+        server.use(http.post(`${API}/auth/login-otp-resends`, () => HttpResponse.error()));
+        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toThrow("Failed to send a new code");
     });
 });

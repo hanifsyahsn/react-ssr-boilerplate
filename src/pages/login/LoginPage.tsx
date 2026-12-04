@@ -1,11 +1,28 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { loginThunk } from "../../store";
-import type { AppDispatch, RootState } from "../../store";
+import {
+    EXPIRED_SIGN_IN,
+    loginChallengeCleared,
+    loginThunk,
+    resendLoginCodeThunk,
+    verifyLoginCodeThunk,
+} from "../../store";
+import type { AppDispatch, AuthFailure, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
+import { WRONG_CODE } from "../../service/session";
 import "./styles.css";
+
+/** Whole seconds until `until` (epoch ms), never negative. */
+function secondsUntil(until: number, now: number): number {
+    return Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/** Epoch ms until which a 429 asks us to wait (`Retry-After`), or 0 when it doesn't say. */
+function blockedUntil(failure: AuthFailure | undefined): number {
+    return failure?.retryAfterSeconds ? Date.now() + failure.retryAfterSeconds * 1000 : 0;
+}
 
 function LoginPage() {
     const dispatch = useDispatch<AppDispatch>();
@@ -13,35 +30,185 @@ function LoginPage() {
     const loadingCtx = useLoading();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [code, setCode] = useState("");
     const [error, setError] = useState<string | null>(null);
+    const [info, setInfo] = useState<string | null>(null);
+    const [now, setNow] = useState(() => Date.now());
+    const [verifyBlockedUntil, setVerifyBlockedUntil] = useState(0);
+    const [resendBlockedUntil, setResendBlockedUntil] = useState(0);
+    const codeRef = useRef<HTMLInputElement>(null);
+    // One auth request at a time: the loading overlay stops clicks but not a second Enter or Space, and a
+    // second request would burn a code try, hit the resend wait, or start a newer login (AD-26 review R1).
+    // The ref catches a repeat before React re-renders; `submitting` turns the buttons off.
+    const busy = useRef(false);
+    const [submitting, setSubmitting] = useState(false);
     const notice = useSelector((state: RootState) => state.data.authNotice);
+    // Only ever set in the browser (the server has no pending login), so SSR and hydration render the password step.
+    const challenge = useSelector((state: RootState) => state.data.loginChallenge);
 
-    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+    // While a code is pending: a 1 s clock for the waits, and focus on the code field when a code arrives.
+    useEffect(() => {
+        if (!challenge) return;
+        setNow(Date.now());
+        const timer = window.setInterval(() => setNow(Date.now()), 1000);
+        return () => window.clearInterval(timer);
+    }, [challenge]);
+
+    useEffect(() => {
+        if (challenge?.token) codeRef.current?.focus();
+    }, [challenge?.token]);
+
+    // The code stops working at `expires_at`: back to the password step, saying why.
+    useEffect(() => {
+        if (challenge && now >= challenge.expiresAt) {
+            dispatch(loginChallengeCleared());
+            setInfo(null);
+            setError(EXPIRED_SIGN_IN);
+        }
+    }, [challenge, now, dispatch]);
+
+    /** Runs one auth request with the overlay on; returns undefined when one is already in flight. */
+    const runOnce = async <T,>(request: () => Promise<T>): Promise<T | undefined> => {
+        if (busy.current) return undefined;
+        busy.current = true;
+        setSubmitting(true);
         setError(null);
+        setInfo(null);
         loadingCtx?.setLoading(true);
-
-        const result = await dispatch(loginThunk({ email, password }));
-
-        loadingCtx?.setLoading(false);
-
-        if (loginThunk.fulfilled.match(result)) {
-            navigate("/");
-        } else {
-            setError(result.payload ?? "Failed to log in");
+        try {
+            return await request();
+        } finally {
+            busy.current = false;
+            setSubmitting(false);
+            loadingCtx?.setLoading(false);
         }
     };
+
+    const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const result = await runOnce(() => dispatch(loginThunk({ email, password })));
+        if (!result) return;
+
+        if (!loginThunk.fulfilled.match(result)) {
+            setError(result.payload ?? "Failed to log in");
+        } else if (result.payload.kind === "signedIn") {
+            navigate("/");
+        } else {
+            // The password did its job: don't keep it around while the code step runs.
+            setPassword("");
+            setCode("");
+            setVerifyBlockedUntil(0);
+            setResendBlockedUntil(0);
+        }
+    };
+
+    const handleCodeSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const result = await runOnce(() => dispatch(verifyLoginCodeThunk({ code })));
+        if (!result) return;
+
+        if (verifyLoginCodeThunk.fulfilled.match(result)) {
+            navigate("/");
+            return;
+        }
+        setError(result.payload?.message ?? "Failed to verify the code");
+        setVerifyBlockedUntil(blockedUntil(result.payload));
+        setNow(Date.now()); // count the wait from now, not from the last 1 s tick
+        if (result.payload?.code === WRONG_CODE) {
+            setCode("");
+            codeRef.current?.focus();
+        }
+    };
+
+    const handleResend = async () => {
+        const result = await runOnce(() => dispatch(resendLoginCodeThunk()));
+        if (!result) return;
+
+        if (resendLoginCodeThunk.fulfilled.match(result)) {
+            setCode("");
+            setError(null); // the expiry check may have fired while the resend was on its way
+            setInfo(`We sent a new code to ${result.payload.emailMasked}.`);
+            return;
+        }
+        setError(result.payload?.message ?? "Failed to send a new code");
+        setResendBlockedUntil(blockedUntil(result.payload));
+        setNow(Date.now()); // count the wait from now, not from the last 1 s tick
+    };
+
+    const handleBack = () => {
+        dispatch(loginChallengeCleared());
+        setError(null);
+        setInfo(null);
+    };
+
+    if (challenge) {
+        const verifyWait = secondsUntil(verifyBlockedUntil, now);
+        const resendWait = secondsUntil(Math.max(challenge.resendAvailableAt, resendBlockedUntil), now);
+
+        return (
+            <div className="login-page-container">
+                <h1>Login</h1>
+                <h2 className="login-step-title">Enter your sign-in code</h2>
+                <p>
+                    We sent a 6-digit code to <strong>{challenge.emailMasked}</strong>. It works for 5 minutes.
+                </p>
+                <form onSubmit={handleCodeSubmit}>
+                    <div className="login-field">
+                        <label htmlFor="login-code">Sign-in code</label>
+                        <input
+                            id="login-code"
+                            ref={codeRef}
+                            name="code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            pattern="[0-9]{6}"
+                            // No maxLength: the browser would cut a pasted " 123456" or "123 456" to 6
+                            // characters before onChange keeps the digits (review R3).
+                            value={code}
+                            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                            required
+                        />
+                    </div>
+                    {error && (
+                        <p className="login-error" role="alert">
+                            {error}
+                        </p>
+                    )}
+                    {info && (
+                        <p className="login-info" aria-live="polite">
+                            {info}
+                        </p>
+                    )}
+                    {verifyWait > 0 && <p className="login-hint">You can try again in {verifyWait} s.</p>}
+                    <button type="submit" disabled={submitting || verifyWait > 0}>
+                        Verify
+                    </button>
+                </form>
+                {challenge.resendsLeft > 0 && (
+                    <div className="login-secondary">
+                        <button type="button" onClick={handleResend} disabled={submitting || resendWait > 0}>
+                            Send a new code
+                        </button>
+                        {resendWait > 0 && <span className="login-hint">Available in {resendWait} s</span>}
+                    </div>
+                )}
+                <button type="button" className="login-link-button" onClick={handleBack} disabled={submitting}>
+                    Use a different account
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="login-page-container">
             <h1>Login</h1>
-            <p className="login-hint">Demo credentials: demo@example.com / password123</p>
+            <p className="login-hint">Demo credentials: demo@example.com / password123, sign-in code 123456</p>
             {notice && !error && (
                 <p className="login-error" role="alert">
                     {notice}
                 </p>
             )}
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handlePasswordSubmit}>
                 <div className="login-field">
                     <label htmlFor="email">Email</label>
                     <input
@@ -68,7 +235,9 @@ function LoginPage() {
                         {error}
                     </p>
                 )}
-                <button type="submit">Log in</button>
+                <button type="submit" disabled={submitting}>
+                    Log in
+                </button>
             </form>
         </div>
     );

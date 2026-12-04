@@ -18,7 +18,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on eve
 **Helpers (`src/test/`):**
 - `renderWithProviders(ui, { store, route, path })`: renders inside Router + Redux + Loading like the real app; returns `location()` to assert navigation.
 - `makeStore()`, `authenticated`, `checking`, `TEST_USER`: seed state.
-- `setupMswServer()`, `server`, `API`, `apiError(status, code, detail)`, `userDocument()`, `meResponse()` (`mswServer.ts`): fake backend following the backend's session contract (JSON:API, 401 `code`, `GET /api/me`).
+- `setupMswServer()`, `server`, `API`, `apiError(status, code, detail)`, `userDocument()`, `meResponse()` (`mswServer.ts`): fake backend following the backend's session contract (JSON:API, 401 `code`, `GET /api/me`); its login answers 202 + a challenge and `TEST_LOGIN_CODE` signs in (AD-26): `challengeDocument({ expiresInMs, resendInMs, resendsLeft })`, `challengeResponse()`, `TEST_CHALLENGE_TOKEN`. A page test for a one-step backend overrides login with a 200 `userDocument()`.
 - `testApp(overrides)`: the real Express app (`createApp`) with the mock session endpoints on (`mockAuth: true`, no latency) and live reload off; pass `mockAuth: false` + `apiBaseUrl` of a fake backend started on port 0 to test the real contract. `VALID_ACCESS` / `EXPIRED_ACCESS`: mock access cookies. `preloadedState(html)` reads the state out of SSR HTML.
 - `fixtureRoutes.tsx`: fake route table, swapped in with `vi.mock("../routes", () => import("../test/fixtureRoutes"))` to test the server's page contract.
 

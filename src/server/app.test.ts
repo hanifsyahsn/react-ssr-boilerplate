@@ -364,3 +364,13 @@ describe("live reload wiring", () => {
         expect((await request(app).get("/__livereload")).status).toBe(404);
     });
 });
+
+describe("SSR of the login page (AD-26)", () => {
+    it("renders the password step with no pending login in the page state: a challenge token never leaves the browser's memory", async () => {
+        const res = await request(testApp()).get("/auth/login");
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('id="password"');
+        expect(preloadedState(res.text).data.loginChallenge).toBeNull();
+    });
+});

@@ -20,6 +20,13 @@ export const TERMINAL_SESSION_CODES: ReadonlySet<string> = new Set([
 ]);
 export const ACCOUNT_INACTIVE = "account_inactive";
 
+/** Login step 2 (AD-26): the code was wrong, the challenge is still alive. Let the user type again. */
+export const WRONG_CODE = "wrong_code";
+/** Login step 2 (AD-26): the challenge is dead (expired, used, newer login, password reset, 5 wrong codes). */
+export const INVALID_CHALLENGE = "invalid_challenge";
+/** Resend (AD-26): no more codes for this login; the last one still works until it expires. */
+export const RESEND_LIMIT_REACHED = "resend_limit_reached";
+
 /** First JSON:API error object of a failed axios call, if the body has one. */
 export function firstApiError(err: unknown): JsonApiErrorObject | undefined {
     if (axios.isAxiosError<JsonApiErrorResponse>(err)) {

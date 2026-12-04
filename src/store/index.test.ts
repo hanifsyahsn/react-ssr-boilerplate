@@ -4,8 +4,13 @@ import {
     createStore,
     fetchAbout,
     fetchError,
+    EXPIRED_SIGN_IN,
+    loginChallengeCleared,
+    loginChallengeReceived,
     loginThunk,
     logoutThunk,
+    resendLoginCodeThunk,
+    verifyLoginCodeThunk,
     checkSessionThunk,
     sessionEnded,
     setAuthChecking,
@@ -22,6 +27,7 @@ describe("store: initial state", () => {
             about: {},
             auth: { user: null, status: AuthEnums.CHECKING },
             authNotice: null,
+            loginChallenge: null,
             error: null,
         });
     });
@@ -78,9 +84,17 @@ describe("store: reducers", () => {
     });
 });
 
+const CHALLENGE = {
+    token: "challenge-token",
+    emailMasked: "d***@example.com",
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    resendAvailableAt: Date.now() + 60 * 1000,
+    resendsLeft: 3,
+};
+
 describe("loginThunk", () => {
     it("logs in, stores the account the login answered with and marks the session AUTHENTICATED", async () => {
-        const login = vi.spyOn(authApi, "login").mockResolvedValue(TEST_USER);
+        const login = vi.spyOn(authApi, "login").mockResolvedValue({ kind: "signedIn", user: TEST_USER });
         const fetchMe = vi.spyOn(authApi, "fetchMe");
         const store = createStore();
 
@@ -89,17 +103,28 @@ describe("loginThunk", () => {
         expect(login).toHaveBeenCalledWith({ email: "a@b.c", password: "pw" });
         expect(fetchMe).not.toHaveBeenCalled(); // the login response already carries the account
         expect(loginThunk.fulfilled.match(result)).toBe(true);
-        expect(result.payload).toEqual(TEST_USER);
+        expect(result.payload).toEqual({ kind: "signedIn", user: TEST_USER });
         expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
     it("clears the 'why you were logged out' notice once the user logs in again", async () => {
-        vi.spyOn(authApi, "login").mockResolvedValue(TEST_USER);
+        vi.spyOn(authApi, "login").mockResolvedValue({ kind: "signedIn", user: TEST_USER });
         const store = makeStore({ authNotice: "Your account is no longer active." });
 
         await store.dispatch(loginThunk({ email: "a@b.c", password: "pw" }));
 
         expect(store.getState().data.authNotice).toBeNull();
+    });
+
+    it("a right password on a backend with the email code keeps the challenge and doesn't sign in yet", async () => {
+        vi.spyOn(authApi, "login").mockResolvedValue({ kind: "challenge", challenge: CHALLENGE });
+        const store = makeStore();
+
+        const result = await store.dispatch(loginThunk({ email: "a@b.c", password: "pw" }));
+
+        expect(loginThunk.fulfilled.match(result)).toBe(true);
+        expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
+        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
     it("rejects with the API error message and marks the session UNAUTHENTICATED when login fails", async () => {
@@ -190,5 +215,139 @@ describe("checkSessionThunk (server rendered CHECKING)", () => {
         vi.spyOn(authApi, "fetchMe").mockRejectedValue(undefined);
         const result = await makeStore(checking).dispatch(checkSessionThunk());
         expect(result.payload).toBe("Session check failed");
+    });
+});
+
+describe("login challenge state (AD-26)", () => {
+    it("is kept by loginChallengeReceived and dropped by loginChallengeCleared", () => {
+        const store = makeStore();
+        store.dispatch(loginChallengeReceived({ challenge: CHALLENGE }));
+        expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
+        store.dispatch(loginChallengeCleared());
+        expect(store.getState().data.loginChallenge).toBeNull();
+    });
+
+    it("a new pending login drops the old session's notice (it would come back on 'Use a different account')", () => {
+        const store = makeStore({ authNotice: "Your account is no longer active." });
+        store.dispatch(loginChallengeReceived({ challenge: CHALLENGE }));
+        expect(store.getState().data.authNotice).toBeNull();
+    });
+
+    it("is dropped once the user is signed in", () => {
+        const store = makeStore({ loginChallenge: CHALLENGE });
+        store.dispatch(setAuthUser({ user: TEST_USER }));
+        expect(store.getState().data.loginChallenge).toBeNull();
+    });
+});
+
+describe("verifyLoginCodeThunk (login step 2, AD-26)", () => {
+    it("sends the pending challenge's token with the code, signs the user in and drops the challenge", async () => {
+        const verify = vi.spyOn(authApi, "verifyLoginCode").mockResolvedValue(TEST_USER);
+        const store = makeStore({ loginChallenge: CHALLENGE, authNotice: "Your account is no longer active." });
+
+        const result = await store.dispatch(verifyLoginCodeThunk({ code: "042917" }));
+
+        expect(verify).toHaveBeenCalledWith("challenge-token", "042917");
+        expect(verifyLoginCodeThunk.fulfilled.match(result)).toBe(true);
+        expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
+        expect(store.getState().data.loginChallenge).toBeNull();
+        expect(store.getState().data.authNotice).toBeNull();
+    });
+
+    it("a wrong code keeps the challenge for another try and rejects with the code and the backend's text", async () => {
+        vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(new authApi.AuthApiError("That code is incorrect.", "wrong_code"));
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        const result = await store.dispatch(verifyLoginCodeThunk({ code: "000000" }));
+
+        expect(result.payload).toEqual({ message: "That code is incorrect.", code: "wrong_code", retryAfterSeconds: undefined });
+        expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
+        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+    });
+
+    it.each(["invalid_challenge", "account_inactive"])("`%s` ends the pending login (back to the password step)", async (code) => {
+        vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(new authApi.AuthApiError("gone", code));
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        await store.dispatch(verifyLoginCodeThunk({ code: "123456" }));
+
+        expect(store.getState().data.loginChallenge).toBeNull();
+    });
+
+    it("a 429 keeps the challenge and passes Retry-After on", async () => {
+        vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(
+            new authApi.AuthApiError("Too many wrong codes.", "too_many_requests", 360)
+        );
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        const result = await store.dispatch(verifyLoginCodeThunk({ code: "123456" }));
+
+        expect(result.payload).toMatchObject({ code: "too_many_requests", retryAfterSeconds: 360 });
+        expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
+    });
+
+    it("without a pending login it calls nothing and says the sign-in has expired", async () => {
+        const verify = vi.spyOn(authApi, "verifyLoginCode");
+        const result = await makeStore().dispatch(verifyLoginCodeThunk({ code: "123456" }));
+        expect(verify).not.toHaveBeenCalled();
+        expect(result.payload).toEqual({ message: EXPIRED_SIGN_IN, code: "invalid_challenge" });
+    });
+
+    it("falls back to a fixed text when the failure is not an API error", async () => {
+        vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue("weird");
+        const result = await makeStore({ loginChallenge: CHALLENGE }).dispatch(verifyLoginCodeThunk({ code: "123456" }));
+        expect(result.payload).toEqual({ message: "Failed to verify the code" });
+    });
+});
+
+describe("resendLoginCodeThunk (AD-26)", () => {
+    it("replaces the challenge with the backend's updated one", async () => {
+        const updated = { ...CHALLENGE, resendsLeft: 2, resendAvailableAt: CHALLENGE.resendAvailableAt + 60_000 };
+        const resend = vi.spyOn(authApi, "resendLoginCode").mockResolvedValue(updated);
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        await store.dispatch(resendLoginCodeThunk());
+
+        expect(resend).toHaveBeenCalledWith("challenge-token");
+        expect(store.getState().data.loginChallenge).toEqual(updated);
+    });
+
+    it("`resend_limit_reached` keeps the challenge (its code still works) but offers no more resends", async () => {
+        vi.spyOn(authApi, "resendLoginCode").mockRejectedValue(new authApi.AuthApiError("No more codes.", "resend_limit_reached"));
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        await store.dispatch(resendLoginCodeThunk());
+
+        expect(store.getState().data.loginChallenge).toEqual({ ...CHALLENGE, resendsLeft: 0 });
+    });
+
+    it.each(["invalid_challenge", "account_inactive"])("`%s` ends the pending login", async (code) => {
+        vi.spyOn(authApi, "resendLoginCode").mockRejectedValue(new authApi.AuthApiError("gone", code));
+        const store = makeStore({ loginChallenge: CHALLENGE });
+        await store.dispatch(resendLoginCodeThunk());
+        expect(store.getState().data.loginChallenge).toBeNull();
+    });
+
+    it("a 429 leaves the challenge as it was and passes Retry-After on", async () => {
+        vi.spyOn(authApi, "resendLoginCode").mockRejectedValue(new authApi.AuthApiError("Please wait.", "too_many_requests", 30));
+        const store = makeStore({ loginChallenge: CHALLENGE });
+
+        const result = await store.dispatch(resendLoginCodeThunk());
+
+        expect(result.payload).toMatchObject({ retryAfterSeconds: 30 });
+        expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
+    });
+
+    it("without a pending login it calls nothing and says the sign-in has expired", async () => {
+        const resend = vi.spyOn(authApi, "resendLoginCode");
+        const result = await makeStore().dispatch(resendLoginCodeThunk());
+        expect(resend).not.toHaveBeenCalled();
+        expect(result.payload).toEqual({ message: EXPIRED_SIGN_IN, code: "invalid_challenge" });
+    });
+
+    it("falls back to a fixed text when the failure is not an API error", async () => {
+        vi.spyOn(authApi, "resendLoginCode").mockRejectedValue(undefined);
+        const result = await makeStore({ loginChallenge: CHALLENGE }).dispatch(resendLoginCodeThunk());
+        expect(result.payload).toEqual({ message: "Failed to send a new code" });
     });
 });
