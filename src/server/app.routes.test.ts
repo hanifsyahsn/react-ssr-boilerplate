@@ -26,6 +26,19 @@ describe("SSR page contract", () => {
         expect(error).toHaveBeenCalled();
     });
 
+    it("keeps the security headers (AD-27) on the 500 of a page that throws, and a protected page's 302", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        for (const path of ["/crash", "/secret"]) {
+            const res = await request(testApp()).get(path);
+            expect(res.status, path).toBe(path === "/crash" ? 500 : 302);
+            expect(res.headers["x-frame-options"], path).toBe("DENY");
+            expect(res.headers["content-security-policy"], path).toBe("frame-ancestors 'none'");
+            expect(res.headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+            expect(res.headers["x-content-type-options"], path).toBe("nosniff");
+            expect(res.headers["permissions-policy"], path).toBe("geolocation=(), microphone=(), camera=()");
+        }
+    });
+
     it("answers 500 when a page's fetchData throws", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await request(testApp()).get("/broken-data");

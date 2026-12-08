@@ -27,7 +27,7 @@ paths:
 
 **`.dockerignore`:** patterns are anchored at the context root, so anything that must stay out in every folder starts with `**/`: `**/.env`, `**/.env.*` (compose passes `.env` at run time), `**/*.pem`, `**/*.key`, `**/*.bak*`; `.git`, `.claude`, `.agent`, `docs/`, `*.md`, the deploy files.
 
-**`GET /healthz` (`healthz.ts`):** registered first in `createApp`, 200 `ok`, `text/plain`, `Cache-Control: no-store`, no backend call, no session, no redirect. It only says the Node process answers. Use it for monitors and the deploy check, never an nginx `location = /healthz { return 200 }` stub, which says OK while the container is down.
+**`GET /healthz` (`healthz.ts`):** the first route in `createApp` (after the header-only AD-27 middleware), 200 `ok`, `text/plain`, `Cache-Control: no-store`, no backend call, no session, no redirect. It only says the Node process answers. Use it for monitors and the deploy check, never an nginx `location = /healthz { return 200 }` stub, which says OK while the container is down.
 
 **Graceful shutdown (`shutdown.ts`, AD-15):** `server.tsx` wires SIGTERM / SIGINT to `createShutdown(server)`. Node as PID 1 ignores SIGTERM unless handled, so without it every deploy waits 30 s and gets killed. It stops accepting, closes idle keep-alive connections (again every 100 ms: `server.close()` only closes the ones idle at that moment, so a request that finishes later would hold the exit), lets requests in flight finish and exits 0; after 5 s it cuts what is still open (live reload SSE never ends on its own) and exits 0, once. A second signal is ignored. Measured in Docker: stop ~1.5 s idle, ~6.5 s with an SSE tab open.
 
