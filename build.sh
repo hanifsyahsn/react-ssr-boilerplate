@@ -10,6 +10,10 @@ if ! grep -qE '^COMPOSE_PROJECT_NAME=[^[:space:]]+' .env 2>/dev/null; then
 fi
 
 VERSION=$(sed -n '/"version": *"/{s/.*"version": *"\([^"]*\)".*/\1/p;q;}' package.json) # the first one: top-level
+if [ -z "$VERSION" ]; then
+    echo "❌ No \"version\" in package.json (AD-13: it tags the image)" >&2
+    exit 1
+fi
 export VERSION
 IMAGE=$(docker compose config --images app) # <APP_NAME>:<VERSION>, resolved from .env
 APP_NAME=${IMAGE%:*}

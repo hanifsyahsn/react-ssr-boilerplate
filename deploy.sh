@@ -14,6 +14,10 @@ if ! grep -qE '^COMPOSE_PROJECT_NAME=[^[:space:]]+' .env 2>/dev/null; then
 fi
 
 VERSION=$(sed -n '/"version": *"/{s/.*"version": *"\([^"]*\)".*/\1/p;q;}' package.json) # the first one: top-level
+if [ -z "$VERSION" ]; then
+    echo "❌ No \"version\" in package.json (AD-13: it tags the image)" >&2
+    exit 1
+fi
 export VERSION
 IMAGE=$(docker compose config --images app) # <APP_NAME>:<VERSION>, resolved from .env
 APP_NAME=${IMAGE%:*}
@@ -30,7 +34,8 @@ echo "🚀 Starting $IMAGE ..."
 docker compose up -d --force-recreate --no-build app
 
 echo "🩺 Waiting for /healthz (up to ${HEALTH_TIMEOUT}s)..."
-for _ in $(seq "$HEALTH_TIMEOUT"); do
+DEADLINE=$((SECONDS + HEALTH_TIMEOUT)) # a deadline, not a try count: a slow probe can't stretch it
+while [ "$SECONDS" -lt "$DEADLINE" ]; do
     if docker exec "$APP_NAME" wget -q -T 2 -O- http://127.0.0.1:3000/healthz 2>/dev/null | grep -qx ok; then
         echo "🎉 Deployed $IMAGE ($(docker exec "$APP_NAME" id -u | sed 's/^/uid /'))"
         # The image the old container ran, when the same version was rebuilt
