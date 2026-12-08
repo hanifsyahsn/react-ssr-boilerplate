@@ -6,6 +6,7 @@ import { checkSessionThunk, createStore, type PreloadedRootState } from "../stor
 import { setStore } from "../store/storeRef";
 import { AuthEnums } from "../enums/auth";
 import { Loading } from "../components/loading";
+import { LiftLoader } from "../components/loading/LiftLoader";
 import "../styles/global.css";
 
 declare global {
@@ -23,6 +24,10 @@ if (store.getState().data.auth.status === AuthEnums.CHECKING) {
     store.dispatch(checkSessionThunk());
 }
 
+// hydrateRoot attaches React's listeners right away: from here on React handles taps
+// itself, so the HTML shell's early-tap script stops remembering them (AD-11).
+window.__reactListening = true;
+
 hydrateRoot(
     document.getElementById("root") as HTMLElement,
     <BrowserRouter>
@@ -30,12 +35,7 @@ hydrateRoot(
             <Loading>
                 <App />
             </Loading>
+            <LiftLoader />
         </Provider>
     </BrowserRouter>
 );
-
-// DEBUG THE INITIAL LOADDER FOR 2 SECONDS
-setTimeout(() => {
-    const loader = document.getElementById("server-loader");
-    if (loader) loader.style.display = "none";
-}, 2000);

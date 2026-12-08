@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, setAuthUnauthenticated, setAuthUser } from "../store";
@@ -9,6 +9,7 @@ import { TEST_USER } from "../test/render";
 import { http } from "msw";
 import { API, apiError, server, setupMswServer } from "../test/mswServer";
 import type { RouteContext } from "../types/routing";
+import { EARLY_INPUT_SCRIPT } from "../server/boot";
 
 // Integration: HTML rendered by the server tree is hydrated by the real client
 // entry. Catches the two trees drifting apart (hydration mismatch).
@@ -43,10 +44,15 @@ describe("client entry (hydration)", () => {
         vi.resetModules();
         consoleError = vi.spyOn(console, "error");
     });
+    beforeAll(() => {
+        // The HTML shell's inline <head> script; its listeners stay on the document like in a browser.
+        new Function(EARLY_INPUT_SCRIPT)();
+    });
     afterEach(() => {
         document.body.innerHTML = "";
         delete window.__PRELOADED_STATE__;
-        vi.useRealTimers();
+        delete window.__reactListening;
+        delete window.__earlyTap;
     });
 
     it.each([
@@ -135,23 +141,60 @@ describe("client entry (hydration)", () => {
         expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
     });
 
-    it("hides the server loader 2 seconds after start (temporary debug delay)", async () => {
-        vi.useFakeTimers({ toFake: ["setTimeout"] });
+    it("lifts the server loader once hydration has committed, without a timer", async () => {
+        serverRender("/");
+        expect(document.getElementById("server-loader")).not.toBeNull();
+        await bootClient();
+        expect(document.getElementById("server-loader")).toBeNull();
+    });
+
+    it("tells the HTML shell's early-tap script that React now listens", async () => {
         serverRender("/");
         await bootClient();
-        const loader = document.getElementById("server-loader")!;
+        expect(window.__reactListening).toBe(true);
+    });
 
-        vi.advanceTimersByTime(1999);
-        expect(loader.style.display).toBe("");
-        vi.advanceTimersByTime(1);
-        expect(loader.style.display).toBe("none");
+    it("replays a tap made before React listened: Logout tapped during the load still logs the user out", async () => {
+        let logouts = 0;
+        server.use(
+            http.post(`${API}/auth/logout`, () => {
+                logouts += 1;
+                return new Response(null, { status: 204 });
+            })
+        );
+        serverRender("/", true);
+        screen.getByRole("button", { name: "Logout" }).click(); // server HTML, no React yet: nothing happens
+
+        expect(logouts).toBe(0);
+        const store = await bootClient();
+
+        await waitFor(() => expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED));
+        expect(logouts).toBe(1);
+        expect(window.__earlyTap).toBeUndefined();
+    });
+
+    it("signs in with what was typed before React listened: Log in tapped during the load sends the typed email and password", async () => {
+        const sent: unknown[] = [];
+        server.events.on("request:start", async ({ request }) => {
+            if (request.url.endsWith("/auth/login")) sent.push(await request.clone().json());
+        });
+        serverRender("/auth/login");
+        // Server HTML, no React yet: the browser types into the plain fields, the tap does nothing
+        (screen.getByLabelText("Email") as HTMLInputElement).value = "demo@example.com";
+        (screen.getByLabelText("Password") as HTMLInputElement).value = "password123";
+        screen.getByRole("button", { name: "Log in" }).click();
+
+        await bootClient();
+
+        expect(await screen.findByLabelText("Sign-in code")).toBeInTheDocument(); // step 2: the backend accepted them
+        expect(sent).toEqual([{ data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123" } } }]);
+        server.events.removeAllListeners();
     });
 
     it("does not crash if the server loader is not on the page", async () => {
-        vi.useFakeTimers({ toFake: ["setTimeout"] });
         serverRender("/");
         document.getElementById("server-loader")!.remove();
-        await bootClient();
-        expect(() => vi.advanceTimersByTime(2000)).not.toThrow();
+        await expect(bootClient()).resolves.toBeDefined();
+        expect(screen.getByRole("link", { name: "Login" })).toBeInTheDocument();
     });
 });

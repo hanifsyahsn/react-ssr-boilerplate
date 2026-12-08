@@ -1,6 +1,9 @@
 import path from "node:path";
 import { createApp, type AppConfig } from "../server/app";
 
+/** Hashed names of the fixture files in `fixtures/client/_app/`. */
+export const TEST_CLIENT_ASSETS = { js: "/_app/bundle.test1234.js", css: "/_app/styles.test1234.css" };
+
 /**
  * createApp() with test-friendly defaults: the mock session endpoints on (no
  * latency), live reload off. Pass `mockAuth: false` + `apiBaseUrl` to test
@@ -11,6 +14,7 @@ export function testApp(overrides: Partial<AppConfig> = {}) {
         isDev: true,
         apiBaseUrl: "http://127.0.0.1:9", // nothing listens here; override to test the proxy
         clientDir: path.resolve(__dirname, "fixtures/client"),
+        clientAssets: TEST_CLIENT_ASSETS,
         liveReloadMode: "off",
         buildId: "test-build",
         mockAuth: true,

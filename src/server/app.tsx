@@ -1,3 +1,4 @@
+import path from "node:path";
 import express from "express";
 import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
@@ -24,14 +25,17 @@ import {
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
 import { registerHealthz } from "./healthz";
+import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
 import type { RouteContext } from "../types/routing";
 
 export interface AppConfig {
     isDev: boolean;
     /** Backend that `/api/*` is proxied to, path unchanged (`/api/me` → `{apiBaseUrl}/api/me`). */
     apiBaseUrl: string;
-    /** Directory with the built client bundle (bundle.js, styles.css). */
+    /** Directory with the built client files (dist/client, the hashed ones under `_app/`). */
     clientDir: string;
+    /** Hashed bundle and stylesheet the HTML names (AD-10), from dist/client-assets.json. */
+    clientAssets: ClientAssets;
     liveReloadMode: LiveReloadMode;
     buildId: string;
     /**
@@ -91,6 +95,16 @@ export function createApp(config: AppConfig): Express {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);
     }
 
+    // AD-10: hashed names never change content, so a year and `immutable` (no revalidation).
+    // A name the build doesn't have (an old deploy's bundle) is a plain 404, never the SSR
+    // page: the bundle's onerror then reloads once for the current HTML (boot.ts).
+    app.use(
+        CLIENT_ASSETS_PREFIX,
+        express.static(path.join(config.clientDir, CLIENT_ASSETS_PREFIX), { immutable: true, maxAge: "1y", index: false }),
+        (_req: Request, res: Response) => {
+            res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
+        }
+    );
     app.use(express.static(config.clientDir));
 
     // No body parser at app level: the /api proxy must forward request bodies
@@ -199,8 +213,13 @@ export function createApp(config: AppConfig): Express {
                 res.status(status);
             }
 
+            // AD-10: the HTML names this build's hashed files, so a browser must ask again
+            // (revalidate) every time; signed-in pages already said no-store above.
+            if (!res.get("Cache-Control")) res.set("Cache-Control", "no-cache");
             res.setHeader("Content-Type", "text/html");
-            res.send(htmlDocument({ appHtml, state: store.getState(), status, liveReloadScript }));
+            res.send(
+                htmlDocument({ appHtml, state: store.getState(), status, liveReloadScript, assets: config.clientAssets })
+            );
         } catch (err) {
             console.error(err);
             res.status(500).send("Internal Server Error");

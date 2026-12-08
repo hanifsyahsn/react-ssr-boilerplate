@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import { createApp } from "./app";
 import { computeBuildId, resolveLiveReloadMode } from "./liveReload";
 import { createShutdown } from "./shutdown";
+import { readClientAssets } from "./clientAssets";
 
 // Process entry point: reads the environment and starts listening. All
 // behaviour lives in createApp() (src/server/app.tsx) so tests can build an
@@ -15,6 +16,10 @@ const isDev = process.env.NODE_ENV !== "production";
 const { mode: liveReloadMode, warning } = resolveLiveReloadMode(process.env.LIVE_RELOAD, isDev);
 if (warning) console.warn(warning);
 
+// AD-10: names of the hashed client files; fails at startup when the build is missing.
+const clientDir = path.resolve(__dirname, "../../dist/client");
+const clientAssets = readClientAssets(path.resolve(__dirname, "../../dist/client-assets.json"));
+
 const mockAuth = process.env.MOCK_AUTH === "true";
 if (mockAuth) console.warn("MOCK_AUTH=true: session endpoints are served by the in-process mock, not the backend.");
 
@@ -22,11 +27,12 @@ const app = createApp({
     isDev,
     apiBaseUrl: process.env.API_BASE_URL as string,
     mockAuth,
-    clientDir: path.resolve(__dirname, "../../dist/client"),
+    clientDir,
+    clientAssets,
     liveReloadMode,
     buildId: computeBuildId([
-        path.resolve(__dirname, "../../dist/client/bundle.js"),
-        path.resolve(__dirname, "../../dist/client/styles.css"),
+        path.join(clientDir, clientAssets.js),
+        path.join(clientDir, clientAssets.css),
         path.resolve(__dirname, "../../dist/server/server.js"),
     ]),
 });

@@ -4,8 +4,11 @@ import { Provider } from "react-redux";
 import serialize from "serialize-javascript";
 import App from "../pages/App";
 import { Loading } from "../components/loading";
+import { LiftLoader } from "../components/loading/LiftLoader";
 import type { AppStore } from "../store";
 import type { RouteContext } from "../types/routing";
+import type { ClientAssets } from "./clientAssets";
+import { BUNDLE_RETRY_ONERROR, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
 /** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
 export function renderAppHtml(url: string, store: AppStore, context: RouteContext): string {
@@ -15,6 +18,7 @@ export function renderAppHtml(url: string, store: AppStore, context: RouteContex
                 <Loading>
                     <App context={context} />
                 </Loading>
+                <LiftLoader />
             </Provider>
         </StaticRouter>
     );
@@ -30,58 +34,45 @@ interface HtmlDocumentOptions {
     state: unknown;
     status: number;
     liveReloadScript: string;
+    /** Hashed bundle and stylesheet (AD-10), from dist/client-assets.json. */
+    assets: ClientAssets;
 }
 
-export function htmlDocument({ appHtml, state, status, liveReloadScript }: HtmlDocumentOptions): string {
-    return `
-    <!DOCTYPE html>
-    <html>
-        <head>
-            <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1" />
+export function htmlDocument({ appHtml, state, status, liveReloadScript, assets }: HtmlDocumentOptions): string {
+    return `<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-            <title>${status === 404 ? "404 Not Found" : "SSR Boilerplate"}</title>
+        <title>${status === 404 ? "404 Not Found" : "SSR Boilerplate"}</title>
 
-            <link rel="stylesheet" href="/styles.css" />
+        <style>
+            ${LOADER_CSS}
+        </style>
+        <link rel="stylesheet" href="${assets.css}" />
 
-            <link
-                href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap"
-                rel="stylesheet"
-            />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap"
+            rel="stylesheet"
+        />
 
-        </head>
-        <body>
+        <!-- AD-11: taps before React listens are remembered (and native submits blocked) -->
+        <script>${EARLY_INPUT_SCRIPT}</script>
+        <!-- Deferred: downloads while the page parses, runs after it (so after the state below).
+             fetchpriority high: Chrome fetches defer scripts at low priority, behind images.
+             onerror: a page naming a bundle an earlier deploy had reloads once. -->
+        <script defer fetchpriority="high" src="${assets.js}" onerror="${BUNDLE_RETRY_ONERROR}"></script>
+    </head>
+    <body>
+        ${LOADER_HTML}
 
-        <div
-            id="server-loader"
-            role="status"
-            aria-live="polite"
-            class="fixed inset-0 z-[999999] flex items-center justify-center bg-gray-50/75 backdrop-blur-sm"
-        >
-            <div class="relative">
-                <div class="relative w-32 h-32">
-                    <div
-                        class="absolute w-full h-full rounded-full border-[3px] border-gray-200 border-r-gray-600 border-b-gray-600 animate-spin"
-                        style="animation-duration: 3s;"
-                    ></div>
-                    <div
-                        class="absolute w-full h-full rounded-full border-[3px] border-gray-200 border-t-gray-600 animate-spin"
-                        style="animation-duration: 2s; animation-direction: reverse;"
-                    ></div>
-                </div>
-                <div class="absolute inset-0 bg-gradient-to-tr from-gray-400/20 via-transparent to-gray-400/10 animate-pulse rounded-full blur-sm"></div>
-            </div>
-            <span class="sr-only">Loading…</span>
-        </div>
-
-
-            <div id="root">${appHtml}</div>
-            <script>
-                window.__PRELOADED_STATE__ = ${serializeState(state)};
-            </script>
-            <script src="/bundle.js"></script>
-            ${liveReloadScript}
-        </body>
-    </html>
-  `;
+        <div id="root">${appHtml}</div>
+        <script>
+            window.__PRELOADED_STATE__ = ${serializeState(state)};
+        </script>
+        ${liveReloadScript}
+    </body>
+</html>
+`;
 }

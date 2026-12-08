@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
-import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
+import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
 // Integration: the real Express app (SSR + static + mock auth + proxy).
 
@@ -49,11 +49,20 @@ describe("SSR: page rendering", () => {
         expect(res.text).toContain("<title>SSR Boilerplate</title>");
     });
 
-    it("includes the client bundle, stylesheet and the initial loader in the shell", async () => {
+    it("names this build's hashed stylesheet and bundle (deferred, high priority) and covers the page with the loader", async () => {
         const res = await request(testApp()).get("/");
-        expect(res.text).toContain('<script src="/bundle.js"></script>');
-        expect(res.text).toContain('<link rel="stylesheet" href="/styles.css" />');
-        expect(res.text).toContain('id="server-loader"');
+        expect(res.text).toContain(`<link rel="stylesheet" href="${TEST_CLIENT_ASSETS.css}" />`);
+        expect(res.text).toMatch(
+            new RegExp(`<script defer fetchpriority="high" src="${TEST_CLIENT_ASSETS.js}" onerror="[^"]+"></script>`)
+        );
+        expect(res.text).toContain('<div id="server-loader" role="status" aria-live="polite">');
+        expect(res.text).not.toContain("/bundle.js");
+    });
+
+    it("runs the preloaded state before the bundle: the bundle is deferred, the state script is inline", async () => {
+        const res = await request(testApp()).get("/");
+        expect(res.text.indexOf("window.__PRELOADED_STATE__")).toBeGreaterThan(0);
+        expect(res.text).toMatch(/<script defer [^>]*src="\/_app\//);
     });
 
     it("answers unknown paths with HTTP 404, a 404 title and the NotFound page", async () => {
@@ -211,13 +220,53 @@ describe("SSR: auth against the real backend contract (MOCK_AUTH off)", () => {
     });
 });
 
-describe("static files", () => {
-    it("serves the built client bundle and stylesheet", async () => {
+describe("static files and caching (AD-10)", () => {
+    it("serves the hashed bundle and stylesheet cached for a year, immutable", async () => {
         const app = testApp();
-        const js = await request(app).get("/bundle.js");
+        const js = await request(app).get(TEST_CLIENT_ASSETS.js);
+        const css = await request(app).get(TEST_CLIENT_ASSETS.css);
+
         expect(js.status).toBe(200);
         expect(js.text).toContain("test bundle");
-        expect((await request(app).get("/styles.css")).status).toBe(200);
+        expect(js.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+        expect(css.status).toBe(200);
+        expect(css.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    });
+
+    it("answers a bundle name this build doesn't have (an old deploy's) with a plain, uncached 404, never the SSR page", async () => {
+        const res = await request(testApp()).get("/_app/bundle.0ld0ld00.js").set("Accept", "*/*");
+
+        expect(res.status).toBe(404);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.headers["content-type"]).toMatch(/^text\/plain/);
+        expect(res.text).not.toContain("<!DOCTYPE html>");
+    });
+
+    it("never resumes a session or redirects for a missing /_app/ file", async () => {
+        const res = await request(testApp())
+            .get("/_app/styles.0ld0ld00.css")
+            .set("Accept", "text/html")
+            .set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(404);
+        expect(res.headers.location).toBeUndefined();
+    });
+
+    it("makes the browser revalidate a guest page's HTML every time, so it always names the current bundle", async () => {
+        const res = await request(testApp()).get("/");
+        expect(res.status).toBe(200);
+        expect(res.headers["cache-control"]).toBe("no-cache");
+    });
+
+    it("makes the browser revalidate the 404 page too", async () => {
+        const res = await request(testApp()).get("/no/such/page");
+        expect(res.status).toBe(404);
+        expect(res.headers["cache-control"]).toBe("no-cache");
+    });
+
+    it("keeps a signed-in page no-store (never weakened to no-cache)", async () => {
+        const res = await request(testApp()).get("/").set("Cookie", VALID_ACCESS);
+        expect(preloadedState(res.text).data.auth.status).toBe(AuthEnums.AUTHENTICATED);
+        expect(res.headers["cache-control"]).toBe("no-store");
     });
 });
 
