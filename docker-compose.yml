@@ -1,0 +1,38 @@
+# AD-18: the same file on every server. Every per-server value comes from .env
+# (see .env.example, "Docker deploy"); never edit this file on a server.
+# Build and deploy with ./build.sh && ./deploy.sh, never `docker compose restart`.
+services:
+  app:
+    build:
+      context: .
+      labels:
+        # build.sh removes this project's dangling images by this label
+        - "project=${APP_NAME:?set APP_NAME in .env}"
+    container_name: ${APP_NAME:?set APP_NAME in .env}
+    image: ${APP_NAME:?set APP_NAME in .env}:${VERSION:?run ./build.sh or ./deploy.sh, they set VERSION}
+    ports:
+      # Loopback only: the host nginx is the only public entry (TLS, security headers, limits).
+      # Node still listens on every interface inside the container.
+      - "127.0.0.1:${LOCAL_PORT:-3000}:3000"
+    restart: unless-stopped
+    # deploy.sh stops with SIGTERM; the app closes open connections after 5 s (src/server/shutdown.ts)
+    stop_grace_period: 30s
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "15"
+    networks:
+      - backend
+
+networks:
+  # Shared with the API container, so API_BASE_URL can be http://<api container>:<port>.
+  # Its subnet goes into the API's TRUSTED_PROXIES. Create it once: docker network create <name>
+  backend:
+    name: ${DOCKER_NETWORK:?set DOCKER_NETWORK in .env}
+    external: true

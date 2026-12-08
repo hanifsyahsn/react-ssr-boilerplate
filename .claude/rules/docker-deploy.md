@@ -1,0 +1,36 @@
+---
+paths:
+  - "Dockerfile"
+  - "docker-compose.yml"
+  - ".dockerignore"
+  - "*.sh"
+  - ".env.example"
+  - ".gitattributes"
+  - "src/server/server.tsx"
+  - "src/server/shutdown.ts"
+  - "src/server/healthz.ts"
+---
+# Docker deploy (AD-18, AD-15)
+
+**One set of files for every server, committed:** `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `build.sh`, `deploy.sh`. Every per-server value lives in that server's `.env` (keys in `.env.example`, "Docker deploy"): `APP_NAME` (container, image and image-label name), `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`. Never edit these files on a server. Why (owner, 2026-12-08): the older repos keep per-server, gitignored copies edited with `sed`, and a dev `Dockerfile` pasted into prod carried the dev `LABEL`, so prod `build.sh` never cleaned its dangling images. The Dockerfile has no `LABEL project`: the image gets it from compose `build.labels`.
+
+**Use:** `./build.sh && ./deploy.sh`. The image tag is the `package.json` version (AD-13). Rollback = check out the previous version and `./deploy.sh` (its image is still there; only dangling images are removed).
+- `build.sh`: checks `.env` has `COMPOSE_PROJECT_NAME` (it must differ from the API's: both have a service `app`, so a shared project name makes a web deploy recreate the API), builds with `--build-arg VERSION`, removes this project's dangling images by label. An image a container still uses is skipped, not an error (same version rebuilt while running).
+- `deploy.sh`: refuses when the image isn't built; `docker compose stop --timeout 30` (SIGTERM, SIGKILL after 30 s), `up -d --force-recreate --no-build` (always a new container, never `restart`), then waits up to 30 s for `/healthz` inside the container (`wget -T 2`, from the alpine image) and fails with the last 30 log lines if it never answers. Then removes the image the old container ran.
+- Missing `APP_NAME` / `DOCKER_NETWORK` fails in compose with the message from `${VAR:?...}`.
+
+**Dockerfile:** Node major = CI's (`ARG NODE_VERSION`), `npm ci` from the committed lockfile, `NODE_ENV=production npm run build` in the builder; runtime `npm ci --omit=dev` (the server bundle leaves `node_modules` external), only `dist/` copied. Runs as `USER 10001:10001` (`addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app`), never `node` (uid 1000, often a real host account); `/app` stays root-owned, so the app can't change its code. No host mounts; a repo that adds one must `chown 10001:10001` the file first. A repo with `public/` adds `COPY public ./public`; one with `BASE_PATH` (AD-19) passes it as a build arg.
+
+**Compose:** port `127.0.0.1:${LOCAL_PORT}:3000` only: the host nginx is the one public entry (`proxy_pass http://127.0.0.1:<LOCAL_PORT>`). A direct `<server IP>:<port>` hit would skip TLS, headers and limits and reach the API from the trusted Docker gateway with a self-set `X-Forwarded-For`. External network `DOCKER_NETWORK` shared with the API container; its subnet is the API's `TRUSTED_PROXIES`. `stop_grace_period: 30s`, `restart: unless-stopped`, json-file logs capped at 15 × 50 MB.
+
+**Line endings:** `.gitattributes` keeps `*.sh`, `Dockerfile`, `.dockerignore` and compose files LF (a CRLF shebang breaks `./build.sh`). Scripts are committed executable (`git add --chmod=+x`).
+
+**`.dockerignore`:** patterns are anchored at the context root, so anything that must stay out in every folder starts with `**/`: `**/.env`, `**/.env.*` (compose passes `.env` at run time), `**/*.pem`, `**/*.key`, `**/*.bak*`; `.git`, `.claude`, `.agent`, `docs/`, `*.md`, the deploy files.
+
+**`GET /healthz` (`healthz.ts`):** registered first in `createApp`, 200 `ok`, `text/plain`, `Cache-Control: no-store`, no backend call, no session, no redirect. It only says the Node process answers. Use it for monitors and the deploy check, never an nginx `location = /healthz { return 200 }` stub, which says OK while the container is down.
+
+**Graceful shutdown (`shutdown.ts`, AD-15):** `server.tsx` wires SIGTERM / SIGINT to `createShutdown(server)`. Node as PID 1 ignores SIGTERM unless handled, so without it every deploy waits 30 s and gets killed. It stops accepting, closes idle keep-alive connections (again every 100 ms: `server.close()` only closes the ones idle at that moment, so a request that finishes later would hold the exit), lets requests in flight finish and exits 0; after 5 s it cuts what is still open (live reload SSE never ends on its own) and exits 0, once. A second signal is ignored. Measured in Docker: stop ~1.5 s idle, ~6.5 s with an SSE tab open.
+
+**Checked on 2026-12-08 with Docker Desktop:** build, first deploy, uid 10001, `/app` not writable, port on `127.0.0.1` only, `/healthz` 200, same-version rebuild while running + redeploy (old image removed after), missing `.env` keys / unbuilt version refused.
+
+**Moving an older repo to these files:** keep its current container name as `APP_NAME` and its old compose project (the folder name, unless set) as `COMPOSE_PROJECT_NAME`, or `up` fails on the existing container's name. Back up its gitignored copies first (runbook), then delete them, un-ignore the files and pull. The server steps (nginx, network, verify) stay in the owner's deploy runbook.

@@ -8,7 +8,7 @@ paths:
 ---
 # SSR server and routing
 
-**Files:** `server.tsx` is only the process entry (reads env, computes the build id, calls `createApp(config)`, listens). All behaviour is in `createApp()` (`app.tsx`) so tests build the app with explicit config. Live reload: `liveReload.ts`. React render + HTML shell: `render.tsx`. SSR session: `ssrSession.ts`. Server-side refresh (AD-25): `resumeSession.ts`. Mock of the backend's session endpoints (`MOCK_AUTH=true` only): `createAuthRouter(latencyMs, now)` in `authRoutes.ts` + `mockAuth.ts`.
+**Files:** `server.tsx` is only the process entry (reads env, computes the build id, calls `createApp(config)`, listens). All behaviour is in `createApp()` (`app.tsx`) so tests build the app with explicit config. Live reload: `liveReload.ts`. React render + HTML shell: `render.tsx`. SSR session: `ssrSession.ts`. Server-side refresh (AD-25): `resumeSession.ts`. Mock of the backend's session endpoints (`MOCK_AUTH=true` only): `createAuthRouter(latencyMs, now)` in `authRoutes.ts` + `mockAuth.ts`. Liveness `GET /healthz` (`healthz.ts`, registered first in `createApp`) and SIGTERM handling (`shutdown.ts`, wired in `server.tsx`): see `docker-deploy.md`.
 
 **Backend contract:** the Go backend boilerplate's `docs/API.md` (sections "How a session works", `POST /api/auth/refresh`, "Error code reference", "Client guide"). Cookie names and session codes live in `src/service/session.ts`; change them there only.
 

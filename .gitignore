@@ -33,3 +33,7 @@ coverage/
 # Local-only code review rounds and backlog (AD-23)
 docs/review/
 .agent/
+
+# Server-side backups of deploy files (runbook: cp <file> <file>.bak-<version>)
+*.bak
+*.bak-*

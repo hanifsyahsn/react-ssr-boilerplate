@@ -1,0 +1,48 @@
+# What never goes into the image (AD-18)
+
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Environment & secrets: compose passes .env to the container at run time.
+# Patterns here are anchored at the context root: **/ makes them match in every folder.
+**/.env
+**/.env.*
+!.env.example
+**/*.pem
+**/*.key
+
+# Dependencies & build output (installed / built again inside the image)
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Docker and deploy files, and their server-side backups
+Dockerfile*
+docker-compose*.yml
+compose*.yml
+.dockerignore
+*.sh
+**/*.bak
+**/*.bak-*
+
+# IDE, Claude and reviewer files, CI
+.vscode
+.idea
+.claude
+.agent
+.github
+*.swp
+.DS_Store
+Thumbs.db
+
+# Documentation
+*.md
+docs/
+
+# Logs
+*.log
+npm-debug.log*

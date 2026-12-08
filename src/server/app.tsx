@@ -23,6 +23,7 @@ import {
 } from "./resumeSession";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
+import { registerHealthz } from "./healthz";
 import type { RouteContext } from "../types/routing";
 
 export interface AppConfig {
@@ -82,6 +83,9 @@ export function isApiPath(path: string): boolean {
 export function createApp(config: AppConfig): Express {
     const app = express();
     const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev);
+
+    // AD-18: liveness first, so no static file, session check or redirect can change its answer.
+    registerHealthz(app);
 
     if (config.liveReloadMode !== "off") {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);

@@ -2,6 +2,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { createApp } from "./app";
 import { computeBuildId, resolveLiveReloadMode } from "./liveReload";
+import { createShutdown } from "./shutdown";
 
 // Process entry point: reads the environment and starts listening. All
 // behaviour lives in createApp() (src/server/app.tsx) so tests can build an
@@ -30,6 +31,11 @@ const app = createApp({
     ]),
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
+
+// AD-15 / AD-18: deploy.sh stops the container with SIGTERM (30 s, then SIGKILL).
+const shutdown = createShutdown(server);
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

@@ -16,9 +16,10 @@ npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
 npm run dev           # rebuild client+server on change (nodemon) and run dist/server/server.js
 npm run build         # webpack client + server bundles into dist/
 npm start             # production server (run build first)
+./build.sh && ./deploy.sh  # Docker image + deploy on a server (docker-deploy.md)
 ```
 
-`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000).
+`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000). Docker deploy adds `APP_NAME`, `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`.
 
 ## Always
 
@@ -40,4 +41,5 @@ npm start             # production server (run build first)
 | `derived-repos.md` | rules, configs, CI, `src/server/**` | **local only (gitignored)**: derived repos, reference labels, how to propagate a change |
 | `password-input.md` | `src/pages/**`, `src/components/**`, `src/**/*.css` | AD-24: shared show / hide password button, binding behaviour, required tests + real-browser check |
 | `login-otp.md` | `src/pages/login/**`, `src/service/authApi*`, `src/server/mockAuth.ts`, `src/server/authRoutes*`, `src/store/**`, `src/types/auth.ts` | AD-26: login step 2 (email OTP code, BE decision 0023): flow, decisions, where it lives |
+| `docker-deploy.md` | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `*.sh`, `.env.example`, `src/server/{server,shutdown,healthz}.ts*` | AD-18 / AD-15: one committed set of Docker files, `.env` per server, UID 10001, loopback port, `/healthz`, graceful shutdown |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |
