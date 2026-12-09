@@ -33,10 +33,14 @@ docker compose stop --timeout "$STOP_TIMEOUT" app
 echo "🚀 Starting $IMAGE ..."
 docker compose up -d --force-recreate --no-build app
 
-echo "🩺 Waiting for /healthz (up to ${HEALTH_TIMEOUT}s)..."
+# /healthz must say "up" with the version just deployed (AD-13), so a container running another build never passes
+HEALTHY_META="\"meta\":{\"status\":\"up\",\"version\":\"$VERSION\"}"
+echo "🩺 Waiting for /healthz to report $VERSION (up to ${HEALTH_TIMEOUT}s)..."
 DEADLINE=$((SECONDS + HEALTH_TIMEOUT)) # a deadline, not a try count: a slow probe can't stretch it
+LAST=""
 while [ "$SECONDS" -lt "$DEADLINE" ]; do
-    if docker exec "$APP_NAME" wget -q -T 2 -O- http://127.0.0.1:3000/healthz 2>/dev/null | grep -qx ok; then
+    LAST=$(docker exec "$APP_NAME" wget -q -T 2 -O- http://127.0.0.1:3000/healthz 2>/dev/null || true)
+    if printf '%s' "$LAST" | grep -qF "$HEALTHY_META"; then
         echo "🎉 Deployed $IMAGE ($(docker exec "$APP_NAME" id -u | sed 's/^/uid /'))"
         # The image the old container ran, when the same version was rebuilt
         DANGLING=$(docker images -q -f dangling=true -f "label=project=$APP_NAME")
@@ -49,6 +53,7 @@ while [ "$SECONDS" -lt "$DEADLINE" ]; do
     sleep 1
 done
 
-echo "❌ $APP_NAME did not answer /healthz within ${HEALTH_TIMEOUT}s. Last log lines:" >&2
+echo "❌ $APP_NAME did not report $VERSION on /healthz within ${HEALTH_TIMEOUT}s. Last answer: ${LAST:-none}" >&2
+echo "Last log lines:" >&2
 docker logs --tail 30 "$APP_NAME" >&2 || true
 exit 1

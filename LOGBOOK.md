@@ -10,6 +10,12 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.2 · 2026-12-09 · enhance · AD-18
+
+- **`/healthz` now says which version is running**, in the same shape as the Go backend's: `{"jsonapi":{"version":"1.1"},"meta":{"status":"up","version":"1.0.2"},"links":{"self":"/healthz"}}` instead of the plain text `ok`. After a deploy, `curl -s https://<domain>/healthz` shows the live FE version, like the backend's.
+- **`deploy.sh` passes only when the new container reports the version just deployed**, not just any answer, and on failure prints the last `/healthz` answer next to the log lines.
+- 1 new behaviour test (the exact text `deploy.sh` waits for is what the app answers); 4 changed (they checked for `ok`, now for status up and the version in the backend's shape).
+
 ## 1.0.1 · 2026-12-09 · feature · AD-13
 
 - **Every page shows the app version in its footer** ("Version 1.0.1"), also under the error screen of a page that crashed, so a bug report can name the version.
