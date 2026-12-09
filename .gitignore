@@ -29,6 +29,14 @@ coverage/
 
 # Local env (copy .env.example)
 .env
+.env.*
+!.env.example
+
+# Keys and certificates, local Claude settings, logs
+*.pem
+*.key
+.claude/settings.local.json
+*.log
 
 # Local-only code review rounds and backlog (AD-23)
 docs/review/

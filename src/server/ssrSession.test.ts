@@ -81,8 +81,8 @@ describe("forwardedFor: the visitor's IP chain the server sends on its own backe
     });
 
     it("keeps the visitor's IP from the proxy in front and appends the address that connected, instead of replacing it", () => {
-        const req = pageRequest({ "x-forwarded-for": "203.0.113.7" }, "172.24.2.1");
-        expect(forwardedFor(req as never)).toBe("203.0.113.7, 172.24.2.1");
+        const req = pageRequest({ "x-forwarded-for": "203.0.113.7" }, "192.0.2.1");
+        expect(forwardedFor(req as never)).toBe("203.0.113.7, 192.0.2.1");
     });
 
     it("sends the connecting address alone when nothing is in front (local dev)", () => {
@@ -90,8 +90,8 @@ describe("forwardedFor: the visitor's IP chain the server sends on its own backe
     });
 
     it("keeps a longer chain whole and in order", () => {
-        const req = pageRequest({ "x-forwarded-for": "198.51.100.4, 10.0.0.2" }, "172.24.2.1");
-        expect(forwardedFor(req as never)).toBe("198.51.100.4, 10.0.0.2, 172.24.2.1");
+        const req = pageRequest({ "x-forwarded-for": "198.51.100.4, 10.0.0.2" }, "192.0.2.1");
+        expect(forwardedFor(req as never)).toBe("198.51.100.4, 10.0.0.2, 192.0.2.1");
     });
 
     it("sends nothing when there is neither a chain nor a connection address", () => {
@@ -122,13 +122,13 @@ describe("backendMeFetcher: GET /api/me on behalf of the visitor", () => {
 
         const res = await backendMeFetcher(`${base}/`, {
             cookie: "app-access-token=t; other=1",
-            forwardedFor: "203.0.113.7, 172.24.2.1",
+            forwardedFor: "203.0.113.7, 192.0.2.1",
             userAgent: "TestBrowser/1.0",
         })();
 
         expect(res).toEqual({ status: 200, body: userBody });
         expect(headers.cookie).toBe("app-access-token=t; other=1");
-        expect(headers["x-forwarded-for"]).toBe("203.0.113.7, 172.24.2.1");
+        expect(headers["x-forwarded-for"]).toBe("203.0.113.7, 192.0.2.1");
         expect(headers["user-agent"]).toBe("TestBrowser/1.0");
         expect(headers.accept).toBe("application/vnd.api+json");
         expect(headers.origin).toBeUndefined();
