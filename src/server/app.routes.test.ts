@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
+import { ERROR_MESSAGE, ERROR_TITLE } from "../components/error-screen/errorText";
 
 // Server contract for pages, tested with purpose-built routes (src/test/fixtureRoutes.tsx)
 // instead of the real route table: context.url redirects, crashing pages, protected pages.
@@ -18,12 +19,49 @@ describe("SSR page contract", () => {
         expect(res.headers.location).toBe("/new-home");
     });
 
-    it("answers 500 without leaking details when a page throws while rendering", async () => {
-        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    it("answers a page that throws while rendering with the 500 error page: fixed text, uncached, never the error (AD-28)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await request(testApp()).get("/crash");
+
         expect(res.status).toBe(500);
-        expect(res.text).toBe("Internal Server Error");
-        expect(error).toHaveBeenCalled();
+        expect(res.headers["content-type"]).toBe("text/html; charset=utf-8");
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).toMatch(/^<!DOCTYPE html>/);
+        expect(res.text).toContain(`<h1>${ERROR_TITLE}</h1>`);
+        expect(res.text).toContain(ERROR_MESSAGE);
+        expect(res.text).toContain('<a href="">Reload</a>'); // reloads this same URL, no script needed
+        expect(res.text).toContain('<meta name="robots" content="noindex" />'); // a crash never lands in a search index
+        expect(res.text).not.toContain("render exploded");
+        expect(res.text).not.toMatch(/\bat \S+ \(/); // no stack frame
+    });
+
+    it("makes the 500 page self-contained: inline CSS, no bundle, no state, no script (AD-28)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const res = await request(testApp()).get("/crash");
+
+        expect(res.text).toContain("<style>");
+        expect(res.text).not.toContain("<script");
+        expect(res.text).not.toContain("<link");
+        expect(res.text).not.toContain("/_app/");
+        expect(res.text).not.toContain("__PRELOADED_STATE__");
+        expect(res.text).not.toContain("server-loader");
+    });
+
+    it("logs method, path and the error of a failed render on the server, never the query (AD-28)", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await request(testApp()).get("/crash?token=abc123&next=%2Fsecret");
+
+        expect(error).toHaveBeenCalledWith("[ssr] 500 GET /crash", expect.objectContaining({ message: "render exploded" }));
+        expect(JSON.stringify(error.mock.calls)).not.toContain("abc123");
+    });
+
+    it("answers no-store on the 500 page of a signed-in visitor too, not the page's cache header", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const res = await request(testApp()).get("/crash").set("Cookie", VALID_ACCESS);
+
+        expect(res.status).toBe(500);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).toContain(ERROR_TITLE);
     });
 
     it("keeps the security headers (AD-27) on the 500 of a page that throws, and a protected page's 302", async () => {
@@ -39,10 +77,18 @@ describe("SSR page contract", () => {
         }
     });
 
-    it("answers 500 when a page's fetchData throws", async () => {
-        vi.spyOn(console, "error").mockImplementation(() => {});
+    it("answers the same 500 error page, and logs it, when a page's fetchData throws (AD-28)", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await request(testApp()).get("/broken-data");
+
         expect(res.status).toBe(500);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).toContain(ERROR_TITLE);
+        expect(res.text).not.toContain("fetchData exploded");
+        expect(error).toHaveBeenCalledWith(
+            "[ssr] 500 GET /broken-data",
+            expect.objectContaining({ message: "fetchData exploded" })
+        );
     });
 
     it("renders a protected page for a logged-in visitor", async () => {

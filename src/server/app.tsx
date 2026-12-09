@@ -24,6 +24,7 @@ import {
 } from "./resumeSession";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
+import { ERROR_PAGE_HTML } from "./errorPage";
 import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
@@ -238,8 +239,10 @@ export function createApp(config: AppConfig): Express {
                 htmlDocument({ appHtml, state: store.getState(), status, liveReloadScript, assets: config.clientAssets })
             );
         } catch (err) {
-            console.error(err);
-            res.status(500).send("Internal Server Error");
+            // AD-28: method + path (never the query: it can carry tokens or `next`) and the
+            // error go to the server log; the visitor gets the fixed 500 page, never the stack.
+            console.error(`[ssr] 500 ${req.method} ${req.path}`, err);
+            res.status(500).set("Cache-Control", "no-store").type("html").send(ERROR_PAGE_HTML);
         }
     });
 

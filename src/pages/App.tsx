@@ -2,6 +2,7 @@ import { Routes, Route, Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { routes } from "../routes";
 import PrivateRoute from "../client/PrivateRoute";
+import { ErrorBoundary } from "../components/error-screen";
 import { logoutThunk } from "../store";
 import { AuthEnums } from "../enums/auth";
 import type { AppDispatch, RootState } from "../store";
@@ -37,23 +38,26 @@ const App = ({ context }: AppProps) => {
                     <Link to="/auth/login">Login</Link>
                 )}
             </nav>
-            <Routes>
-                {routes.map(({ path, component: Component, protected: isProtected }) => (
-                    <Route
-                        key={path}
-                        path={path}
-                        element={
-                            isProtected ? (
-                                <PrivateRoute>
+            {/* AD-28: a page that crashes shows the fixed error screen, the nav stays usable. */}
+            <ErrorBoundary>
+                <Routes>
+                    {routes.map(({ path, component: Component, protected: isProtected }) => (
+                        <Route
+                            key={path}
+                            path={path}
+                            element={
+                                isProtected ? (
+                                    <PrivateRoute>
+                                        <Component context={context} />
+                                    </PrivateRoute>
+                                ) : (
                                     <Component context={context} />
-                                </PrivateRoute>
-                            ) : (
-                                <Component context={context} />
-                            )
-                        }
-                    />
-                ))}
-            </Routes>
+                                )
+                            }
+                        />
+                    ))}
+                </Routes>
+            </ErrorBoundary>
         </div>
     );
 };
