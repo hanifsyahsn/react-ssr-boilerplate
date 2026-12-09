@@ -45,7 +45,7 @@ paths:
 
 ## Where (port from these)
 
-- `src/service/authApi.ts`: `login()` returns `{ kind: "signedIn", user } | { kind: "challenge", challenge }` (202 + `login-challenges` → challenge), `verifyLoginCode`, `resendLoginCode`; failures are `AuthApiError` with `code` and `retryAfterSeconds` (`Retry-After`).
+- `src/service/authApi.ts`: `login()` returns `{ kind: "signedIn", user } | { kind: "challenge", challenge }` (202 + `login-challenges` → challenge), `verifyLoginCode`, `resendLoginCode`; failures come from `toApiError` (AD-16): a `JsonApiError` with `code` and `retryAfterSeconds` (`Retry-After`), or a `NetworkError` / `TimeoutError` whose own text is shown.
 - `src/store/index.ts`: `loginChallenge` (times as epoch ms; the server never sets it, so it is null in `__PRELOADED_STATE__`), `verifyLoginCodeThunk`, `resendLoginCodeThunk` (reject with `AuthFailure { message, code, retryAfterSeconds }`); `invalid_challenge` / `account_inactive` clear the challenge, `resend_limit_reached` sets `resendsLeft` 0, `setAuthUser` clears it.
 - `src/service/api.ts`: the two OTP endpoints are in `AUTH_ENDPOINTS` (their 401 `account_inactive` is about the login, never a refresh or `sessionEnded`). The interceptor matches with `url.includes`, so `"/auth/login"` already covers them by prefix; they are listed so the list still holds if the matching becomes exact.
 - Clock skew (parked): `expires_at` / `resend_available_at` are compared with the browser's clock as is; a browser clock minutes fast expires a new code at once. Fix if it shows up: offset from the response's `Date` header.

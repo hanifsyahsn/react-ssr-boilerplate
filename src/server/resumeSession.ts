@@ -2,7 +2,7 @@ import type { Request, RequestHandler, Response } from "express";
 import { ACCESS_COOKIE, ACCOUNT_INACTIVE, JSON_API, REFRESH_COOKIE, TERMINAL_SESSION_CODES } from "../service/session";
 import { clearSession, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
-import type { JsonApiErrorResponse } from "../types/auth";
+import type { JsonApiErrorResponse } from "../types/jsonApi";
 
 /**
  * AD-25: a page load whose access token expired is refreshed on the server, so

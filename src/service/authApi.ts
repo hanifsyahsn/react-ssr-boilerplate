@@ -1,59 +1,33 @@
-import axios from "axios";
 import api from "./api";
-import { firstApiError } from "./session";
-import type {
-    JsonApiDataResponse,
-    JsonApiResource,
-    LoginChallenge,
-    LoginChallengeAttributes,
-    User,
-    UserAttributes,
-} from "../types/auth";
+import { deserializeOne, serialize, toApiError } from "./jsonApi";
+import type { LoginChallenge, LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
+import type { JsonApiDocument } from "../types/jsonApi";
 
 export interface Credentials {
     email: string;
     password: string;
 }
 
-/**
- * A failed auth call: `message` is the backend's `detail` (or `title`, or a per-call fallback), `code` its machine
- * reason to branch on (never branch on the text), `retryAfterSeconds` the `Retry-After` of a 429.
- */
-export class AuthApiError extends Error {
-    readonly code?: string;
-    readonly retryAfterSeconds?: number;
+// Every call throws through `toApiError` (AD-16): a `JsonApiError` (`message` = the backend's `detail`, else
+// `title`, else the per-call fallback; `code` to branch on; `retryAfterSeconds` of a 429), a `NetworkError`
+// or a `TimeoutError`.
 
-    constructor(message: string, code?: string, retryAfterSeconds?: number) {
-        super(message);
-        this.name = "AuthApiError";
-        this.code = code;
-        this.retryAfterSeconds = retryAfterSeconds;
-    }
+type UserResource = UserAttributes & { id: string; type: string };
+type ChallengeResource = LoginChallengeAttributes & { id: string; type: string };
+
+/** Only the fields the app keeps: the rest of the backend's account (`email_verified`, ...) stays out of the store. */
+function toUser(document: JsonApiDocument<unknown>): User {
+    const { id, email, name, role } = deserializeOne<UserResource>(document);
+    return { id, email, name, role };
 }
 
-function retryAfter(err: unknown): number | undefined {
-    if (!axios.isAxiosError(err)) return undefined;
-    const seconds = Number(err.response?.headers?.["retry-after"]);
-    return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
-}
-
-function toAuthError(err: unknown, fallback: string): AuthApiError {
-    const apiError = firstApiError(err);
-    return new AuthApiError(apiError ? apiError.detail || apiError.title : fallback, apiError?.code, retryAfter(err));
-}
-
-function toUser({ data }: JsonApiDataResponse<UserAttributes>): User {
-    const { email, name, role } = data.attributes;
-    return { id: data.id, email, name, role };
-}
-
-function toChallenge({ attributes }: JsonApiResource<LoginChallengeAttributes>): LoginChallenge {
+function toChallenge(challenge: ChallengeResource): LoginChallenge {
     return {
-        token: attributes.challenge_token,
-        emailMasked: attributes.email_masked,
-        expiresAt: Date.parse(attributes.expires_at),
-        resendAvailableAt: Date.parse(attributes.resend_available_at),
-        resendsLeft: attributes.resends_left,
+        token: challenge.challenge_token,
+        emailMasked: challenge.email_masked,
+        expiresAt: Date.parse(challenge.expires_at),
+        resendAvailableAt: Date.parse(challenge.resend_available_at),
+        resendsLeft: challenge.resends_left,
     };
 }
 
@@ -67,52 +41,52 @@ export type LoginResult = { kind: "signedIn"; user: User } | { kind: "challenge"
  */
 export async function login(credentials: Credentials): Promise<LoginResult> {
     try {
-        const res = await api.post<JsonApiDataResponse<UserAttributes | LoginChallengeAttributes>>("/auth/login", {
-            data: { type: "sessions", attributes: credentials },
-        });
-        if (res.status === 202 && res.data.data.type === "login-challenges") {
-            return {
-                kind: "challenge",
-                challenge: toChallenge(res.data.data as JsonApiResource<LoginChallengeAttributes>),
-            };
+        const res = await api.post<JsonApiDocument<unknown>>("/auth/login", serialize("sessions", credentials));
+        if (res.status === 202) {
+            const resource = deserializeOne<ChallengeResource | UserResource>(res.data);
+            if (resource.type === "login-challenges") {
+                return { kind: "challenge", challenge: toChallenge(resource as ChallengeResource) };
+            }
         }
-        return { kind: "signedIn", user: toUser(res.data as JsonApiDataResponse<UserAttributes>) };
+        return { kind: "signedIn", user: toUser(res.data) };
     } catch (err) {
-        throw toAuthError(err, "Failed to log in");
+        throw toApiError(err, "Failed to log in");
     }
 }
 
 /** Login step 2: the emailed code turns the challenge into a session (the backend sets the cookies). */
 export async function verifyLoginCode(challengeToken: string, code: string): Promise<User> {
     try {
-        const { data } = await api.post<JsonApiDataResponse<UserAttributes>>("/auth/login-otp-verifications", {
-            data: { type: "login-otp-verifications", attributes: { challenge_token: challengeToken, code } },
-        });
+        const { data } = await api.post<JsonApiDocument<unknown>>(
+            "/auth/login-otp-verifications",
+            serialize("login-otp-verifications", { challenge_token: challengeToken, code })
+        );
         return toUser(data);
     } catch (err) {
-        throw toAuthError(err, "Failed to verify the code");
+        throw toApiError(err, "Failed to verify the code");
     }
 }
 
 /** Sends a new code for a pending login (the earlier code stops working) and returns the updated challenge. */
 export async function resendLoginCode(challengeToken: string): Promise<LoginChallenge> {
     try {
-        const { data } = await api.post<JsonApiDataResponse<LoginChallengeAttributes>>("/auth/login-otp-resends", {
-            data: { type: "login-otp-resends", attributes: { challenge_token: challengeToken } },
-        });
-        return toChallenge(data.data);
+        const { data } = await api.post<JsonApiDocument<unknown>>(
+            "/auth/login-otp-resends",
+            serialize("login-otp-resends", { challenge_token: challengeToken })
+        );
+        return toChallenge(deserializeOne<ChallengeResource>(data));
     } catch (err) {
-        throw toAuthError(err, "Failed to send a new code");
+        throw toApiError(err, "Failed to send a new code");
     }
 }
 
 /** The caller's own account, read live (the role may be newer than at login). */
 export async function fetchMe(): Promise<User> {
     try {
-        const { data } = await api.get<JsonApiDataResponse<UserAttributes>>("/me");
+        const { data } = await api.get<JsonApiDocument<unknown>>("/me");
         return toUser(data);
     } catch (err) {
-        throw toAuthError(err, "Failed to load current user");
+        throw toApiError(err, "Failed to load current user");
     }
 }
 
@@ -120,6 +94,6 @@ export async function logout(): Promise<void> {
     try {
         await api.post("/auth/logout");
     } catch (err) {
-        throw toAuthError(err, "Failed to log out");
+        throw toApiError(err, "Failed to log out");
     }
 }

@@ -1,13 +1,8 @@
 import crypto from "node:crypto";
 import type { CookieOptions, Response } from "express";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "../service/session";
-import type {
-    JsonApiDataResponse,
-    JsonApiErrorResponse,
-    LoginChallengeAttributes,
-    User,
-    UserAttributes,
-} from "../types/auth";
+import type { LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
+import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi";
 
 // Dummy backend for running the boilerplate without the real API
 // (MOCK_AUTH=true). It follows the backend's session contract (cookie names

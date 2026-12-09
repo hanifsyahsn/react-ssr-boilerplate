@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import { ACCOUNT_INACTIVE, JSON_API, TERMINAL_SESSION_CODES, UNAUTHORIZED } from "../service/session";
-import type { JsonApiDataResponse, JsonApiErrorResponse, User, UserAttributes } from "../types/auth";
+import type { User, UserAttributes } from "../types/auth";
+import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi";
 
 /**
  * What the server knows about the visitor before the first render. A guest whose

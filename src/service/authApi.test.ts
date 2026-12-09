@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
-import { AuthApiError, fetchMe, login, logout, resendLoginCode, verifyLoginCode } from "./authApi";
+import { fetchMe, login, logout, resendLoginCode, verifyLoginCode } from "./authApi";
+import { JsonApiError, NetworkError } from "./jsonApi";
 import {
     API,
     TEST_CHALLENGE_TOKEN,
@@ -59,7 +60,7 @@ describe("authApi.login", () => {
 
         const err = await login({ email: "a", password: "b" }).catch((e) => e);
 
-        expect(err).toBeInstanceOf(AuthApiError);
+        expect(err).toBeInstanceOf(JsonApiError);
         expect(err).toMatchObject({ message: "Too many wrong attempts.", code: "too_many_requests", retryAfterSeconds: 120 });
     });
 
@@ -94,8 +95,15 @@ describe("authApi.login", () => {
         await expect(login({ email: "a", password: "b" })).rejects.toThrow("Failed to log in");
     });
 
-    it("throws a generic message on a network error", async () => {
+    it("says the server can't be reached on a network error", async () => {
         server.use(http.post(`${API}/auth/login`, () => HttpResponse.error()));
+        const err = await login({ email: "a", password: "b" }).catch((e) => e);
+        expect(err).toBeInstanceOf(NetworkError);
+        expect(err.message).toBe("Can't reach the server. Please check your connection and try again.");
+    });
+
+    it("falls back to the call's own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.post(`${API}/auth/login`, () => new HttpResponse("Bad Gateway", { status: 502 })));
         await expect(login({ email: "a", password: "b" })).rejects.toThrow("Failed to log in");
     });
 });
@@ -189,9 +197,11 @@ describe("authApi.verifyLoginCode (login step 2, AD-26)", () => {
         expect(refreshed).toBe(false);
     });
 
-    it("throws a generic message on a network error", async () => {
+    it("says the server can't be reached on a network error", async () => {
         server.use(http.post(`${API}/auth/login-otp-verifications`, () => HttpResponse.error()));
-        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toThrow("Failed to verify the code");
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toThrow(
+            "Can't reach the server. Please check your connection and try again."
+        );
     });
 });
 
@@ -223,8 +233,10 @@ describe("authApi.resendLoginCode (AD-26)", () => {
         await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toMatchObject({ code: "too_many_requests", retryAfterSeconds: 42 });
     });
 
-    it("throws a generic message on a network error", async () => {
+    it("says the server can't be reached on a network error", async () => {
         server.use(http.post(`${API}/auth/login-otp-resends`, () => HttpResponse.error()));
-        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toThrow("Failed to send a new code");
+        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toThrow(
+            "Can't reach the server. Please check your connection and try again."
+        );
     });
 });

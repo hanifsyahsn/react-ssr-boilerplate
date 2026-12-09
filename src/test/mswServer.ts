@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll } from "vitest";
-import type { JsonApiErrorResponse } from "../types/auth";
+import type { JsonApiErrorResponse } from "../types/jsonApi";
 import { TEST_USER } from "./render";
 
 // Fake backend for client-side tests, following the backend's session contract

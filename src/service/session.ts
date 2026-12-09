@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { JsonApiErrorObject, JsonApiErrorResponse } from "../types/auth";
+import type { JsonApiErrorObject, JsonApiErrorResponse } from "../types/jsonApi";
 
 // Session contract with the backend (its docs/API.md: "How a session works",
 // "Error code reference"). Shared by the browser API client and the SSR server.

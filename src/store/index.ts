@@ -2,7 +2,7 @@ import { configureStore, createSlice, createAsyncThunk, type PayloadAction } fro
 import { AuthEnums } from "../enums/auth";
 import * as authApi from "../service/authApi";
 import type { Credentials, LoginResult } from "../service/authApi";
-import { AuthApiError } from "../service/authApi";
+import { JsonApiError } from "../service/jsonApi";
 import { ACCOUNT_INACTIVE, INVALID_CHALLENGE, RESEND_LIMIT_REACHED } from "../service/session";
 import type { LoginChallenge, User } from "../types/auth";
 
@@ -106,7 +106,7 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 function authFailure(err: unknown, fallback: string): AuthFailure {
-    if (err instanceof AuthApiError) {
+    if (err instanceof JsonApiError) {
         return { message: err.message, code: err.code, retryAfterSeconds: err.retryAfterSeconds };
     }
     return { message: errorMessage(err, fallback) };

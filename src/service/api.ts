@@ -1,7 +1,7 @@
 import axios, { type AxiosError, type CreateAxiosDefaults, type InternalAxiosRequestConfig } from "axios";
 import { storeRef } from "../store/storeRef";
 import { sessionEnded } from "../store";
-import type { JsonApiErrorObject } from "../types/auth";
+import type { JsonApiErrorObject } from "../types/jsonApi";
 import {
     ACCOUNT_INACTIVE,
     JSON_API,
