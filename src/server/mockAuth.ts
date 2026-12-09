@@ -7,9 +7,11 @@ import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi
 // Dummy backend for running the boilerplate without the real API
 // (MOCK_AUTH=true). It follows the backend's session contract (cookie names
 // and paths, cookie lifetime, 401 codes, JSON:API bodies, the two-step login
-// with an email code: always MOCK_LOGIN_CODE) but has no database, no email
-// and no token signing. It does not simulate refresh_superseded,
-// session_ended or account_inactive: test those against the real backend.
+// with an email code: always MOCK_LOGIN_CODE, the password reset by email
+// link: printed to the server console) but has no database, no email and no
+// token signing. It does not simulate refresh_superseded, session_ended or
+// account_inactive, and a password reset doesn't end the signed-in sessions
+// (its cookies hold no session to revoke): test those against the real backend.
 export const DUMMY_CREDENTIALS = {
     email: "demo@example.com",
     password: "password123",
@@ -28,6 +30,12 @@ export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000; // a code works 5 minutes
 export const RESEND_INTERVAL_MS = 60 * 1000; // at least 60 s between sends
 export const MAX_RESENDS = 3;
 export const MAX_WRONG_CODES = 5; // the 5th wrong code ends the challenge
+export const RESET_LINK_TTL_MS = 60 * 60 * 1000; // a reset link works 1 hour, once
+
+/** The answer to every "forgot password" request, known email or not (the backend never tells). */
+export const RESET_LINK_SENT_MESSAGE = "If an account exists for that email, we've sent a link to reset the password.";
+/** The backend's text for a reset link that is unknown, used or expired. */
+export const INVALID_RESET_TOKEN = "This link is invalid or has expired. Ask for a new one.";
 
 /** A pending login of the mock's one account. A new login replaces it, like the backend's "only the latest code". */
 export interface MockChallenge {
@@ -75,8 +83,15 @@ const base: CookieOptions = { httpOnly: true, sameSite: "lax" };
 const accessCookie: CookieOptions = { ...base, path: "/" };
 const refreshCookie: CookieOptions = { ...base, path: "/api/auth" };
 
-export function apiError(status: number, code: string, title: string, detail: string): JsonApiErrorResponse {
-    return { errors: [{ status: String(status), code, title, detail }] };
+export function apiError(
+    status: number,
+    code: string,
+    title: string,
+    detail: string,
+    pointer?: string
+): JsonApiErrorResponse {
+    const error = { status: String(status), code, title, detail };
+    return { errors: [pointer ? { ...error, source: { pointer } } : error] };
 }
 
 export function userDocument(user: User): JsonApiDataResponse<UserAttributes> {

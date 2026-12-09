@@ -36,6 +36,8 @@ const AUTH_ENDPOINTS = [
     "/auth/login-otp-verifications",
     "/auth/login-otp-resends",
     "/auth/register",
+    "/auth/password-reset-requests",
+    "/auth/password-resets",
     "/auth/refresh",
     "/auth/logout",
 ];

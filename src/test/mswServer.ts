@@ -49,6 +49,44 @@ export const challengeDocument = ({
 export const challengeResponse = (options?: Parameters<typeof challengeDocument>[0]) =>
     HttpResponse.json(challengeDocument(options), { status: 202 });
 
+/** The reset link's token the fake backend accepts (any other is `invalid_token`). */
+export const TEST_RESET_TOKEN = "test-reset-token";
+export const RESET_LINK_SENT = "If an account exists for that email, we've sent a link to reset the password.";
+
+/** A 422 `invalid_token` as the backend sends it for an unknown, used or expired reset link. */
+export const invalidResetToken = () =>
+    HttpResponse.json<JsonApiErrorResponse>(
+        {
+            errors: [
+                {
+                    status: "422",
+                    code: "invalid_token",
+                    title: "Unprocessable Entity",
+                    detail: "This link is invalid or has expired. Ask for a new one.",
+                    source: { pointer: "/data/attributes/token" },
+                },
+            ],
+        },
+        { status: 422 }
+    );
+
+/** A 422 with one error on `/data/attributes/<field>` (a validation error). */
+export const fieldError = (field: string, detail: string) =>
+    HttpResponse.json<JsonApiErrorResponse>(
+        {
+            errors: [
+                {
+                    status: "422",
+                    code: "unprocessable_entity",
+                    title: "Unprocessable Entity",
+                    detail,
+                    source: { pointer: `/data/attributes/${field}` },
+                },
+            ],
+        },
+        { status: 422 }
+    );
+
 export const defaultHandlers = [
     http.post(`${API}/auth/login`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { email?: string; password?: string } } };
@@ -73,6 +111,18 @@ export const defaultHandlers = [
     http.get(`${API}/me`, () => meResponse()),
     http.post(`${API}/auth/refresh`, () => HttpResponse.json({ meta: {} })),
     http.post(`${API}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
+    // Forgot password: always 202 with the same message, whatever the email (the backend never tells).
+    http.post(`${API}/auth/password-reset-requests`, () =>
+        HttpResponse.json(
+            { meta: { message: RESET_LINK_SENT }, links: { self: "/api/auth/password-reset-requests" } },
+            { status: 202 }
+        )
+    ),
+    http.post(`${API}/auth/password-resets`, async ({ request }) => {
+        const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
+        if (body.data?.attributes?.token !== TEST_RESET_TOKEN) return invalidResetToken();
+        return new HttpResponse(null, { status: 204 });
+    }),
 ];
 
 export const server = setupServer(...defaultHandlers);

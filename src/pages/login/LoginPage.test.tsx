@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import LoginPage from "./LoginPage";
 import { AuthEnums } from "../../enums/auth";
+import { PASSWORD_RESET_NOTICE } from "../../service/session";
 import {
     API,
     TEST_CHALLENGE_TOKEN,
@@ -107,6 +108,15 @@ describe("Login page", () => {
             store: makeStore({ authNotice: "Your account is no longer active." }),
         });
         expect(screen.getByRole("alert")).toHaveTextContent("Your account is no longer active.");
+    });
+
+    it("after a password reset says so as information, not as an error", () => {
+        renderWithProviders(<LoginPage />, {
+            route: "/auth/login?reason=password_reset",
+            store: makeStore({ authNotice: PASSWORD_RESET_NOTICE }),
+        });
+        expect(screen.getByText(PASSWORD_RESET_NOTICE)).toHaveAttribute("role", "status");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("replaces the logged-out notice with the login error when the next attempt fails", async () => {

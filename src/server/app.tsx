@@ -211,6 +211,9 @@ export function createApp(config: AppConfig): Express {
                 return res.redirect(302, LOGIN_PATH);
             }
 
+            // A page reached by a one-time link (a token in its query) is never stored by any cache.
+            if (matchedRoute?.noStore) res.set("Cache-Control", "no-store");
+
             // A protected page loads its data only for a confirmed user. While
             // CHECKING (any cookie, even a forged one, gets there) it renders
             // without it; the page fetches on the client once the session is confirmed.

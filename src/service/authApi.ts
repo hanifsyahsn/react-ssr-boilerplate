@@ -80,6 +80,38 @@ export async function resendLoginCode(challengeToken: string): Promise<LoginChal
     }
 }
 
+/** Shown after "Forgot password" when the answer carries no message of its own. */
+export const RESET_LINK_SENT = "If an account exists for that email, we've sent a link to reset the password.";
+
+/**
+ * "Forgot password": asks the backend to email a reset link. Always a 202 with the same message, whether or not
+ * the email has an account (the backend never tells), so the page shows that message as is.
+ */
+export async function requestPasswordReset(email: string): Promise<string> {
+    try {
+        const { data } = await api.post<{ meta?: { message?: unknown } }>(
+            "/auth/password-reset-requests",
+            serialize("password-reset-requests", { email })
+        );
+        const message = data?.meta?.message;
+        return typeof message === "string" && message ? message : RESET_LINK_SENT;
+    } catch (err) {
+        throw toApiError(err, "Failed to send the reset link");
+    }
+}
+
+/**
+ * Sets a new password with the token from the emailed link (it works once). 204: every session of the account
+ * has ended, this browser's too, and pending logins with it.
+ */
+export async function resetPassword(token: string, password: string): Promise<void> {
+    try {
+        await api.post("/auth/password-resets", serialize("password-resets", { token, password }));
+    } catch (err) {
+        throw toApiError(err, "Failed to set the new password");
+    }
+}
+
 /** The caller's own account, read live (the role may be newer than at login). */
 export async function fetchMe(): Promise<User> {
     try {

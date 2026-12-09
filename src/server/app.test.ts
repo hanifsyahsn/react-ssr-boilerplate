@@ -7,6 +7,7 @@ import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
 import { API_ALLOWLIST } from "./apiAllowlist";
+import { PASSWORD_RESET_NOTICE } from "../service/session";
 import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
 // Integration: the real Express app (SSR + static + mock auth + proxy).
@@ -501,5 +502,40 @@ describe("SSR of the login page (AD-26)", () => {
         expect(res.status).toBe(200);
         expect(res.text).toContain('id="password"');
         expect(preloadedState(res.text).data.loginChallenge).toBeNull();
+    });
+});
+
+describe("SSR of the forgot / reset password pages", () => {
+    it("renders the forgot password form for a visitor", async () => {
+        const res = await request(testApp()).get("/auth/forgot-password");
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("Send reset link");
+        expect(res.headers["cache-control"]).toBe("no-cache");
+    });
+
+    it("renders the reset form from the emailed link, never stored by a cache, and never writes the token into the page", async () => {
+        const token = "Zk3-one-time-reset-token";
+        const res = await request(testApp()).get(`/reset-password?token=${token}`);
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('id="new-password"');
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).not.toContain(token);
+    });
+
+    it("renders the invalid-link text when the reset page is opened without a token", async () => {
+        const res = await request(testApp()).get("/reset-password");
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("This link is invalid or has expired. Ask for a new one.");
+        expect(res.text).not.toContain('id="new-password"');
+    });
+
+    it("shows the fixed password-reset notice on the login page for ?reason=password_reset", async () => {
+        const res = await request(testApp()).get("/auth/login?reason=password_reset");
+
+        expect(preloadedState(res.text).data.authNotice).toBe(PASSWORD_RESET_NOTICE);
+        expect(res.text).toContain(PASSWORD_RESET_NOTICE);
     });
 });

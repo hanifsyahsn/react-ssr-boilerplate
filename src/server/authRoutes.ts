@@ -4,7 +4,10 @@ import {
     DUMMY_USER,
     MAX_WRONG_CODES,
     MOCK_LOGIN_CODE,
+    INVALID_RESET_TOKEN,
     LOGIN_CODE_TTL_MS,
+    RESET_LINK_SENT_MESSAGE,
+    RESET_LINK_TTL_MS,
     RESEND_INTERVAL_MS,
     type MockChallenge,
     apiError,
@@ -16,6 +19,8 @@ import {
     newChallenge,
     userDocument,
 } from "./mockAuth";
+import crypto from "node:crypto";
+import { newPasswordProblem } from "../service/newPassword";
 import { ACCESS_COOKIE, JSON_API, REFRESH_COOKIE } from "../service/session";
 
 // Simulated network latency so the dummy endpoints feel like a real API call
@@ -26,7 +31,9 @@ export const MOCK_LATENCY_MS = 400;
  * Mock of the backend's session endpoints (mounted on /api with MOCK_AUTH=true):
  * POST /auth/login (202 + a challenge: login is two steps, AD-26),
  * POST /auth/login-otp-verifications, POST /auth/login-otp-resends,
- * POST /auth/refresh, POST /auth/logout, GET /me.
+ * POST /auth/refresh, POST /auth/logout, GET /me,
+ * POST /auth/password-reset-requests (prints the link to the console: there is no email),
+ * POST /auth/password-resets (the new password works for the next login, until the server restarts).
  * Bodies are parsed per route, never router-wide, so a request this router
  * doesn't handle reaches the /api proxy with its body untouched.
  * `now` is the clock (tests pass their own to reach expiry and resend times).
@@ -37,6 +44,10 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     const authRouter = Router();
     // The one account's pending login: a new login replaces it, a right code or the 5th wrong one ends it.
     let pending: MockChallenge | null = null;
+    // The account's password: a reset changes it for this router's lifetime (a restart brings back the demo one).
+    let password = DUMMY_CREDENTIALS.password;
+    // The newest reset link: asking again replaces it (earlier links stop working), it works once and 1 hour.
+    let resetLink: { token: string; expiresAt: number } | null = null;
 
     const invalidChallenge = (detail = "This sign-in has expired. Please sign in again.") =>
         apiError(422, "invalid_challenge", "Unprocessable Entity", detail);
@@ -53,9 +64,9 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
 
     authRouter.post("/auth/login", json, async (req, res) => {
         await delay();
-        const { email, password } = req.body?.data?.attributes ?? {};
+        const attributes = req.body?.data?.attributes ?? {};
 
-        if (email !== DUMMY_CREDENTIALS.email || password !== DUMMY_CREDENTIALS.password) {
+        if (attributes.email !== DUMMY_CREDENTIALS.email || attributes.password !== password) {
             res.status(401).json(
                 apiError(401, "unauthorized", "Unauthorized", "The email or password is incorrect.")
             );
@@ -136,6 +147,63 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         challenge.expiresAt = now() + LOGIN_CODE_TTL_MS;
         challenge.resendAvailableAt = now() + RESEND_INTERVAL_MS;
         res.status(200).json(challengeDocument(challenge));
+    });
+
+    authRouter.post("/auth/password-reset-requests", json, async (req, res) => {
+        await delay();
+        const email = req.body?.data?.attributes?.email;
+        if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            res.status(422).json(
+                apiError(
+                    422,
+                    "unprocessable_entity",
+                    "Unprocessable Entity",
+                    "Email must be a valid email address.",
+                    "/data/attributes/email"
+                )
+            );
+            return;
+        }
+        // Same answer for every email, so the mock can't tell which accounts exist either.
+        if (email === DUMMY_CREDENTIALS.email) {
+            resetLink = { token: crypto.randomBytes(32).toString("base64url"), expiresAt: now() + RESET_LINK_TTL_MS };
+            console.info(`[mock] password reset link for ${email}: /reset-password?token=${resetLink.token}`);
+        }
+        res.status(202).json({
+            jsonapi: { version: "1.1" },
+            meta: { message: RESET_LINK_SENT_MESSAGE },
+            links: { self: "/api/auth/password-reset-requests" },
+        });
+    });
+
+    authRouter.post("/auth/password-resets", json, async (req, res) => {
+        await delay();
+        const { token, password: newPassword } = req.body?.data?.attributes ?? {};
+        const unprocessable = (detail: string, field: string) =>
+            res
+                .status(422)
+                .json(apiError(422, "unprocessable_entity", "Unprocessable Entity", detail, `/data/attributes/${field}`));
+
+        if (typeof token !== "string" || !token || token.length > 64) {
+            unprocessable("Token cannot be blank.", "token");
+            return;
+        }
+        const problem = typeof newPassword === "string" ? newPasswordProblem(newPassword) : "Password cannot be blank.";
+        if (problem) {
+            unprocessable(problem, "password");
+            return;
+        }
+        if (!resetLink || token !== resetLink.token || now() >= resetLink.expiresAt) {
+            res.status(422).json(
+                apiError(422, "invalid_token", "Unprocessable Entity", INVALID_RESET_TOKEN, "/data/attributes/token")
+            );
+            return;
+        }
+
+        resetLink = null; // a link works once
+        pending = null; // a reset ends the pending logins
+        password = newPassword;
+        res.sendStatus(204);
     });
 
     authRouter.post("/auth/refresh", async (req, res) => {

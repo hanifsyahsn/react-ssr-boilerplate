@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
     EXPIRED_SIGN_IN,
     loginChallengeCleared,
@@ -11,7 +11,7 @@ import {
 import type { AppDispatch, AuthFailure, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
-import { WRONG_CODE } from "../../service/session";
+import { INFO_NOTICES, WRONG_CODE } from "../../service/session";
 import "./styles.css";
 
 /** Whole seconds until `until` (epoch ms), never negative. */
@@ -203,7 +203,12 @@ function LoginPage() {
         <div className="login-page-container">
             <h1>Login</h1>
             <p className="login-hint">Demo credentials: demo@example.com / password123, sign-in code 123456</p>
-            {notice && !error && (
+            {notice && !error && INFO_NOTICES.has(notice) && (
+                <p className="login-info" role="status">
+                    {notice}
+                </p>
+            )}
+            {notice && !error && !INFO_NOTICES.has(notice) && (
                 <p className="login-error" role="alert">
                     {notice}
                 </p>
@@ -239,6 +244,7 @@ function LoginPage() {
                     Log in
                 </button>
             </form>
+            <Link to="/auth/forgot-password">Forgot password?</Link>
         </div>
     );
 }

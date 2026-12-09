@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.3 · 2026-12-09 · feature
+
+- **Forgot password** (`/auth/forgot-password`, linked from the login page as "Forgot password?"): enter an email and the backend emails a reset link. The page shows the same message for every email, so it never tells which emails have an account.
+- **Set a new password** (`/reset-password`, the path the backend's email links to): one new-password field with the show / hide button. The token from the link is kept in memory and taken out of the address bar as soon as the page loads; the page is never cached and its HTML never contains the token. Too short (under 8 characters) or too long (over 72 bytes) is said before anything is sent, with the backend's own words.
+- **After the reset** the backend has ended every session of the account, so the app signs out here too and opens the login page with "Your password was changed. Sign in with your new password." A used or expired link says so and offers a new one. A 429 keeps the button off for the `Retry-After` seconds; a double submit sends one request.
+- **Mock (`MOCK_AUTH=true`):** the reset link is printed in the server console (there is no email); the new password works until the server restarts.
+- Rules: `auth-pages.md` (new), `ssr-server.md`, `client-state-api.md`, `testing.md`. 50 new behaviour tests (pages, service, password check, mock, SSR, login notice); no existing test changed.
+
 ## 1.0.2 · 2026-12-09 · enhance · AD-18
 
 - **`/healthz` now says which version is running**, in the same shape as the Go backend's: `{"jsonapi":{"version":"1.1"},"meta":{"status":"up","version":"1.0.2"},"links":{"self":"/healthz"}}` instead of the plain text `ok`. After a deploy, `curl -s https://<domain>/healthz` shows the live FE version, like the backend's.

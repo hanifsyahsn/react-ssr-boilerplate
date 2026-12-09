@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
-import { MOCK_LOGIN_CODE, mockMe } from "./mockAuth";
+import { MOCK_LOGIN_CODE, RESET_LINK_SENT_MESSAGE, RESET_LINK_TTL_MS, mockMe } from "./mockAuth";
 import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 
 // The mock (MOCK_AUTH=true) must behave like the backend's session contract,
@@ -313,5 +313,143 @@ describe("mock POST /api/auth/login-otp-resends (AD-26)", () => {
         expect((await mock.resend("forged")).body.errors[0].code).toBe("invalid_challenge");
         mock.advance(5 * 60 * 1000);
         expect((await mock.resend(t)).body.errors[0].code).toBe("invalid_challenge");
+    });
+});
+
+const resetRequest = (email: unknown) => ({ data: { type: "password-reset-requests", attributes: { email } } });
+const reset = (token: unknown, password: unknown) => ({ data: { type: "password-resets", attributes: { token, password } } });
+
+/** The clocked mock plus the reset calls; `requestLink` returns the token the mock printed (it has no email). */
+function resettableMock() {
+    const mock = clockedMock();
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    return {
+        ...mock,
+        forgot: (email: unknown) => request(mock.app).post("/auth/password-reset-requests").send(resetRequest(email)),
+        reset: (t: unknown, password: unknown) => request(mock.app).post("/auth/password-resets").send(reset(t, password)),
+        loginWith: (password: string) =>
+            request(mock.app).post("/auth/login").send(credentials("demo@example.com", password)),
+        requestLink: async (): Promise<string> => {
+            info.mockClear();
+            await request(mock.app).post("/auth/password-reset-requests").send(resetRequest("demo@example.com"));
+            const line = String(info.mock.calls.at(-1)?.[0] ?? "");
+            return line.match(/token=(\S+)$/)?.[1] ?? "";
+        },
+        printed: () => info.mock.calls.map((call) => String(call[0])),
+    };
+}
+
+describe("mock POST /api/auth/password-reset-requests (forgot password)", () => {
+    it("answers 202 with the same message for the demo account and for an email with no account", async () => {
+        const mock = resettableMock();
+
+        const known = await mock.forgot("demo@example.com");
+        const unknown = await mock.forgot("nobody@example.com");
+
+        for (const res of [known, unknown]) {
+            expect(res.status).toBe(202);
+            expect(res.body.meta.message).toBe(RESET_LINK_SENT_MESSAGE);
+        }
+    });
+
+    it("prints the reset link to the console for the demo account only (the mock has no email)", async () => {
+        const mock = resettableMock();
+
+        await mock.forgot("nobody@example.com");
+        expect(mock.printed()).toEqual([]);
+
+        await mock.forgot("demo@example.com");
+        expect(mock.printed()).toEqual([expect.stringMatching(/^\[mock\] password reset link for demo@example.com: \/reset-password\?token=\S+$/)]);
+    });
+
+    it("refuses a missing or malformed email with a 422 on the email field", async () => {
+        const mock = resettableMock();
+
+        const res = await mock.forgot("not-an-email");
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0]).toMatchObject({ code: "unprocessable_entity", source: { pointer: "/data/attributes/email" } });
+    });
+});
+
+describe("mock POST /api/auth/password-resets (set a new password)", () => {
+    it("sets the new password from the printed link: 204, then the new password logs in and the old one doesn't", async () => {
+        const mock = resettableMock();
+        const token = await mock.requestLink();
+
+        const res = await mock.reset(token, "N3w-Passw0rd");
+
+        expect(res.status).toBe(204);
+        expect((await mock.loginWith("N3w-Passw0rd")).status).toBe(202);
+        expect((await mock.loginWith("password123")).status).toBe(401);
+    });
+
+    it("lets a link work once: the second use is a 422 invalid_token with the backend's text", async () => {
+        const mock = resettableMock();
+        const token = await mock.requestLink();
+        await mock.reset(token, "N3w-Passw0rd");
+
+        const again = await mock.reset(token, "An0ther-Passw0rd");
+
+        expect(again.status).toBe(422);
+        expect(again.body.errors[0]).toMatchObject({
+            code: "invalid_token",
+            detail: "This link is invalid or has expired. Ask for a new one.",
+            source: { pointer: "/data/attributes/token" },
+        });
+    });
+
+    it("refuses a link after 1 hour", async () => {
+        const mock = resettableMock();
+        const token = await mock.requestLink();
+
+        mock.advance(RESET_LINK_TTL_MS);
+
+        expect((await mock.reset(token, "N3w-Passw0rd")).body.errors[0].code).toBe("invalid_token");
+    });
+
+    it("refuses an earlier link once a newer one was asked for", async () => {
+        const mock = resettableMock();
+        const first = await mock.requestLink();
+        const second = await mock.requestLink();
+
+        expect((await mock.reset(first, "N3w-Passw0rd")).body.errors[0].code).toBe("invalid_token");
+        expect((await mock.reset(second, "N3w-Passw0rd")).status).toBe(204);
+    });
+
+    it("refuses a password under 8 characters on the password field, and the link still works afterwards", async () => {
+        const mock = resettableMock();
+        const token = await mock.requestLink();
+
+        const short = await mock.reset(token, "short");
+
+        expect(short.status).toBe(422);
+        expect(short.body.errors[0]).toMatchObject({
+            code: "unprocessable_entity",
+            detail: "Password must be at least 8 characters long.",
+            source: { pointer: "/data/attributes/password" },
+        });
+        expect((await mock.reset(token, "N3w-Passw0rd")).status).toBe(204);
+    });
+
+    it("refuses a missing token on the token field", async () => {
+        const mock = resettableMock();
+
+        const res = await mock.reset("", "N3w-Passw0rd");
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0].source.pointer).toBe("/data/attributes/token");
+    });
+
+    it("ends a pending login: its code no longer signs in after the reset", async () => {
+        const mock = resettableMock();
+        const challenge = token(await mock.login());
+        const link = await mock.requestLink();
+
+        await mock.reset(link, "N3w-Passw0rd");
+
+        const verify = await mock.verify(challenge, MOCK_LOGIN_CODE);
+        expect(verify.status).toBe(422);
+        expect(verify.body.errors[0].code).toBe("invalid_challenge");
     });
 });

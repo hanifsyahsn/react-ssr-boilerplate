@@ -1,5 +1,12 @@
 import type { Request, RequestHandler, Response } from "express";
-import { ACCESS_COOKIE, ACCOUNT_INACTIVE, JSON_API, REFRESH_COOKIE, TERMINAL_SESSION_CODES } from "../service/session";
+import {
+    ACCESS_COOKIE,
+    ACCOUNT_INACTIVE,
+    JSON_API,
+    LOGIN_REASON_NOTICES,
+    REFRESH_COOKIE,
+    TERMINAL_SESSION_CODES,
+} from "../service/session";
 import { clearSession, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
 import type { JsonApiErrorResponse } from "../types/jsonApi";
@@ -24,11 +31,6 @@ export const LOGIN_PATH = "/auth/login";
 export const RESUMED_COOKIE = "app-resumed";
 export const RESUMED_MAX_AGE_MS = 15_000;
 export const RESUMED_COOKIE_OPTIONS = { httpOnly: true, sameSite: "lax" as const, path: "/" };
-
-/** `?reason=` on the login page: only this code shows a notice (fixed text, never taken from the URL). */
-const LOGIN_REASON_NOTICES: ReadonlyMap<string, string> = new Map([
-    [ACCOUNT_INACTIVE, "Your account is no longer active."],
-]);
 
 /** The login page's notice for `?reason=<code>`, or null for any other value. */
 export function loginReasonNotice(reason: unknown): string | null {
@@ -154,7 +156,7 @@ export function createResumeHandler(refresh: Refresher): RequestHandler {
         // answer all go back to `next`; only a session-end code goes to login.
         const code = (result.body as Partial<JsonApiErrorResponse> | null)?.errors?.[0]?.code;
         if (result.status === 401 && code && TERMINAL_SESSION_CODES.has(code)) {
-            return res.redirect(302, LOGIN_REASON_NOTICES.has(code) ? `${LOGIN_PATH}?reason=${code}` : LOGIN_PATH);
+            return res.redirect(302, code === ACCOUNT_INACTIVE ? `${LOGIN_PATH}?reason=${code}` : LOGIN_PATH);
         }
         return res.redirect(302, next);
     };

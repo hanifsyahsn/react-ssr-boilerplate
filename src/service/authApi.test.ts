@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
-import { fetchMe, login, logout, resendLoginCode, verifyLoginCode } from "./authApi";
+import {
+    RESET_LINK_SENT,
+    fetchMe,
+    login,
+    logout,
+    requestPasswordReset,
+    resendLoginCode,
+    resetPassword,
+    verifyLoginCode,
+} from "./authApi";
 import { JsonApiError, NetworkError } from "./jsonApi";
 import {
     API,
     TEST_CHALLENGE_TOKEN,
     TEST_LOGIN_CODE,
+    TEST_RESET_TOKEN,
     apiError,
     challengeDocument,
     server,
@@ -238,5 +248,78 @@ describe("authApi.resendLoginCode (AD-26)", () => {
         await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toThrow(
             "Can't reach the server. Please check your connection and try again."
         );
+    });
+});
+
+describe("authApi.requestPasswordReset", () => {
+    it("posts the email as a JSON:API password-reset-requests document and returns the backend's message", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/password-reset-requests`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json({ meta: { message: "Check your inbox." } }, { status: 202 });
+            })
+        );
+
+        await expect(requestPasswordReset("jane@example.com")).resolves.toBe("Check your inbox.");
+        expect(body).toEqual({ data: { type: "password-reset-requests", attributes: { email: "jane@example.com" } } });
+    });
+
+    it("falls back to its own fixed text when the 202 carries no message", async () => {
+        server.use(http.post(`${API}/auth/password-reset-requests`, () => new HttpResponse(null, { status: 202 })));
+        await expect(requestPasswordReset("jane@example.com")).resolves.toBe(RESET_LINK_SENT);
+    });
+
+    it("throws the backend's validation error with the field it belongs to", async () => {
+        server.use(
+            http.post(`${API}/auth/password-reset-requests`, () =>
+                HttpResponse.json(
+                    {
+                        errors: [
+                            {
+                                status: "422",
+                                code: "unprocessable_entity",
+                                title: "Unprocessable Entity",
+                                detail: "Email must be a valid email address.",
+                                source: { pointer: "/data/attributes/email" },
+                            },
+                        ],
+                    },
+                    { status: 422 }
+                )
+            )
+        );
+        const err = await requestPasswordReset("nope").catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.fieldErrors()).toEqual({ email: "Email must be a valid email address." });
+    });
+});
+
+describe("authApi.resetPassword", () => {
+    it("posts the link's token and the new password as a JSON:API password-resets document (204, no body)", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/password-resets`, async ({ request }) => {
+                body = await request.json();
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await expect(resetPassword(TEST_RESET_TOKEN, "N3w-Passw0rd")).resolves.toBeUndefined();
+        expect(body).toEqual({
+            data: { type: "password-resets", attributes: { token: TEST_RESET_TOKEN, password: "N3w-Passw0rd" } },
+        });
+    });
+
+    it("throws invalid_token with the backend's text for a dead link", async () => {
+        const err = await resetPassword("used-token", "N3w-Passw0rd").catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.code).toBe("invalid_token");
+        expect(err.message).toBe("This link is invalid or has expired. Ask for a new one.");
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.post(`${API}/auth/password-resets`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(resetPassword(TEST_RESET_TOKEN, "N3w-Passw0rd")).rejects.toThrow("Failed to set the new password");
     });
 });

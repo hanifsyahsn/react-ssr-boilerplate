@@ -20,12 +20,32 @@ export const TERMINAL_SESSION_CODES: ReadonlySet<string> = new Set([
 ]);
 export const ACCOUNT_INACTIVE = "account_inactive";
 
+/** Login page `?reason=` after a password reset from an email link (FE only, never a backend code). */
+export const PASSWORD_RESET = "password_reset";
+/** Shown on the login page after a password reset: the backend ended every session of the account. */
+export const PASSWORD_RESET_NOTICE = "Your password was changed. Sign in with your new password.";
+
+/**
+ * `?reason=` on the login page: only these show a notice, with this fixed text (never words from the URL).
+ * Shared by the server (first render) and the client (navigating there after a reset).
+ */
+export const LOGIN_REASON_NOTICES: ReadonlyMap<string, string> = new Map([
+    [ACCOUNT_INACTIVE, "Your account is no longer active."],
+    [PASSWORD_RESET, PASSWORD_RESET_NOTICE],
+]);
+
+/** Notices that are good news (shown as information, not as an error). */
+export const INFO_NOTICES: ReadonlySet<string> = new Set([PASSWORD_RESET_NOTICE]);
+
 /** Login step 2 (AD-26): the code was wrong, the challenge is still alive. Let the user type again. */
 export const WRONG_CODE = "wrong_code";
 /** Login step 2 (AD-26): the challenge is dead (expired, used, newer login, password reset, 5 wrong codes). */
 export const INVALID_CHALLENGE = "invalid_challenge";
 /** Resend (AD-26): no more codes for this login; the last one still works until it expires. */
 export const RESEND_LIMIT_REACHED = "resend_limit_reached";
+
+/** Password reset: the link's token is unknown, already used or expired. Ask for a new link. */
+export const INVALID_TOKEN = "invalid_token";
 
 /** First JSON:API error object of a failed axios call, if the body has one. */
 export function firstApiError(err: unknown): JsonApiErrorObject | undefined {
