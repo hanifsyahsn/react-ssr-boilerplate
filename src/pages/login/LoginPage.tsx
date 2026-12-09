@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     EXPIRED_SIGN_IN,
     loginChallengeCleared,
@@ -24,9 +24,16 @@ function blockedUntil(failure: AuthFailure | undefined): number {
     return failure?.retryAfterSeconds ? Date.now() + failure.retryAfterSeconds * 1000 : 0;
 }
 
+/** The email handed over in the history state (the "Account created" screen's Sign in link), if any. */
+function handedOverEmail(state: unknown): string {
+    const email = (state as { email?: unknown } | null)?.email;
+    return typeof email === "string" ? email : "";
+}
+
 function LoginPage() {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
+    const location = useLocation();
     const loadingCtx = useLoading();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -45,6 +52,13 @@ function LoginPage() {
     const notice = useSelector((state: RootState) => state.data.authNotice);
     // Only ever set in the browser (the server has no pending login), so SSR and hydration render the password step.
     const challenge = useSelector((state: RootState) => state.data.loginChallenge);
+
+    // Fill in the email handed over by the sign-up page. In an effect, not the first render: the server never sees
+    // the history state, so a reload would render a different value than the browser and hydration would disagree.
+    useEffect(() => {
+        const handedOver = handedOverEmail(location.state);
+        if (handedOver) setEmail((typed) => typed || handedOver);
+    }, [location.state]);
 
     // While a code is pending: a 1 s clock for the waits, and focus on the code field when a code arrives.
     useEffect(() => {
@@ -245,6 +259,9 @@ function LoginPage() {
                 </button>
             </form>
             <Link to="/auth/forgot-password">Forgot password?</Link>
+            <p>
+                No account yet? <Link to="/auth/register">Create an account</Link>
+            </p>
         </div>
     );
 }

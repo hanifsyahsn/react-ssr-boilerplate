@@ -5,9 +5,11 @@ import {
     fetchMe,
     login,
     logout,
+    register,
     requestPasswordReset,
     resendLoginCode,
     resetPassword,
+    verifyEmail,
     verifyLoginCode,
 } from "./authApi";
 import { JsonApiError, NetworkError } from "./jsonApi";
@@ -16,6 +18,7 @@ import {
     TEST_CHALLENGE_TOKEN,
     TEST_LOGIN_CODE,
     TEST_RESET_TOKEN,
+    TEST_VERIFY_TOKEN,
     apiError,
     challengeDocument,
     server,
@@ -321,5 +324,100 @@ describe("authApi.resetPassword", () => {
     it("falls back to its own text when the backend's error has no JSON:API body", async () => {
         server.use(http.post(`${API}/auth/password-resets`, () => new HttpResponse("Bad Gateway", { status: 502 })));
         await expect(resetPassword(TEST_RESET_TOKEN, "N3w-Passw0rd")).rejects.toThrow("Failed to set the new password");
+    });
+});
+
+describe("authApi.register", () => {
+    it("posts name, email and password as a JSON:API users document and returns the account as stored", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/register`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(
+                    { data: { type: "users", id: "7", attributes: { email: "jane@example.com", name: "Jane", role: "user" } } },
+                    { status: 201 }
+                );
+            })
+        );
+
+        await expect(register({ name: "Jane", email: " jane@example.com", password: "Passw0rd!" })).resolves.toEqual({
+            id: "7",
+            email: "jane@example.com",
+            name: "Jane",
+            role: "user",
+        });
+        expect(body).toEqual({
+            data: { type: "users", attributes: { name: "Jane", email: " jane@example.com", password: "Passw0rd!" } },
+        });
+    });
+
+    it("throws the 409 conflict with the backend's text", async () => {
+        server.use(
+            http.post(`${API}/auth/register`, () => apiError(409, "conflict", "That email is already registered.", "Conflict"))
+        );
+        const err = await register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" }).catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.code).toBe("conflict");
+        expect(err.message).toBe("That email is already registered.");
+    });
+
+    it("a 401 from register is never treated as an expired session (no refresh call)", async () => {
+        let refreshes = 0;
+        server.use(
+            http.post(`${API}/auth/register`, () => apiError(401, "unauthorized", "Nope")),
+            http.post(`${API}/auth/refresh`, () => {
+                refreshes += 1;
+                return HttpResponse.json({ meta: {} });
+            })
+        );
+        await expect(register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" })).rejects.toThrow("Nope");
+        expect(refreshes).toBe(0);
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.post(`${API}/auth/register`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" })).rejects.toThrow(
+            "Failed to create the account"
+        );
+    });
+});
+
+describe("authApi.verifyEmail", () => {
+    it("posts the link's token as a JSON:API email-verifications document (204, no body)", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/email-verifications`, async ({ request }) => {
+                body = await request.json();
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await expect(verifyEmail(TEST_VERIFY_TOKEN)).resolves.toBeUndefined();
+        expect(body).toEqual({ data: { type: "email-verifications", attributes: { token: TEST_VERIFY_TOKEN } } });
+    });
+
+    it("throws invalid_token with the backend's text for a dead link", async () => {
+        const err = await verifyEmail("used-token").catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.code).toBe("invalid_token");
+        expect(err.message).toBe("This link is invalid or has expired. Ask for a new one.");
+    });
+
+    it("a 401 from the verification is never treated as an expired session (no refresh call)", async () => {
+        let refreshes = 0;
+        server.use(
+            http.post(`${API}/auth/email-verifications`, () => apiError(401, "unauthorized", "Nope")),
+            http.post(`${API}/auth/refresh`, () => {
+                refreshes += 1;
+                return HttpResponse.json({ meta: {} });
+            })
+        );
+        await expect(verifyEmail(TEST_VERIFY_TOKEN)).rejects.toThrow("Nope");
+        expect(refreshes).toBe(0);
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.post(`${API}/auth/email-verifications`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(verifyEmail(TEST_VERIFY_TOKEN)).rejects.toThrow("Failed to verify the email");
     });
 });

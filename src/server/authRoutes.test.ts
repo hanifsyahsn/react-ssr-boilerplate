@@ -4,7 +4,16 @@ import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
 import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
-import { MOCK_LOGIN_CODE, RESET_LINK_SENT_MESSAGE, RESET_LINK_TTL_MS, mockMe } from "./mockAuth";
+import {
+    EMAIL_TAKEN,
+    INVALID_RESET_TOKEN,
+    MOCK_LOGIN_CODE,
+    RESERVED_EMAIL,
+    RESET_LINK_SENT_MESSAGE,
+    RESET_LINK_TTL_MS,
+    VERIFY_LINK_TTL_MS,
+    mockMe,
+} from "./mockAuth";
 import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 
 // The mock (MOCK_AUTH=true) must behave like the backend's session contract,
@@ -451,5 +460,128 @@ describe("mock POST /api/auth/password-resets (set a new password)", () => {
         const verify = await mock.verify(challenge, MOCK_LOGIN_CODE);
         expect(verify.status).toBe(422);
         expect(verify.body.errors[0].code).toBe("invalid_challenge");
+    });
+});
+
+const registration = (attributes: Record<string, unknown>) => ({ data: { type: "users", attributes } });
+const JANE = { name: "Jane Doe", email: "jane@example.com", password: "Passw0rd!" };
+
+/** The clocked mock plus register / verify; `register` returns the answer and the verification token it printed. */
+function registeringMock() {
+    const mock = clockedMock();
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    return {
+        ...mock,
+        register: async (attributes: Record<string, unknown> = JANE) => {
+            info.mockClear();
+            const res = await request(mock.app).post("/auth/register").send(registration(attributes));
+            const line = String(info.mock.calls.at(-1)?.[0] ?? "");
+            return { res, token: line.match(/token=(\S+)$/)?.[1] ?? "", printed: line };
+        },
+        verify: (t: unknown) =>
+            request(mock.app).post("/auth/email-verifications").send({ data: { type: "email-verifications", attributes: { token: t } } }),
+    };
+}
+
+describe("mock POST /api/auth/register (sign up)", () => {
+    it("answers 201 with the account (trimmed, role user), sets no cookie, and prints the verification link", async () => {
+        const mock = registeringMock();
+
+        const { res, token, printed } = await mock.register({ ...JANE, name: "  Jane Doe ", email: " jane@example.com " });
+
+        expect(res.status).toBe(201);
+        expect(res.body.data).toMatchObject({ type: "users", attributes: { name: "Jane Doe", email: "jane@example.com", role: "user" } });
+        expect(res.headers["set-cookie"]).toBeUndefined();
+        expect(printed).toMatch(/^\[mock\] email verification link for jane@example\.com: \/verify-email\?token=/);
+        expect(token).toMatch(/^[\w-]{43}$/);
+    });
+
+    it("answers 409 for an email that already has an account, in any case (the demo one too)", async () => {
+        const mock = registeringMock();
+        await mock.register();
+
+        const again = await mock.register({ ...JANE, email: "JANE@example.com" });
+        const demo = await mock.register({ ...JANE, email: "demo@example.com" });
+
+        expect(again.res.status).toBe(409);
+        expect(again.res.body.errors[0]).toMatchObject({ code: "conflict", detail: EMAIL_TAKEN });
+        expect(demo.res.status).toBe(409);
+        expect(again.printed).toBe("");
+    });
+
+    it("refuses an address under .test with 422 on the email (kept for test accounts)", async () => {
+        const { res } = await registeringMock().register({ ...JANE, email: "qa@example.test" });
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0]).toMatchObject({ detail: RESERVED_EMAIL, source: { pointer: "/data/attributes/email" } });
+    });
+
+    it("answers one 422 error per field that fails (blank name, bad email, short password)", async () => {
+        const { res } = await registeringMock().register({ name: "  ", email: "nope", password: "short" });
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors.map((e: { source: { pointer: string } }) => e.source.pointer)).toEqual([
+            "/data/attributes/name",
+            "/data/attributes/email",
+            "/data/attributes/password",
+        ]);
+        expect(res.body.errors[0].detail).toBe("Name cannot be blank.");
+        expect(res.body.errors[2].detail).toBe("Password must be at least 8 characters long.");
+    });
+
+    it("refuses a name over 255 characters and a missing password", async () => {
+        const { res } = await registeringMock().register({ name: "x".repeat(256), email: "jane@example.com" });
+
+        expect(res.body.errors.map((e: { detail: string }) => e.detail)).toEqual([
+            "Name must be at most 255 characters long.",
+            "Password cannot be blank.",
+        ]);
+    });
+
+    it("the new account can't sign in on the mock: login knows only the demo account", async () => {
+        const mock = registeringMock();
+        await mock.register();
+
+        const res = await request(mock.app).post("/auth/login").send(credentials(JANE.email, JANE.password));
+
+        expect(res.status).toBe(401);
+    });
+});
+
+describe("mock POST /api/auth/email-verifications (verify email)", () => {
+    it("the printed link verifies once (204), then it is invalid_token with the backend's text", async () => {
+        const mock = registeringMock();
+        const { token } = await mock.register();
+
+        const first = await mock.verify(token);
+        const second = await mock.verify(token);
+
+        expect(first.status).toBe(204);
+        expect(second.status).toBe(422);
+        expect(second.body.errors[0]).toMatchObject({
+            code: "invalid_token",
+            detail: INVALID_RESET_TOKEN,
+            source: { pointer: "/data/attributes/token" },
+        });
+    });
+
+    it("a link stops working after 24 hours", async () => {
+        const mock = registeringMock();
+        const { token } = await mock.register();
+
+        mock.advance(VERIFY_LINK_TTL_MS);
+
+        expect((await mock.verify(token)).body.errors[0].code).toBe("invalid_token");
+    });
+
+    it("an unknown token is invalid_token; a missing or over-64-character one is a 422 on the token", async () => {
+        const mock = registeringMock();
+
+        expect((await mock.verify("made-up")).body.errors[0].code).toBe("invalid_token");
+        for (const bad of [undefined, "", "x".repeat(65)]) {
+            const res = await mock.verify(bad);
+            expect(res.status).toBe(422);
+            expect(res.body.errors[0]).toMatchObject({ code: "unprocessable_entity", source: { pointer: "/data/attributes/token" } });
+        }
     });
 });

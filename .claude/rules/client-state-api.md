@@ -19,7 +19,7 @@ paths:
 - refresh `refresh_superseded` (another tab rotated < 10 s ago) → retry once, no second refresh, no logout.
 - `session_expired` / `session_ended` / `account_inactive`, from the refresh or from any request → `sessionEnded` (protected pages then go to login), no retry.
 - refresh 500 / network → reject the request, stay logged in (the backend didn't clear the cookies).
-- 401 from `/auth/login|login-otp-verifications|login-otp-resends|register|password-reset-requests|password-resets|refresh|logout`, or with an unknown code → rejected as-is.
+- 401 from `/auth/login|login-otp-verifications|login-otp-resends|register|email-verifications|password-reset-requests|password-resets|refresh|logout`, or with an unknown code → rejected as-is.
 - **Single-flight:** concurrent 401s in a tab share one refresh. Across tabs with Web Locks (`app-auth-refresh`): a tab that gets the lock at once refreshes; one that had to wait first calls `/me` (the other tab's new cookies may already work) and refreshes only if that is still `unauthorized`. Without Web Locks the backend's `refresh_superseded` covers the race. The refresh and that check use a second axios instance without interceptors.
 - `storeRef` lets axios dispatch (no hooks); `src/client/index.tsx` calls `setStore`. `authApi.ts` throws through `toApiError(err, fallback)` (AD-16, below).
 

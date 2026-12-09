@@ -80,6 +80,34 @@ export async function resendLoginCode(challengeToken: string): Promise<LoginChal
     }
 }
 
+export interface Registration {
+    name: string;
+    email: string;
+    password: string;
+}
+
+/**
+ * Creates an account (role `user`). 201 with the account: not signed in (no cookies); the backend emails a
+ * verification link. Signing in verifies the email too (the login code proves the inbox).
+ */
+export async function register(registration: Registration): Promise<User> {
+    try {
+        const { data } = await api.post<JsonApiDocument<unknown>>("/auth/register", serialize("users", registration));
+        return toUser(data);
+    } catch (err) {
+        throw toApiError(err, "Failed to create the account");
+    }
+}
+
+/** Verifies the account's email with the token from the emailed link (24 h, works once). 204, no body. */
+export async function verifyEmail(token: string): Promise<void> {
+    try {
+        await api.post("/auth/email-verifications", serialize("email-verifications", { token }));
+    } catch (err) {
+        throw toApiError(err, "Failed to verify the email");
+    }
+}
+
 /** Shown after "Forgot password" when the answer carries no message of its own. */
 export const RESET_LINK_SENT = "If an account exists for that email, we've sent a link to reset the password.";
 

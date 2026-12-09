@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.4 · 2026-12-09 · feature
+
+- **Create an account** (`/auth/register`, linked from the login page as "Create an account"): name, email and a password with the show / hide button. A password that is too short or too long is said before anything is sent; an email that already has an account (any case), an address under `.test` and the backend's other checks are shown under their own field.
+- **Account created:** registering does not sign in. The page says where the verification link went and that signing in now works too, because the sign-in code the backend emails also verifies the address. Its Sign in link opens the login page with the email already filled in.
+- **Verify your email** (`/verify-email`, the path the backend's email links to): the page verifies by itself once it has loaded (never while the server renders it), says "Your email is verified." and offers Sign in, or Continue when already signed in. The token from the link is handled like the reset link's: kept in memory, out of the address bar at once, page never cached. A used or expired link says so and suggests signing in instead (or, when already signed in, says the email is already verified); a network error or a 429 offers Try again.
+- No "send me a new verification link" button: the backend only allows it for signed-in users, and they are always verified already.
+- **Mock (`MOCK_AUTH=true`):** register checks like the backend and prints the verification link in the server console. Accounts made there can verify but not sign in (the mock knows only the demo account).
+- The reset page now shares the one-time link handling with the verify page (`useOneTimeToken`); no change in behaviour.
+- Rules: `auth-pages.md`, `ssr-server.md`, `client-state-api.md`, `testing.md`. 48 new behaviour tests (pages, service, mock, SSR, allowlist) plus 2 more from the allowlist's per-entry forward test; one existing test changed only by name: the reset page's dead-link text is now the shared `INVALID_LINK` (same text).
+
 ## 1.0.3 · 2026-12-09 · feature
 
 - **Forgot password** (`/auth/forgot-password`, linked from the login page as "Forgot password?"): enter an email and the backend emails a reset link. The page shows the same message for every email, so it never tells which emails have an account.

@@ -4,6 +4,8 @@ import NotFound from "./pages/not-found/NotFound";
 import LoginPage from "./pages/login/LoginPage";
 import ForgotPasswordPage from "./pages/forgot-password/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/reset-password/ResetPasswordPage";
+import RegisterPage from "./pages/register/RegisterPage";
+import VerifyEmailPage from "./pages/verify-email/VerifyEmailPage";
 import type { AppRoute } from "./types/routing";
 
 export const routes: AppRoute[] = [
@@ -12,6 +14,9 @@ export const routes: AppRoute[] = [
     { path: "/auth/forgot-password", component: ForgotPasswordPage },
     // The backend's reset email links here (APP_BASE_URL/reset-password?token=…): keep this exact path.
     { path: "/reset-password", component: ResetPasswordPage, noStore: true },
+    { path: "/auth/register", component: RegisterPage },
+    // The backend's verification email links here (APP_BASE_URL/verify-email?token=…): keep this exact path.
+    { path: "/verify-email", component: VerifyEmailPage, noStore: true },
     { path: "/about", component: About },
     { path: "*", component: NotFound },
 ];

@@ -44,8 +44,10 @@ export const INVALID_CHALLENGE = "invalid_challenge";
 /** Resend (AD-26): no more codes for this login; the last one still works until it expires. */
 export const RESEND_LIMIT_REACHED = "resend_limit_reached";
 
-/** Password reset: the link's token is unknown, already used or expired. Ask for a new link. */
+/** Reset password / verify email: the link's token is unknown, already used or expired. Ask for a new link. */
 export const INVALID_TOKEN = "invalid_token";
+/** The backend's text for a dead emailed link, also shown when a link page is opened without a token. */
+export const INVALID_LINK = "This link is invalid or has expired. Ask for a new one.";
 
 /** First JSON:API error object of a failed axios call, if the body has one. */
 export function firstApiError(err: unknown): JsonApiErrorObject | undefined {

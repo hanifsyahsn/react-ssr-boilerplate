@@ -3,9 +3,9 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { useLocation } from "react-router-dom";
-import ResetPasswordPage, { INVALID_RESET_LINK } from "./ResetPasswordPage";
+import ResetPasswordPage from "./ResetPasswordPage";
 import { AuthEnums } from "../../enums/auth";
-import { PASSWORD_RESET_NOTICE } from "../../service/session";
+import { INVALID_LINK, PASSWORD_RESET_NOTICE } from "../../service/session";
 import { API, TEST_RESET_TOKEN, apiError, fieldError, server, setupMswServer } from "../../test/mswServer";
 import { authenticated, makeStore, renderWithProviders } from "../../test/render";
 import type { LoginChallenge } from "../../types/auth";
@@ -95,7 +95,7 @@ describe("Reset password page", () => {
     it("opened without a token, says the link is invalid and offers a new one instead of the form", () => {
         renderPage("/reset-password");
 
-        expect(screen.getByRole("alert")).toHaveTextContent(INVALID_RESET_LINK);
+        expect(screen.getByRole("alert")).toHaveTextContent(INVALID_LINK);
         expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute("href", "/auth/forgot-password");
         expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
     });

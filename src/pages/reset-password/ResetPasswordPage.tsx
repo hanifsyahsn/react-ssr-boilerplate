@@ -1,52 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useDispatch } from "react-redux";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
+import { useOneTimeToken } from "../../hooks/useOneTimeToken";
 import { useRetryWait } from "../../hooks/useRetryWait";
 import { resetPassword } from "../../service/authApi";
 import { DEFAULT_ERROR_MESSAGE, JsonApiError } from "../../service/jsonApi";
 import { newPasswordProblem } from "../../service/newPassword";
-import { INVALID_TOKEN, PASSWORD_RESET, PASSWORD_RESET_NOTICE } from "../../service/session";
+import { INVALID_LINK, INVALID_TOKEN, PASSWORD_RESET, PASSWORD_RESET_NOTICE } from "../../service/session";
 import { loginChallengeCleared, sessionEnded, type AppDispatch } from "../../store";
 import "../login/styles.css";
 
-/** The backend's text for a dead link, also shown when the page is opened without a token. */
-export const INVALID_RESET_LINK = "This link is invalid or has expired. Ask for a new one.";
-
 /**
- * "Set a new password" (`/reset-password?token=…`, the path the backend's email links to). The token is read
- * once, kept in memory, and taken out of the address bar right after the page loads (history, screen shares).
- * The page is `no-store` (`routes.ts`). After a reset the backend has ended every session of the account, this
+ * "Set a new password" (`/reset-password?token=…`, the path the backend's email links to). The token comes from
+ * `useOneTimeToken` (read once, kept in memory, out of the address bar right after the page loads); the page is
+ * `no-store` (`routes.ts`). After a reset the backend has ended every session of the account, this
  * browser's too, so the app signs out here and goes to the login page with a fixed notice.
  */
 function ResetPasswordPage() {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
-    const location = useLocation();
     const loadingCtx = useLoading();
-    const [searchParams] = useSearchParams();
-    // Read on the first render (server and browser alike), so SSR and hydration agree; the URL loses it below.
-    const [token] = useState(() => searchParams.get("token") ?? "");
-    const [deadLinkMessage, setDeadLinkMessage] = useState<string | null>(token ? null : INVALID_RESET_LINK);
+    const token = useOneTimeToken();
+    const [deadLinkMessage, setDeadLinkMessage] = useState<string | null>(token ? null : INVALID_LINK);
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [passwordError, setPasswordError] = useState<string | null>(null);
     const busy = useRef(false);
     const [submitting, setSubmitting] = useState(false);
     const { waitSeconds, startWait } = useRetryWait();
-
-    // Take the token out of the address bar (and this history entry) once the page runs in the browser.
-    useEffect(() => {
-        if (!searchParams.has("token")) return;
-        const rest = new URLSearchParams(searchParams);
-        rest.delete("token");
-        const search = rest.toString();
-        navigate(
-            { pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash },
-            { replace: true, state: location.state }
-        );
-    }, [searchParams, navigate, location.pathname, location.hash, location.state]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();

@@ -2,12 +2,15 @@ import express, { Router } from "express";
 import {
     DUMMY_CREDENTIALS,
     DUMMY_USER,
+    EMAIL_TAKEN,
     MAX_WRONG_CODES,
     MOCK_LOGIN_CODE,
     INVALID_RESET_TOKEN,
     LOGIN_CODE_TTL_MS,
     RESET_LINK_SENT_MESSAGE,
     RESET_LINK_TTL_MS,
+    RESERVED_EMAIL,
+    VERIFY_LINK_TTL_MS,
     RESEND_INTERVAL_MS,
     type MockChallenge,
     apiError,
@@ -33,7 +36,9 @@ export const MOCK_LATENCY_MS = 400;
  * POST /auth/login-otp-verifications, POST /auth/login-otp-resends,
  * POST /auth/refresh, POST /auth/logout, GET /me,
  * POST /auth/password-reset-requests (prints the link to the console: there is no email),
- * POST /auth/password-resets (the new password works for the next login, until the server restarts).
+ * POST /auth/password-resets (the new password works for the next login, until the server restarts),
+ * POST /auth/register (prints the verification link; the new account can't sign in: login knows only the demo one),
+ * POST /auth/email-verifications.
  * Bodies are parsed per route, never router-wide, so a request this router
  * doesn't handle reaches the /api proxy with its body untouched.
  * `now` is the clock (tests pass their own to reach expiry and resend times).
@@ -48,6 +53,16 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     let password = DUMMY_CREDENTIALS.password;
     // The newest reset link: asking again replaces it (earlier links stop working), it works once and 1 hour.
     let resetLink: { token: string; expiresAt: number } | null = null;
+    // Accounts made through register (lowercase emails) and their verification links (token -> expiry).
+    const registered = new Set<string>([DUMMY_CREDENTIALS.email]);
+    const verifyLinks = new Map<string, number>();
+    const fieldProblem = (field: string, detail: string) => ({
+        status: "422",
+        code: "unprocessable_entity",
+        title: "Unprocessable Entity",
+        detail,
+        source: { pointer: `/data/attributes/${field}` },
+    });
 
     const invalidChallenge = (detail = "This sign-in has expired. Please sign in again.") =>
         apiError(422, "invalid_challenge", "Unprocessable Entity", detail);
@@ -203,6 +218,62 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         resetLink = null; // a link works once
         pending = null; // a reset ends the pending logins
         password = newPassword;
+        res.sendStatus(204);
+    });
+
+    authRouter.post("/auth/register", json, async (req, res) => {
+        await delay();
+        const { name, email, password: newPassword } = req.body?.data?.attributes ?? {};
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        const trimmedEmail = typeof email === "string" ? email.trim() : "";
+        const problems = [];
+        if (!trimmedName) problems.push(fieldProblem("name", "Name cannot be blank."));
+        else if (trimmedName.length > 255) problems.push(fieldProblem("name", "Name must be at most 255 characters long."));
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) || trimmedEmail.length > 255) {
+            problems.push(fieldProblem("email", "Email must be a valid email address."));
+        }
+        const passwordProblem =
+            typeof newPassword === "string" ? newPasswordProblem(newPassword) : "Password cannot be blank.";
+        if (passwordProblem) problems.push(fieldProblem("password", passwordProblem));
+        if (problems.length > 0) {
+            res.status(422).json({ errors: problems });
+            return;
+        }
+        if (/\.test$/i.test(trimmedEmail)) {
+            res.status(422).json({ errors: [fieldProblem("email", RESERVED_EMAIL)] });
+            return;
+        }
+        if (registered.has(trimmedEmail.toLowerCase())) {
+            res.status(409).json(apiError(409, "conflict", "Conflict", EMAIL_TAKEN));
+            return;
+        }
+
+        registered.add(trimmedEmail.toLowerCase());
+        const token = crypto.randomBytes(32).toString("base64url");
+        verifyLinks.set(token, now() + VERIFY_LINK_TTL_MS);
+        console.info(`[mock] email verification link for ${trimmedEmail}: /verify-email?token=${token}`);
+        res.status(201).json({
+            jsonapi: { version: "1.1" },
+            ...userDocument({ id: String(registered.size), email: trimmedEmail, name: trimmedName, role: "user" }),
+            links: { self: "/api/auth/register" },
+        });
+    });
+
+    authRouter.post("/auth/email-verifications", json, async (req, res) => {
+        await delay();
+        const token = req.body?.data?.attributes?.token;
+        if (typeof token !== "string" || !token || token.length > 64) {
+            res.status(422).json({ errors: [fieldProblem("token", "Token cannot be blank.")] });
+            return;
+        }
+        const expiresAt = verifyLinks.get(token);
+        if (expiresAt === undefined || now() >= expiresAt) {
+            res.status(422).json(
+                apiError(422, "invalid_token", "Unprocessable Entity", INVALID_RESET_TOKEN, "/data/attributes/token")
+            );
+            return;
+        }
+        verifyLinks.delete(token); // a link works once
         res.sendStatus(204);
     });
 

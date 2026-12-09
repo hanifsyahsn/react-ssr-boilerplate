@@ -53,7 +53,10 @@ export const challengeResponse = (options?: Parameters<typeof challengeDocument>
 export const TEST_RESET_TOKEN = "test-reset-token";
 export const RESET_LINK_SENT = "If an account exists for that email, we've sent a link to reset the password.";
 
-/** A 422 `invalid_token` as the backend sends it for an unknown, used or expired reset link. */
+/** The verification link's token the fake backend accepts (any other is `invalid_token`). */
+export const TEST_VERIFY_TOKEN = "test-verify-token";
+
+/** A 422 `invalid_token` as the backend sends it for an unknown, used or expired emailed link (reset, verify). */
 export const invalidResetToken = () =>
     HttpResponse.json<JsonApiErrorResponse>(
         {
@@ -87,6 +90,17 @@ export const fieldError = (field: string, detail: string) =>
         { status: 422 }
     );
 
+/** The 201 of `POST /api/auth/register`: the account as the backend stores it (email and name trimmed). */
+export const registeredResponse = (name: string, email: string) =>
+    HttpResponse.json(
+        {
+            jsonapi: { version: "1.1" },
+            data: { type: "users", id: "7", attributes: { email: email.trim(), name: name.trim(), role: "user" } },
+            links: { self: "/api/auth/register" },
+        },
+        { status: 201 }
+    );
+
 export const defaultHandlers = [
     http.post(`${API}/auth/login`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { email?: string; password?: string } } };
@@ -118,6 +132,16 @@ export const defaultHandlers = [
             { status: 202 }
         )
     ),
+    http.post(`${API}/auth/register`, async ({ request }) => {
+        const body = (await request.json()) as { data?: { attributes?: { name?: string; email?: string } } };
+        const { name = "", email = "" } = body.data?.attributes ?? {};
+        return registeredResponse(name, email);
+    }),
+    http.post(`${API}/auth/email-verifications`, async ({ request }) => {
+        const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
+        if (body.data?.attributes?.token !== TEST_VERIFY_TOKEN) return invalidResetToken();
+        return new HttpResponse(null, { status: 204 });
+    }),
     http.post(`${API}/auth/password-resets`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
         if (body.data?.attributes?.token !== TEST_RESET_TOKEN) return invalidResetToken();

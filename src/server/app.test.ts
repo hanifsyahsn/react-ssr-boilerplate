@@ -334,6 +334,18 @@ describe("/api proxy", () => {
             expect(res.body).toMatchObject({ method, path });
         });
 
+        // Written out, not read from the list: dropping one of these from the list must turn this red.
+        it.each([
+            ["POST", "/api/auth/password-reset-requests"],
+            ["POST", "/api/auth/password-resets"],
+            ["POST", "/api/auth/register"],
+            ["POST", "/api/auth/email-verifications"],
+        ])("forwards %s %s, which the auth pages call", async (method, path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app).post(path);
+            expect(res.body).toMatchObject({ method, path });
+        });
+
         it("forwards HEAD wherever GET is allowed", async () => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app).head("/api/me");
@@ -356,6 +368,8 @@ describe("/api proxy", () => {
             ["GET", "/api/auth/login"],
             ["PATCH", "/api/me"],
             ["OPTIONS", "/api/auth/login"],
+            // Not called by the FE (signed-in users are always verified, so it would always be 409).
+            ["POST", "/api/me/email-verification-requests"],
         ])("answers %s %s with a JSON:API 404 and never asks the backend", async (method, path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app)[method.toLowerCase() as "get"](path);
@@ -537,5 +551,32 @@ describe("SSR of the forgot / reset password pages", () => {
 
         expect(preloadedState(res.text).data.authNotice).toBe(PASSWORD_RESET_NOTICE);
         expect(res.text).toContain(PASSWORD_RESET_NOTICE);
+    });
+});
+
+describe("SSR of the register / verify email pages", () => {
+    it("renders the register form for a visitor", async () => {
+        const res = await request(testApp()).get("/auth/register");
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('id="register-email"');
+        expect(res.text).toContain("Create account");
+    });
+
+    it("renders Verifying your email… from the emailed link, never cached, and never writes the token into the page", async () => {
+        const token = "Vq9-one-time-verify-token";
+        const res = await request(testApp()).get(`/verify-email?token=${token}`);
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("Verifying your email…");
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).not.toContain(token);
+    });
+
+    it("renders the invalid-link text when the verify page is opened without a token", async () => {
+        const res = await request(testApp()).get("/verify-email");
+
+        expect(res.text).toContain("This link is invalid or has expired. Ask for a new one.");
+        expect(res.text).not.toContain("Verifying your email");
     });
 });
