@@ -24,6 +24,7 @@ npm start             # production server (run build first)
 ## Always
 
 - **Tests are mandatory.** Every behaviour change ships with behaviour tests in the same change, and CI enforces coverage thresholds. Details: `.claude/rules/testing.md`.
+- **Every commit bumps the patch** (`npm version x.y.z --no-git-tag-version`), adds a `LOGBOOK.md` entry, and is titled `[<type>][AD-xx?][x.y.z] <summary>`. No releases or tags here (AD-13, `.claude/rules/versioning.md`).
 - **Knowledge goes into rules, not this file.** See `.claude/rules/knowledge-as-rules.md`.
 
 ## Rules index (`.claude/rules/`)
@@ -42,4 +43,5 @@ npm start             # production server (run build first)
 | `password-input.md` | `src/pages/**`, `src/components/**`, `src/**/*.css` | AD-24: shared show / hide password button, binding behaviour, required tests + real-browser check |
 | `login-otp.md` | `src/pages/login/**`, `src/service/authApi*`, `src/server/mockAuth.ts`, `src/server/authRoutes*`, `src/store/**`, `src/types/auth.ts` | AD-26: login step 2 (email OTP code, BE decision 0023): flow, decisions, where it lives |
 | `docker-deploy.md` | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `*.sh`, `.env.example`, `src/server/{server,shutdown,healthz}.ts*` | AD-18 / AD-15: one committed set of Docker files, `.env` per server, UID 10001, loopback port, `/healthz`, graceful shutdown |
+| `versioning.md` | `package.json`, `LOGBOOK.md`, `src/version.ts`, `webpack.*.js`, `vitest.config.mts` | AD-13: version source, footer, commit titles, LOGBOOK, patch only here, release flow in deploying repos |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |

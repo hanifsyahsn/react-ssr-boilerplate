@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import pkg from "../../package.json";
 import { renderWithProviders } from "../test/render";
 import { ERROR_TITLE } from "../components/error-screen";
 
@@ -20,6 +21,14 @@ describe("App with a page that crashes (AD-28)", () => {
         expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
         expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Home" })).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent("render exploded");
+    });
+
+    it("still shows the version in the footer under the error screen (AD-13), so a report can name it", () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        renderWithProviders(<App />, { route: "/crash" });
+
+        expect(screen.getByRole("heading", { name: ERROR_TITLE })).toBeInTheDocument();
+        expect(screen.getByRole("contentinfo")).toHaveTextContent(`Version ${pkg.version}`);
     });
 
     it("leaves the crashed page through the nav bar and renders the next page", async () => {

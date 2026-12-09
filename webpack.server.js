@@ -1,6 +1,8 @@
 // webpack.server.js
 const path = require("node:path");
 const nodeExternals = require("webpack-node-externals");
+const { DefinePlugin } = require("webpack");
+const { version } = require("./package.json");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -26,6 +28,10 @@ module.exports = {
             }
         ],
     },
+    plugins: [
+        // AD-13: the same app version as the client bundle (webpack.client.js), so SSR and hydration match.
+        new DefinePlugin({ __APP_VERSION__: JSON.stringify(version) }),
+    ],
     resolve: {
         extensions: [".ts", ".tsx", ".js", ".jsx"],
     },

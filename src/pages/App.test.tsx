@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import pkg from "../../package.json";
 import { AuthEnums } from "../enums/auth";
 import { authenticated, makeStore, renderWithProviders } from "../test/render";
 import { setupMswServer } from "../test/mswServer";
@@ -73,5 +74,18 @@ describe("App routing", () => {
         const context: RouteContext = {};
         renderWithProviders(<App context={context} />, { route: "/nope" });
         expect(context.status).toBe(404);
+    });
+});
+
+describe("App footer (AD-13)", () => {
+    it("shows the version from package.json in the footer", () => {
+        renderWithProviders(<App />);
+        expect(screen.getByRole("contentinfo")).toHaveTextContent(`Version ${pkg.version}`);
+    });
+
+    it("shows the same version to a logged-in user on another page", () => {
+        stubAboutFetch();
+        renderWithProviders(<App />, { store: makeStore(authenticated), route: "/about" });
+        expect(screen.getByRole("contentinfo")).toHaveTextContent(`Version ${pkg.version}`);
     });
 });

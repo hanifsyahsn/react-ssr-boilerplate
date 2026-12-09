@@ -5,6 +5,7 @@ import PrivateRoute from "../client/PrivateRoute";
 import { ErrorBoundary } from "../components/error-screen";
 import { logoutThunk } from "../store";
 import { AuthEnums } from "../enums/auth";
+import { APP_VERSION } from "../version";
 import type { AppDispatch, RootState } from "../store";
 import type { RouteContext } from "../types/routing";
 
@@ -58,6 +59,8 @@ const App = ({ context }: AppProps) => {
                     ))}
                 </Routes>
             </ErrorBoundary>
+            {/* AD-13: outside the error boundary, so a crashed page still shows which version it is. */}
+            <footer>Version {APP_VERSION}</footer>
         </div>
     );
 };

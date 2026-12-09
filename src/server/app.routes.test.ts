@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 import { ERROR_MESSAGE, ERROR_TITLE } from "../components/error-screen/errorText";
+import pkg from "../../package.json";
 
 // Server contract for pages, tested with purpose-built routes (src/test/fixtureRoutes.tsx)
 // instead of the real route table: context.url redirects, crashing pages, protected pages.
@@ -13,6 +14,13 @@ vi.mock("../routes", () => import("../test/fixtureRoutes"));
 const RESUMED = "app-resumed=1";
 
 describe("SSR page contract", () => {
+    it("renders the package.json version into the page footer on the server (AD-13)", async () => {
+        const res = await request(testApp()).get("/");
+        expect(res.status).toBe(200);
+        // React puts a <!-- --> between "Version " and the value; the browser sees one text.
+        expect(res.text.replace(/<!-- -->/g, "")).toContain(`<footer>Version ${pkg.version}</footer>`);
+    });
+
     it("answers with a temporary 302 to context.url when a page sets it during render", async () => {
         const res = await request(testApp()).get("/moved");
         expect(res.status).toBe(302);

@@ -1,6 +1,8 @@
 // webpack.client.js
 const path = require("node:path");
 const MiniCssExtractPlugin  = require("mini-css-extract-plugin");
+const { DefinePlugin } = require("webpack");
+const { version } = require("./package.json");
 const { ClientAssetsManifestPlugin } = require("./webpack.assets");
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -33,6 +35,9 @@ module.exports = {
         ],
     },
     plugins: [
+        // AD-13: the app version for the UI footer, the same value in the server bundle so SSR and hydration match.
+        // Only the version string goes into the bundle, never the rest of package.json.
+        new DefinePlugin({ __APP_VERSION__: JSON.stringify(version) }),
         new MiniCssExtractPlugin({
             filename: "_app/styles.[contenthash:8].css",
         }),

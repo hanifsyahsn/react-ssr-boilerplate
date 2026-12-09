@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 
+// AD-13: tests see the same __APP_VERSION__ as the webpack bundles (both read package.json).
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
+
 export default defineConfig({
+    define: { __APP_VERSION__: JSON.stringify(version) },
     test: {
         // Browser-like by default (components, store, API client). Server tests
         // opt into Node with a `// @vitest-environment node` comment at the top.
