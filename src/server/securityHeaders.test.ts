@@ -86,7 +86,7 @@ describe("security headers (AD-27)", () => {
             res.status(200).json({ ok: true });
         });
 
-        const res = await request(testApp({ mockAuth: false, apiBaseUrl: url })).get("/api/things");
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl: url })).get("/api/me");
 
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ ok: true });
@@ -99,7 +99,7 @@ describe("security headers (AD-27)", () => {
             res.status(200).json({ ok: true });
         });
 
-        const res = await request(testApp({ mockAuth: false, apiBaseUrl: url })).get("/api/things");
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl: url })).get("/api/me");
 
         expect(res.headers["content-security-policy"]).toBe("default-src 'none'; frame-ancestors 'none'");
         for (const [name, value] of Object.entries(EXPECTED)) {
@@ -109,9 +109,17 @@ describe("security headers (AD-27)", () => {
 
     it("are on the proxy's own error answer when the backend is down", async () => {
         // Nothing listens on testApp's default apiBaseUrl (port 9).
-        const res = await request(testApp({ mockAuth: false })).get("/api/things");
+        const res = await request(testApp({ mockAuth: false })).get("/api/me");
 
         expect(res.status).toBeGreaterThanOrEqual(500);
+        expectSecurityHeaders(res);
+    });
+
+    it("are on the 404 for an /api request the allowlist refuses (AD-17)", async () => {
+        const res = await request(testApp({ mockAuth: false })).get("/api/admin/users");
+
+        expect(res.status).toBe(404);
+        expect(res.headers["content-type"]).toContain("application/vnd.api+json");
         expectSecurityHeaders(res);
     });
 

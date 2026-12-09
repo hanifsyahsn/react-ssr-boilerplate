@@ -26,6 +26,7 @@ import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode
 import { htmlDocument, renderAppHtml } from "./render";
 import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
+import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
 import type { RouteContext } from "../types/routing";
 
@@ -68,7 +69,8 @@ function decodedPath(rawPath: string): string {
  * prefix, so a page like /apiary would be proxied. A path with a `.` or `..`
  * segment (raw or percent-encoded, e.g. /api/../healthz, /api/%2e%2e/metrics) is
  * never forwarded: the proxy sends it raw and the backend could resolve it to a
- * route outside /api. Such a request falls through to the pages (404).
+ * route outside /api. Such a request gets the JSON:API 404 below, like any path
+ * not in the AD-17 allowlist (which refuses dot segments by itself too).
  */
 export function isApiPath(path: string): boolean {
     if (path !== "/api" && !path.startsWith("/api/")) return false;
@@ -123,21 +125,32 @@ export function createApp(config: AppConfig): Express {
     );
 
     if (config.mockAuth) {
-        // Answers the session endpoints before the proxy; every other /api path still goes to the backend.
+        // Answers the session endpoints before the proxy; every other listed /api path still goes to the backend.
         app.use("/api", createAuthRouter(config.authLatencyMs));
     }
 
     // Whole /api path forwarded as-is (the backend's routes start with /api),
     // with X-Forwarded-For / -Host / -Proto so the backend sees the visitor's IP
-    // (it trusts them only from TRUSTED_PROXIES).
+    // (it trusts them only from TRUSTED_PROXIES). AD-17: only the method + path
+    // pairs in apiAllowlist.ts; the rest never reaches the backend.
     app.use(
         createProxyMiddleware({
             target: config.apiBaseUrl,
-            pathFilter: isApiPath,
+            pathFilter: (path, req) => isApiPath(path) && isAllowedApiRequest(req.method ?? "", path),
             changeOrigin: true,
             xfwd: true,
         })
     );
+
+    // Every other /api request: a JSON:API 404 from here (the client reads `errors`,
+    // never the SSR 404 page). In dev, say which entry is missing from the list.
+    app.use((req: Request, res: Response, next) => {
+        if (req.path !== "/api" && !req.path.startsWith("/api/")) return next();
+        if (config.isDev) {
+            console.warn(`[api] not forwarded (not in src/server/apiAllowlist.ts): ${req.method} ${JSON.stringify(req.path)}`);
+        }
+        res.status(404).type("application/vnd.api+json").send(NOT_FORWARDED_BODY);
+    });
 
     const meFetcherFor = (req: Request): MeFetcher =>
         config.mockAuth

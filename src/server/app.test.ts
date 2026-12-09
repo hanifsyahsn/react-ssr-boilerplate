@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
+import { API_ALLOWLIST } from "./apiAllowlist";
 import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
 // Integration: the real Express app (SSR + static + mock auth + proxy).
@@ -298,17 +299,17 @@ describe("/api proxy", () => {
     }
 
     it("forwards /api requests to API_BASE_URL with the path unchanged (the backend's routes start with /api)", async () => {
-        const app = testApp({ apiBaseUrl: await echoBackend() });
-        const res = await request(app).get("/api/notes/1?x=1").set("Cookie", "app-access-token=jwt");
+        const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+        const res = await request(app).get("/api/me?x=1").set("Cookie", "app-access-token=jwt");
 
         expect(res.status).toBe(200);
-        expect(res.body).toMatchObject({ method: "GET", path: "/api/notes/1?x=1", cookie: "app-access-token=jwt" });
+        expect(res.body).toMatchObject({ method: "GET", path: "/api/me?x=1", cookie: "app-access-token=jwt" });
     });
 
     it("tells the backend the visitor's IP: the incoming X-Forwarded-For chain plus the address that connected", async () => {
-        const site = await listenOnLoopback(testApp({ apiBaseUrl: await echoBackend() }));
+        const site = await listenOnLoopback(testApp({ mockAuth: false, apiBaseUrl: await echoBackend() }));
         try {
-            const res = await request(site.url).get("/api/notes").set("X-Forwarded-For", "203.0.113.7");
+            const res = await request(site.url).get("/api/me").set("X-Forwarded-For", "203.0.113.7");
             // http-proxy joins with "," (no space); both are valid list syntax for the backend
             expect(res.body.forwardedFor).toBe("203.0.113.7,127.0.0.1");
         } finally {
@@ -317,12 +318,91 @@ describe("/api proxy", () => {
     });
 
     it("forwards a JSON:API request body untouched", async () => {
-        const app = testApp({ apiBaseUrl: await echoBackend() });
-        const doc = JSON.stringify({ data: { type: "notes", attributes: { title: "Groceries" } } });
+        const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+        const doc = JSON.stringify({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
 
-        const res = await request(app).post("/api/notes").set("Content-Type", "application/vnd.api+json").send(doc);
+        const res = await request(app).post("/api/auth/login").set("Content-Type", "application/vnd.api+json").send(doc);
 
         expect(res.body).toMatchObject({ method: "POST", body: doc, contentType: "application/vnd.api+json" });
+    });
+
+    describe("allowlist (AD-17): only what the FE calls reaches the backend", () => {
+        it.each(API_ALLOWLIST.map((r) => [r.method, r.path] as const))("forwards %s %s", async (method, path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app)[method.toLowerCase() as "get" | "post"](path);
+            expect(res.body).toMatchObject({ method, path });
+        });
+
+        it("forwards HEAD wherever GET is allowed", async () => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app).head("/api/me");
+            expect(res.status).toBe(200);
+            expect(res.headers["content-type"]).toContain("application/json"); // the echo backend answered
+        });
+
+        it("refuses HEAD on an endpoint listed for POST only", async () => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app).head("/api/auth/login");
+            expect(res.status).toBe(404);
+            expect(res.headers["content-type"]).toContain("application/vnd.api+json"); // our refusal, not the backend
+        });
+
+        it.each([
+            ["GET", "/api/admin/users"],
+            ["GET", "/api/notes/1"],
+            ["GET", "/api"],
+            ["DELETE", "/api/me"],
+            ["GET", "/api/auth/login"],
+            ["PATCH", "/api/me"],
+            ["OPTIONS", "/api/auth/login"],
+        ])("answers %s %s with a JSON:API 404 and never asks the backend", async (method, path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app)[method.toLowerCase() as "get"](path);
+
+            expect(res.status).toBe(404);
+            expect(res.headers["content-type"]).toContain("application/vnd.api+json");
+            expect(JSON.parse(res.text)).toEqual({
+                errors: [{ status: "404", code: "not_found", title: "Not Found", detail: "This API endpoint does not exist." }],
+            });
+        });
+
+        it.each(["/api/me/", "/api/ME", "/api/%6De", "/api/me%2F", "/api/auth%2Flogout"])(
+            "never forwards %s, a spelling of a listed path the backend might route differently",
+            async (path) => {
+                const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+                const res = await rawGet(app, path, path.includes("logout") ? "POST" : "GET");
+                expect(res.status).toBe(404);
+                expect(res.body).not.toContain('"method"'); // the echo backend never answered
+            }
+        );
+
+        it("with MOCK_AUTH on, still refuses an unlisted path instead of sending it to the backend", async () => {
+            const app = testApp({ mockAuth: true, apiBaseUrl: await echoBackend() });
+            const res = await request(app).get("/api/admin/users");
+            expect(res.status).toBe(404);
+            expect(res.body).not.toHaveProperty("method");
+        });
+
+        it("in dev, names the refused request in the log so a missing list entry is easy to spot", async () => {
+            const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+            try {
+                await request(testApp({ isDev: true, mockAuth: false })).get("/api/notes");
+                expect(warn).toHaveBeenCalledWith(expect.stringContaining('GET "/api/notes"'));
+            } finally {
+                warn.mockRestore();
+            }
+        });
+
+        it("in production, refuses without logging (no log line per probe)", async () => {
+            const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+            try {
+                const res = await request(testApp({ isDev: false, mockAuth: false })).get("/api/notes");
+                expect(res.status).toBe(404);
+                expect(warn).not.toHaveBeenCalled();
+            } finally {
+                warn.mockRestore();
+            }
+        });
     });
 
     it("with MOCK_AUTH on, answers the session endpoints locally instead of proxying them", async () => {
@@ -344,11 +424,11 @@ describe("/api proxy", () => {
     });
 
     /** Sends the path byte-for-byte (supertest / fetch would resolve the `..` before sending). */
-    function rawGet(app: ReturnType<typeof testApp>, path: string): Promise<{ status: number; body: string }> {
+    function rawGet(app: ReturnType<typeof testApp>, path: string, method = "GET"): Promise<{ status: number; body: string }> {
         return new Promise((resolve, reject) => {
             const fe = app.listen(0, "127.0.0.1", () => {
                 const req = nodeHttp.request(
-                    { host: "127.0.0.1", port: (fe.address() as AddressInfo).port, path, method: "GET" },
+                    { host: "127.0.0.1", port: (fe.address() as AddressInfo).port, path, method },
                     (res) => {
                         let body = "";
                         res.on("data", (chunk) => {
