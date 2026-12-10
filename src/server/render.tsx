@@ -3,6 +3,7 @@ import { StaticRouter } from "react-router-dom/server";
 import { Provider } from "react-redux";
 import serialize from "serialize-javascript";
 import App from "../pages/App";
+import { DEFAULT_RUNTIME_CONFIG, RuntimeConfigProvider, type RuntimeConfig } from "../config/runtimeConfig";
 import { Loading } from "../components/loading";
 import { LiftLoader } from "../components/loading/LiftLoader";
 import type { AppStore } from "../store";
@@ -11,16 +12,23 @@ import type { ClientAssets } from "./clientAssets";
 import { BUNDLE_RETRY_ONERROR, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
 /** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
-export function renderAppHtml(url: string, store: AppStore, context: RouteContext): string {
+export function renderAppHtml(
+    url: string,
+    store: AppStore,
+    context: RouteContext,
+    runtimeConfig: RuntimeConfig = DEFAULT_RUNTIME_CONFIG
+): string {
     return renderToString(
-        <StaticRouter location={url}>
-            <Provider store={store}>
-                <Loading>
-                    <App context={context} />
-                </Loading>
-                <LiftLoader />
-            </Provider>
-        </StaticRouter>
+        <RuntimeConfigProvider value={runtimeConfig}>
+            <StaticRouter location={url}>
+                <Provider store={store}>
+                    <Loading>
+                        <App context={context} />
+                    </Loading>
+                    <LiftLoader />
+                </Provider>
+            </StaticRouter>
+        </RuntimeConfigProvider>
     );
 }
 
@@ -36,9 +44,18 @@ interface HtmlDocumentOptions {
     liveReloadScript: string;
     /** Hashed bundle and stylesheet (AD-10), from dist/client-assets.json. */
     assets: ClientAssets;
+    /** AD-29: the browser-visible runtime config this page was rendered with (public: never a secret). */
+    runtimeConfig?: RuntimeConfig;
 }
 
-export function htmlDocument({ appHtml, state, status, liveReloadScript, assets }: HtmlDocumentOptions): string {
+export function htmlDocument({
+    appHtml,
+    state,
+    status,
+    liveReloadScript,
+    assets,
+    runtimeConfig = DEFAULT_RUNTIME_CONFIG,
+}: HtmlDocumentOptions): string {
     return `<!DOCTYPE html>
 <html>
     <head>
@@ -70,6 +87,9 @@ export function htmlDocument({ appHtml, state, status, liveReloadScript, assets 
         <div id="root">${appHtml}</div>
         <script>
             window.__PRELOADED_STATE__ = ${serializeState(state)};
+        </script>
+        <script>
+            window.__APP_CONFIG__ = ${serializeState(runtimeConfig)};
         </script>
         ${liveReloadScript}
     </body>

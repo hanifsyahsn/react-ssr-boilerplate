@@ -1,5 +1,6 @@
 import { hydrateRoot } from "react-dom/client";
 import App from "../pages/App";
+import { RuntimeConfigProvider, browserRuntimeConfig } from "../config/runtimeConfig";
 import { BrowserRouter } from "react-router-dom";
 import { Provider } from "react-redux";
 import { checkSessionThunk, createStore, type PreloadedRootState } from "../store/index";
@@ -30,12 +31,15 @@ window.__reactListening = true;
 
 hydrateRoot(
     document.getElementById("root") as HTMLElement,
-    <BrowserRouter>
-        <Provider store={store}>
-            <Loading>
-                <App />
-            </Loading>
-            <LiftLoader />
-        </Provider>
-    </BrowserRouter>
+    // AD-29: the same runtime config the server rendered with (window.__APP_CONFIG__).
+    <RuntimeConfigProvider value={browserRuntimeConfig()}>
+        <BrowserRouter>
+            <Provider store={store}>
+                <Loading>
+                    <App />
+                </Loading>
+                <LiftLoader />
+            </Provider>
+        </BrowserRouter>
+    </RuntimeConfigProvider>
 );

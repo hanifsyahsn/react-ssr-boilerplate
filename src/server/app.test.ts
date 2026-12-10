@@ -541,6 +541,45 @@ describe("SSR of the login page (AD-26)", () => {
     });
 });
 
+describe("SSR runtime config (AD-29)", () => {
+    /** The object the page inlines as window.__APP_CONFIG__. */
+    function appConfig(html: string) {
+        const match = html.match(/window\.__APP_CONFIG__ = (.*);\s*<\/script>/);
+        if (!match) throw new Error("no __APP_CONFIG__ in HTML");
+        return JSON.parse(match[1]);
+    }
+
+    it("shows the demo credentials in mock mode and tells the browser so", async () => {
+        const res = await request(testApp({ mockAuth: true })).get("/auth/login");
+
+        expect(res.text).toContain("Demo credentials: demo@example.com / password123");
+        expect(appConfig(res.text)).toEqual({ mockAuth: true });
+    });
+
+    it("shows no demo credentials against a real backend (MOCK_AUTH off)", async () => {
+        // A guest without cookies: SSR never calls the backend, so an unreachable one is fine.
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl: "http://127.0.0.1:9" })).get("/auth/login");
+
+        expect(res.status).toBe(200);
+        expect(res.text).not.toContain("Demo credentials");
+        expect(appConfig(res.text)).toEqual({ mockAuth: false });
+    });
+
+    it("inlines only the listed keys: no backend URL or other server setting reaches the page", async () => {
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl: "http://internal-api.example:8080" })).get("/");
+
+        expect(Object.keys(appConfig(res.text))).toEqual(["mockAuth"]);
+        expect(res.text).not.toContain("internal-api.example");
+    });
+
+    it("inlines the config on a 404 page too", async () => {
+        const res = await request(testApp()).get("/no-such-page");
+
+        expect(res.status).toBe(404);
+        expect(appConfig(res.text)).toEqual({ mockAuth: true });
+    });
+});
+
 describe("SSR of the forgot / reset password pages", () => {
     it("renders the forgot password form for a visitor", async () => {
         const res = await request(testApp()).get("/auth/forgot-password");

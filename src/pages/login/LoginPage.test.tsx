@@ -30,12 +30,18 @@ async function submit(email: string, password: string) {
 
 describe("Login page", () => {
     it("shows the form with the demo credentials hint and no error", () => {
-        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+        renderWithProviders(<LoginPage />, { route: "/auth/login", runtimeConfig: { mockAuth: true } });
         expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
         expect(screen.getByText(/demo@example.com \/ password123/)).toBeInTheDocument();
         expect(screen.getByLabelText("Email")).toBeRequired();
         expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("shows no demo credentials against a real backend (MOCK_AUTH off)", () => {
+        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+        expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+        expect(screen.queryByText(/Demo credentials/)).toBeNull();
     });
 
     it("logs in on a backend without the email code (200 to the password): stores the user and goes home at once", async () => {
@@ -87,9 +93,14 @@ describe("Login page", () => {
     });
 
     it("shows the loading overlay while the login request is in flight, then hides it", async () => {
+        // The answer waits until the test has seen the overlay: a fixed delay raced the test under load.
+        let answer: () => void = () => {};
+        const answered = new Promise<void>((resolve) => {
+            answer = resolve;
+        });
         server.use(
             http.post(`${API}/auth/login`, async () => {
-                await delay(50);
+                await answered;
                 return HttpResponse.json(userDocument());
             })
         );
@@ -98,6 +109,7 @@ describe("Login page", () => {
         await submit("demo@example.com", "password123");
 
         expect(await screen.findByRole("status")).toHaveTextContent("Loading…");
+        answer();
         await waitFor(() => expect(location()).toBe("/"));
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });

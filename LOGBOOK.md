@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.8 · 2026-12-10 · feature
+
+- **AD-29 runtime config:** values that differ per environment and are needed in the browser now come from the server's environment when the page is served, not from the build, so one Docker image runs in dev and prod. The server sends an explicit list of keys to the page (`window.__APP_CONFIG__`, its own script) and renders with the same values, so the first HTML and the browser always agree. Nothing secret goes there: it is public. Pages read it with `useRuntimeConfig()`.
+- First key: `mockAuth`. The login page shows "Demo credentials: demo@example.com / password123, sign-in code 123456" **only with `MOCK_AUTH=true`**; against a real backend it no longer shows them.
+- Rules: `ssr-server.md` ("Runtime config (AD-29)"), `architecture-decisions.md` (AD-29 moved to Established), `testing.md`, `auth-pages.md`; `.env.example`.
+- New rule `fonts.md` (a note, no code change): fonts as server app M does them. UI text in a system font stack (`--font-sans`), monospace in Tailwind's default `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace`), nothing from a font CDN; a font that must match something exactly is self-hosted (woff2 + licence + SHA-256 test, hashed file names). 11 new behaviour tests (runtime config, SSR, hydration, login); 1 existing test (the login page's demo hint) now renders in mock mode, as decided. Review round 1 (AD-23): no a/b/c; its two backlog lines fixed (test cleanup in `afterEach`, a truthy non-boolean `mockAuth` is not mock mode). The login overlay test no longer races a fixed 50 ms delay (it failed once under load; same assertions).
+
 ## 1.0.7 · 2026-12-10 · enhance
 
 - **Back to the page after signing in:** a visitor sent to the login page because they weren't signed in (opening a signed-in-only page, a session that ended while on one, or an ended session found while refreshing on page load) now goes back to that page once signed in, its query included, instead of the home page. The page travels as `?next=` on the login URL.

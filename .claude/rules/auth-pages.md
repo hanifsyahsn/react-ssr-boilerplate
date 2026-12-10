@@ -20,7 +20,7 @@ paths:
 ---
 # Auth pages (beyond login)
 
-Generic pages following the Go backend boilerplate's contract (BE `docs/API.md`, copy in `docs/review/be-API.md`); a derived app's own cases are its own work. Built one at a time, each with an AD-23 round. Order (owner, 2026-12-09): forgot + reset password (done 1.0.3), sign up + email verification (done 1.0.4), change password (done 1.0.5), device list (done 1.0.6), back to the page after login (1.0.7, owner 2026-12-10), `trust_device` on login step 2 (also fixes the mock's demo-credentials hint, shown even against a real backend). Login itself: `login-otp.md`.
+Generic pages following the Go backend boilerplate's contract (BE `docs/API.md`, copy in `docs/review/be-API.md`); a derived app's own cases are its own work. Built one at a time, each with an AD-23 round. Order (owner, 2026-12-09): forgot + reset password (done 1.0.3), sign up + email verification (done 1.0.4), change password (done 1.0.5), device list (done 1.0.6), back to the page after login (1.0.7, owner 2026-12-10), `trust_device` on login step 2. The demo-credentials hint shows only in mock mode since 1.0.8 (AD-29 runtime config, `useRuntimeConfig().mockAuth`). Login itself: `login-otp.md`.
 
 ## Shared pieces
 

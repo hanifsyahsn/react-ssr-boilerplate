@@ -5,6 +5,7 @@ paths:
   - "src/client/index.tsx"
   - "src/pages/App.tsx"
   - "src/types/routing.ts"
+  - "src/config/**"
 ---
 # SSR server and routing
 
@@ -28,7 +29,9 @@ paths:
 
 **Routing:** `src/routes.ts` is a flat `{ path, component, protected, noStore }` array (`noStore`: the page is `Cache-Control: no-store`, for one-time-token links such as `/reset-password`) used by the server and by `App.tsx`. Add a page: component in `src/pages/<name>/`, entry in `routes`, tests for it. `protected: true` wraps it in `PrivateRoute` on the client and redirects on the server.
 
-**Hydration:** `src/client/index.tsx` calls `hydrateRoot` with `BrowserRouter` → `Provider` → (`Loading` → `App`) + `LiftLoader`, mirroring `renderAppHtml`. Keep the two trees identical or hydration mismatches (caught by `src/client/index.test.tsx`).
+**Hydration:** `src/client/index.tsx` calls `hydrateRoot` with `RuntimeConfigProvider` → `BrowserRouter` → `Provider` → (`Loading` → `App`) + `LiftLoader`, mirroring `renderAppHtml`. Keep the two trees identical or hydration mismatches (caught by `src/client/index.test.tsx`).
+
+**Runtime config (AD-29, `src/config/runtimeConfig.tsx`):** values that differ per environment and are needed in the browser. `server.tsx` reads `process.env` into `createApp(config)`; `runtimeConfigFrom(config)` maps an **explicit list of keys** (today only `mockAuth`), never the whole config and never a secret (everything in it is public). The server renders inside `RuntimeConfigProvider` with it and inlines it as `window.__APP_CONFIG__` in its own `<script>` after the state (`htmlDocument`, serialize-javascript with `<` escaped); the client hydrates with `browserRuntimeConfig()` (defaults when missing), so SSR and hydration always agree. Components read `useRuntimeConfig()`; browser code outside React `browserRuntimeConfig()`. A new key: add it to `RuntimeConfig`, map it in `runtimeConfigFrom`, read it from `process.env` in `server.tsx` into `AppConfig`, document it in `.env.example` (AD-12). Build-time `DefinePlugin` stays only for what the bundle itself needs (AD-13 version, AD-19 `BASE_PATH`). Server app M has an older shape (`readServerConfig()` reading `process.env` per call + `runtimeConfig()`): here the value comes from `createApp`'s config so tests set it per app.
 
 **Boot until React is ready (AD-11, `src/server/boot.ts`, `src/components/loading/LiftLoader.tsx`):**
 - `#server-loader` covers the page (plain inline CSS, not Tailwind: older Safari drops `@layer` / `oklab()`). `LiftLoader` removes it from an effect, i.e. once hydration has **committed**: `hydrateRoot` returns before it hydrates, so a timer or a lift right after the call left buttons that took taps and did nothing. If the bundle never runs, the loader fades out by itself after 10 s (`animation ... 10s forwards`, `visibility: hidden`) instead of locking the page.

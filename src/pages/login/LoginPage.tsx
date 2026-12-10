@@ -11,6 +11,7 @@ import {
 import type { AppDispatch, AuthFailure, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
+import { useRuntimeConfig } from "../../config/runtimeConfig";
 import { afterLoginPath } from "../../service/loginNext";
 import { INFO_NOTICES, WRONG_CODE } from "../../service/session";
 import "./styles.css";
@@ -38,6 +39,8 @@ function LoginPage() {
     // Sent here from a page that needs a sign-in: go back there afterwards (same site only, never an /auth page).
     const [searchParams] = useSearchParams();
     const afterLogin = afterLoginPath(searchParams.get("next"));
+    // The demo credentials only exist in the mock (AD-29: known on the server and in the browser alike).
+    const { mockAuth } = useRuntimeConfig();
     const loadingCtx = useLoading();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -220,7 +223,9 @@ function LoginPage() {
     return (
         <div className="login-page-container">
             <h1>Login</h1>
-            <p className="login-hint">Demo credentials: demo@example.com / password123, sign-in code 123456</p>
+            {mockAuth && (
+                <p className="login-hint">Demo credentials: demo@example.com / password123, sign-in code 123456</p>
+            )}
             {notice && !error && INFO_NOTICES.has(notice) && (
                 <p className="login-info" role="status">
                     {notice}

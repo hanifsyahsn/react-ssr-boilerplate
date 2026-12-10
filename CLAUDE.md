@@ -33,7 +33,7 @@ npm start             # production server (run build first)
 |---|---|---|
 | `knowledge-as-rules.md` | always | how to store project knowledge without wasting context |
 | `testing.md` | `src/**`, `vitest.config.mts` | test policy, stack, helpers, layers |
-| `ssr-server.md` | `src/server/**`, `src/routes.ts`, `src/client/index.tsx`, `src/pages/App.tsx`, `src/types/routing.ts` | request flow, routing, redirects, live reload, hydration |
+| `ssr-server.md` | `src/server/**`, `src/routes.ts`, `src/client/index.tsx`, `src/pages/App.tsx`, `src/types/routing.ts`, `src/config/**` | request flow, routing, redirects, live reload, hydration, AD-29 runtime config |
 | `client-state-api.md` | `src/store/**`, `src/service/**`, `src/client/**`, `src/pages/**`, `src/enums/**` | Redux state, auth, API client, data fetching pattern |
 | `build.md` | `webpack.*.js`, `babel.config.js`, `postcss.config.js`, `tsconfig.json`, `package.json` | bundle split and toolchain |
 | `linting.md` | `src/**`, `biome.json`, `package.json`, CI workflow | Biome linter: decision (why not ESLint), rules, suppressions |
@@ -45,4 +45,5 @@ npm start             # production server (run build first)
 | `auth-pages.md` | `src/pages/{login,forgot-password,reset-password,register,verify-email,change-password,devices}/**`, `src/service/{authApi,newPassword,session,deviceName,loginNext}*`, `src/client/PrivateRoute*`, `src/hooks/**`, `src/server/{mockAuth,authRoutes}*` | auth pages beyond login (forgot / reset password, sign up + verify email, change password, device list, back to the page after login so far): shared pieces, decisions, mock, order of the next ones |
 | `docker-deploy.md` | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `*.sh`, `.env.example`, `src/server/{server,shutdown,healthz}.ts*` | AD-18 / AD-15: one committed set of Docker files, `.env` per server, UID 10001, loopback port, `/healthz`, graceful shutdown |
 | `versioning.md` | `package.json`, `LOGBOOK.md`, `src/version.ts`, `webpack.*.js`, `vitest.config.mts` | AD-13: version source, footer, commit titles, LOGBOOK, patch only here, release flow in deploying repos |
+| `fonts.md` | `src/**/*.{css,tsx}`, `src/server/render.tsx`, `src/assets/**`, `webpack.*.js` | fonts as server app M does them: system stacks (`--font-sans`, Tailwind's default `--font-mono`), a font that must match exactly self-hosted + hashed + SHA-checked; the boilerplate's Google Fonts Roboto Mono today |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |

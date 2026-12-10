@@ -25,6 +25,7 @@ import {
 import { loginUrl } from "../service/loginNext";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
+import { runtimeConfigFrom } from "../config/runtimeConfig";
 import { ERROR_PAGE_HTML } from "./errorPage";
 import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
@@ -90,6 +91,8 @@ export function isApiPath(path: string): boolean {
 }
 
 export function createApp(config: AppConfig): Express {
+    // AD-29: the browser-visible values, the same for every page this app renders.
+    const runtimeConfig = runtimeConfigFrom(config);
     const app = express();
     const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev);
 
@@ -224,7 +227,7 @@ export function createApp(config: AppConfig): Express {
                 await matchedRoute.component.fetchData(store);
             }
 
-            const appHtml = renderAppHtml(req.url, store, context);
+            const appHtml = renderAppHtml(req.url, store, context, runtimeConfig);
 
             // Temporary (302) on purpose; see the protected-route redirect above.
             if (context.url) {
@@ -241,7 +244,14 @@ export function createApp(config: AppConfig): Express {
             if (!res.get("Cache-Control")) res.set("Cache-Control", "no-cache");
             res.setHeader("Content-Type", "text/html");
             res.send(
-                htmlDocument({ appHtml, state: store.getState(), status, liveReloadScript, assets: config.clientAssets })
+                htmlDocument({
+                    appHtml,
+                    state: store.getState(),
+                    status,
+                    liveReloadScript,
+                    assets: config.clientAssets,
+                    runtimeConfig,
+                })
             );
         } catch (err) {
             // AD-28: method + path (never the query: it can carry tokens or `next`) and the

@@ -51,6 +51,7 @@ describe("client entry (hydration)", () => {
     afterEach(() => {
         document.body.innerHTML = "";
         delete window.__PRELOADED_STATE__;
+        delete window.__APP_CONFIG__;
         delete window.__reactListening;
         delete window.__earlyTap;
     });
@@ -77,6 +78,29 @@ describe("client entry (hydration)", () => {
 
         expect(serverNodes.length).toBeGreaterThan(0);
         expect(serverNodes.every((node) => node.isConnected)).toBe(true);
+        expect(reported).toEqual([]);
+        expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual([]);
+    });
+
+    it("hydrates the login page rendered in mock mode with the demo hint, using window.__APP_CONFIG__ (AD-29)", async () => {
+        const store = createStore();
+        store.dispatch(setAuthUnauthenticated());
+        document.body.innerHTML = `<div id="server-loader"></div><div id="root">${renderAppHtml("/auth/login", store, {}, { mockAuth: true })}</div>`;
+        window.__PRELOADED_STATE__ = store.getState();
+        window.__APP_CONFIG__ = { mockAuth: true };
+        window.history.pushState({}, "", "/auth/login");
+        const hint = screen.getByText(/Demo credentials/);
+        const reported: unknown[] = [];
+        const onError = (e: ErrorEvent) => reported.push(e.error ?? e.message);
+        window.addEventListener("error", onError);
+
+        try {
+            await bootClient();
+        } finally {
+            window.removeEventListener("error", onError);
+        }
+
+        expect(hint.isConnected).toBe(true); // the server's node was adopted, not replaced
         expect(reported).toEqual([]);
         expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual([]);
     });
