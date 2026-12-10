@@ -57,6 +57,19 @@ describe("a page navigation with an expired access token (mock session endpoints
         expect(setCookies(page)["app-resumed"]).toMatch(/Expires=Thu, 01 Jan 1970.*HttpOnly.*SameSite=Lax/);
     });
 
+    it("keeps 'Remember this device' through the resume: a remembered session stays remembered, any other stays not", async () => {
+        const resume = (refresh: string) =>
+            request(testApp()).get("/api/auth/resume?next=%2F").set("Cookie", `${EXPIRED_ACCESS}; app-refresh-token=${refresh}`);
+
+        const trusted = setCookies(await resume("mock-refresh.1.trusted"));
+        expect(trusted["app-access-token"]).toMatch(/^app-access-token=mock-access\.\d+\.trusted;/);
+        expect(trusted["app-refresh-token"]).toMatch(/^app-refresh-token=mock-refresh\.\d+\.trusted;/);
+
+        const untrusted = setCookies(await resume("mock-refresh.1"));
+        expect(untrusted["app-access-token"]).toMatch(/^app-access-token=mock-access\.\d+;/);
+        expect(untrusted["app-refresh-token"]).toMatch(/^app-refresh-token=mock-refresh\.\d+;/);
+    });
+
     it("resumes again for a token that expires soon after a successful resume (the marker doesn't linger)", async () => {
         const app = testApp();
         const signedIn = await request(app).get("/about").set("Accept", "text/html").set("Cookie", `${VALID_ACCESS}; ${RESUMED}`);

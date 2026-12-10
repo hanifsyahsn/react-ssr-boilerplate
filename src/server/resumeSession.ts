@@ -8,7 +8,7 @@ import {
     TERMINAL_SESSION_CODES,
 } from "../service/session";
 import { LOGIN_PATH, loginUrl, safeNext } from "../service/loginNext";
-import { clearSession, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
+import { clearSession, isTrustedRefreshToken, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
 import type { JsonApiErrorResponse } from "../types/jsonApi";
 
@@ -86,7 +86,7 @@ export const mockRefresher: Refresher = async (req, res) => {
             body: apiError(401, "session_expired", "Unauthorized", "Your session has expired. Please log in again."),
         };
     }
-    issueSession(res);
+    issueSession(res, Date.now(), isTrustedRefreshToken(req.cookies?.[REFRESH_COOKIE]));
     return { status: 200, body: { meta: {} } };
 };
 

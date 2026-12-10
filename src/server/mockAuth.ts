@@ -13,6 +13,8 @@ import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi
 // email but never sign in: login knows only the demo account. It does not simulate refresh_superseded, session_ended or
 // account_inactive, and a password reset doesn't end the signed-in sessions
 // (its cookies hold no session to revoke): test those against the real backend.
+// "Remember this device" (`trust_device`) is kept in the cookies' values, so the device list shows it, but an
+// untrusted session is not cut 7 days after sign-in: both kinds live as long as their cookies.
 export const DUMMY_CREDENTIALS = {
     email: "demo@example.com",
     password: "password123",
@@ -57,15 +59,18 @@ export interface MockChallenge {
     resendAvailableAt: number;
     resendsLeft: number;
     wrongCodes: number;
+    /** The login asked to remember this device (`trust_device: true`). */
+    trusted: boolean;
 }
 
-export function newChallenge(now: number): MockChallenge {
+export function newChallenge(now: number, trusted = false): MockChallenge {
     return {
         token: crypto.randomBytes(32).toString("base64url"),
         expiresAt: now + LOGIN_CODE_TTL_MS,
         resendAvailableAt: now + RESEND_INTERVAL_MS,
         resendsLeft: MAX_RESENDS,
         wrongCodes: 0,
+        trusted,
     };
 }
 
@@ -90,6 +95,16 @@ export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // both cookies: the refr
 
 const ACCESS_PREFIX = "mock-access.";
 const REFRESH_PREFIX = "mock-refresh.";
+// Appended to both cookie values of a session signed in with "Remember this device".
+const TRUSTED_SUFFIX = ".trusted";
+
+/** The mock access token's expiry (0 when it isn't one) and whether its session is remembered. */
+function readAccessToken(token?: string): { expiresAt: number; trusted: boolean } {
+    if (!token?.startsWith(ACCESS_PREFIX)) return { expiresAt: 0, trusted: false };
+    const trusted = token.endsWith(TRUSTED_SUFFIX);
+    const value = token.slice(ACCESS_PREFIX.length, trusted ? -TRUSTED_SUFFIX.length : undefined);
+    return { expiresAt: Number(value), trusted };
+}
 
 const base: CookieOptions = { httpOnly: true, sameSite: "lax" };
 // The refresh cookie only goes to /api/auth, so page requests (SSR) never see it.
@@ -115,14 +130,15 @@ export function userDocument(user: User): JsonApiDataResponse<UserAttributes> {
 /**
  * Like the real backend, both cookies live as long as the session; only the
  * access token *inside* expires after 15 minutes (then `/me` is a 401
- * `unauthorized` and the browser refreshes).
+ * `unauthorized` and the browser refreshes). `trusted`: signed in with "Remember this device".
  */
-export function issueSession(res: Response, now = Date.now()): void {
-    res.cookie(ACCESS_COOKIE, `${ACCESS_PREFIX}${now + ACCESS_TOKEN_TTL_MS}`, {
+export function issueSession(res: Response, now = Date.now(), trusted = false): void {
+    const suffix = trusted ? TRUSTED_SUFFIX : "";
+    res.cookie(ACCESS_COOKIE, `${ACCESS_PREFIX}${now + ACCESS_TOKEN_TTL_MS}${suffix}`, {
         ...accessCookie,
         maxAge: SESSION_TTL_MS,
     });
-    res.cookie(REFRESH_COOKIE, `${REFRESH_PREFIX}${now}`, { ...refreshCookie, maxAge: SESSION_TTL_MS });
+    res.cookie(REFRESH_COOKIE, `${REFRESH_PREFIX}${now}${suffix}`, { ...refreshCookie, maxAge: SESSION_TTL_MS });
 }
 
 export function clearSession(res: Response): void {
@@ -134,9 +150,19 @@ export function isValidRefreshToken(token?: string): boolean {
     return Boolean(token?.startsWith(REFRESH_PREFIX));
 }
 
+/** A refresh keeps the session's "Remember this device" choice. */
+export function isTrustedRefreshToken(token?: string): boolean {
+    return isValidRefreshToken(token) && Boolean(token?.endsWith(TRUSTED_SUFFIX));
+}
+
+/** Whether the session of this access cookie was signed in with "Remember this device". */
+export function isTrustedSession(accessToken?: string): boolean {
+    return readAccessToken(accessToken).trusted;
+}
+
 /** `GET /api/me` of the mock: the same status and body the real backend would give. */
 export function mockMe(accessToken?: string, now = Date.now()): { status: number; body: unknown } {
-    const expiresAt = accessToken?.startsWith(ACCESS_PREFIX) ? Number(accessToken.slice(ACCESS_PREFIX.length)) : 0;
+    const { expiresAt } = readAccessToken(accessToken);
     if (!(expiresAt > now)) {
         return {
             status: 401,
@@ -187,7 +213,7 @@ export function demoDevices(): MockDevice[] {
 /** When the mock access token was issued (its expiry minus 15 min); 0 for anything else. */
 export function accessTokenIssuedAt(accessToken?: string): number {
     if (!accessToken?.startsWith(ACCESS_PREFIX)) return 0;
-    return Number(accessToken.slice(ACCESS_PREFIX.length)) - ACCESS_TOKEN_TTL_MS;
+    return readAccessToken(accessToken).expiresAt - ACCESS_TOKEN_TTL_MS;
 }
 
 type SessionResource = { type: "sessions"; id: string; attributes: DeviceSessionAttributes };

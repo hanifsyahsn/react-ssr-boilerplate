@@ -825,3 +825,54 @@ describe("mock device list through the app (MOCK_AUTH=true)", () => {
         expect(ids(res)).toHaveLength(3);
     });
 });
+
+describe("mock 'Remember this device' (trust_device)", () => {
+    /** Signs in through both login steps; returns the Set-Cookie pairs of the verified code. */
+    async function signIn(attributes: Record<string, unknown>) {
+        const mock = clockedMock();
+        const login = await request(mock.app)
+            .post("/auth/login")
+            .send({ data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123", ...attributes } } });
+        const verified = await mock.verify(token(login), MOCK_LOGIN_CODE);
+        const cookies = cookieMap(verified);
+        const pair = (name: string) => cookies[name].split(";")[0];
+        return { mock, access: pair("app-access-token"), refresh: pair("app-refresh-token") };
+    }
+
+    const thisDevice = async (app: express.Express, access: string) => {
+        const res = await request(app).get("/me/sessions").set("Cookie", access);
+        return res.body.data.find((s: { current: boolean; attributes: { current: boolean } }) => s.attributes.current).attributes;
+    };
+
+    it("a login with trust_device true lists this browser as remembered: trusted, no end", async () => {
+        const { mock, access } = await signIn({ trust_device: true });
+
+        expect(await thisDevice(mock.app, access)).toMatchObject({ trusted: true, expires_at: null });
+    });
+
+    it("a login without it lists this browser as untrusted, ending 7 days after sign-in", async () => {
+        const { mock, access } = await signIn({});
+
+        const device = await thisDevice(mock.app, access);
+        expect(device.trusted).toBe(false);
+        expect(device.expires_at).toBe(new Date(Date.parse(device.created_at) + SESSION_TTL_MS).toISOString());
+    });
+
+    it("only a boolean true remembers the device (the string \"true\" doesn't)", async () => {
+        const { mock, access } = await signIn({ trust_device: "true" });
+
+        expect((await thisDevice(mock.app, access)).trusted).toBe(false);
+    });
+
+    it("a refresh keeps the choice, both ways", async () => {
+        for (const trusted of [true, false]) {
+            const { mock, refresh } = await signIn(trusted ? { trust_device: true } : {});
+            const refreshed = await request(mock.app).post("/auth/refresh").set("Cookie", refresh);
+
+            const access = cookieMap(refreshed)["app-access-token"].split(";")[0];
+            expect(mockMe(access.slice(access.indexOf("=") + 1)).status).toBe(200);
+            expect((await thisDevice(mock.app, access)).trusted).toBe(trusted);
+        }
+    });
+});
+

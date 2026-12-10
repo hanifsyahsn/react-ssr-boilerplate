@@ -539,6 +539,15 @@ describe("SSR of the login page (AD-26)", () => {
         expect(res.text).toContain('id="password"');
         expect(preloadedState(res.text).data.loginChallenge).toBeNull();
     });
+
+    it("renders 'Remember this device' unticked", async () => {
+        const res = await request(testApp()).get("/auth/login");
+
+        const box = res.text.match(/<input[^>]*id="trust-device"[^>]*>/)?.[0];
+        expect(box).toContain('type="checkbox"');
+        expect(box).not.toMatch(/checked/);
+        expect(res.text).toContain("Remember this device");
+    });
 });
 
 describe("SSR: fonts (fonts.md)", () => {

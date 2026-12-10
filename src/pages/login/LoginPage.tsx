@@ -45,6 +45,8 @@ function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [code, setCode] = useState("");
+    // "Remember this device" as last submitted: the box starts from it when the password step comes back.
+    const [rememberDevice, setRememberDevice] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [info, setInfo] = useState<string | null>(null);
     const [now, setNow] = useState(() => Date.now());
@@ -107,7 +109,11 @@ function LoginPage() {
 
     const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const result = await runOnce(() => dispatch(loginThunk({ email, password })));
+        // Read from the form, not from React state: a box ticked before React listened (AD-11) is only in the DOM,
+        // and the hand-over of typed values leaves checkboxes alone.
+        const trustDevice = (event.currentTarget.elements.namedItem("trust-device") as HTMLInputElement | null)?.checked === true;
+        setRememberDevice(trustDevice);
+        const result = await runOnce(() => dispatch(loginThunk({ email, password, trustDevice })));
         if (!result) return;
 
         if (!loginThunk.fulfilled.match(result)) {
@@ -258,6 +264,21 @@ function LoginPage() {
                         onChange={(event) => setPassword(event.target.value)}
                         required
                     />
+                </div>
+                <div className="login-field">
+                    <div className="login-remember">
+                        {/* Unticked by default; sent with the password only (`trust_device`), the code step has no say. */}
+                        <input
+                            id="trust-device"
+                            type="checkbox"
+                            defaultChecked={rememberDevice}
+                            aria-describedby="trust-device-hint"
+                        />
+                        <label htmlFor="trust-device">Remember this device</label>
+                    </div>
+                    <p id="trust-device-hint" className="login-hint">
+                        Stay signed in here until you log out. Don't use on a shared computer.
+                    </p>
                 </div>
                 {error && (
                     <p className="login-error" role="alert">

@@ -25,6 +25,8 @@ import {
     apiError,
     challengeDocument,
     clearSession,
+    isTrustedRefreshToken,
+    isTrustedSession,
     isValidRefreshToken,
     issueSession,
     mockMe,
@@ -106,7 +108,8 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         }
 
         // Right password: no cookie yet, the code goes to the account's email (here: always MOCK_LOGIN_CODE).
-        pending = newChallenge(now());
+        // "Remember this device" is decided here and applies once the code is verified.
+        pending = newChallenge(now(), attributes.trust_device === true);
         res.status(202).json(challengeDocument(pending));
     });
 
@@ -137,7 +140,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         }
 
         pending = null; // a code works once
-        issueSession(res);
+        issueSession(res, Date.now(), challenge.trusted);
         res.status(200).json(userDocument(DUMMY_USER));
     });
 
@@ -358,7 +361,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
             return;
         }
 
-        issueSession(res);
+        issueSession(res, Date.now(), isTrustedRefreshToken(req.cookies?.[REFRESH_COOKIE]));
         res.status(200).json({ meta: {} });
     });
 
@@ -383,7 +386,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
             {
                 userAgent: req.get("user-agent") ?? "",
                 clientIp: req.ip ?? "",
-                trusted: false,
+                trusted: isTrustedSession(accessToken),
                 signedInAt: issuedAt,
                 lastUsedAt: issuedAt,
             },

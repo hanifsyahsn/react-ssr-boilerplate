@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.10 · 2026-12-10 · feature
+
+- **Remember this device:** the login's password step has a "Remember this device" checkbox, unticked by default, with the hint "Stay signed in here until you log out. Don't use on a shared computer." Ticked, the login sends `trust_device: true` and the backend keeps the session going until logout instead of ending it 7 days after sign-in; the device list then shows the device as remembered. The code step is unchanged (it still asks for the code).
+- The box is read from the form when submitting, so a tick made before the page finished loading counts too (AD-11); its choice comes back when the password step returns.
+- Mock: the choice is kept in the mock's cookies, through refresh and the server-side resume, and shown in the device list.
+- Rules: `auth-pages.md` ("Remember this device"), `login-otp.md`. New behaviour tests (login page, pre-React tick, SSR, API client, mock, resume); no existing test changed. Review round 1 (AD-23): no a/b/c; its backlog line fixed (the resume test checks an untrusted session stays untrusted too).
+
 ## 1.0.9 · 2026-12-10 · enhance
 
 - **AD-35 fonts, as server app M (owner's decision; Optional: the boilerplate's default, derived repos may choose their own):** the page uses system fonts, `--font-sans: "Segoe UI", Arial, Helvetica, sans-serif`, and downloads nothing: the Google Fonts Roboto Mono `<link>` is gone (no third-party request, no font swap). Body weight 400 (was 600 for Roboto Mono). The sign-in code field uses Tailwind's default `--font-mono` (`font-mono`), and the 500 page the same sans stack.

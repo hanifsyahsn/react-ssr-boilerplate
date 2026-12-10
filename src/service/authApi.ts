@@ -13,6 +13,8 @@ import type { JsonApiDocument } from "../types/jsonApi";
 export interface Credentials {
     email: string;
     password: string;
+    /** "Remember this device": the session then has no 7-day cap. Sent only when true (the backend's default). */
+    trustDevice?: boolean;
 }
 
 // Every call throws through `toApiError` (AD-16): a `JsonApiError` (`message` = the backend's `detail`, else
@@ -48,7 +50,9 @@ export type LoginResult = { kind: "signedIn"; user: User } | { kind: "challenge"
  */
 export async function login(credentials: Credentials): Promise<LoginResult> {
     try {
-        const res = await api.post<JsonApiDocument<unknown>>("/auth/login", serialize("sessions", credentials));
+        const { email, password, trustDevice } = credentials;
+        const attributes = trustDevice ? { email, password, trust_device: true } : { email, password };
+        const res = await api.post<JsonApiDocument<unknown>>("/auth/login", serialize("sessions", attributes));
         if (res.status === 202) {
             const resource = deserializeOne<ChallengeResource | UserResource>(res.data);
             if (resource.type === "login-challenges") {

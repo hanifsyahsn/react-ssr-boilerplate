@@ -627,3 +627,92 @@ describe("Login page: back to the page asked for (next)", () => {
         await waitFor(() => expect(location()).toBe("/account/devices"));
     });
 });
+
+describe("Login page: Remember this device (trust_device)", () => {
+    const CODE_STEP = "Enter your sign-in code";
+    const HINT = "Stay signed in here until you log out. Don't use on a shared computer.";
+
+    /** Records what the login and code requests sent, and answers like a backend with the email code. */
+    function recordRequests() {
+        const sent: { login: unknown[]; verify: unknown[] } = { login: [], verify: [] };
+        server.use(
+            http.post(`${API}/auth/login`, async ({ request }) => {
+                sent.login.push(((await request.json()) as { data: { attributes: unknown } }).data.attributes);
+                return challengeResponse();
+            }),
+            http.post(`${API}/auth/login-otp-verifications`, async ({ request }) => {
+                sent.verify.push(((await request.json()) as { data: { attributes: unknown } }).data.attributes);
+                return HttpResponse.json(userDocument());
+            })
+        );
+        return sent;
+    }
+
+    it("offers the box on the password step, unticked, with its hint", () => {
+        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+
+        const box = screen.getByRole("checkbox", { name: "Remember this device" });
+        expect(box).not.toBeChecked();
+        expect(box).toHaveAccessibleDescription(HINT);
+    });
+
+    it("left unticked, the login doesn't ask to remember the device", async () => {
+        const sent = recordRequests();
+        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+
+        await submit("demo@example.com", "password123");
+
+        await screen.findByRole("heading", { name: CODE_STEP });
+        expect(sent.login).toEqual([{ email: "demo@example.com", password: "password123" }]);
+    });
+
+    it("ticked, the login sends trust_device true; the code step has no box and sends only the code", async () => {
+        const sent = recordRequests();
+        const { location } = renderWithProviders(<LoginPage />, { route: "/auth/login" });
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole("checkbox", { name: "Remember this device" }));
+        await submit("demo@example.com", "password123");
+        await screen.findByRole("heading", { name: CODE_STEP });
+        expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+        await user.type(screen.getByLabelText("Sign-in code"), TEST_LOGIN_CODE);
+        await user.click(screen.getByRole("button", { name: "Verify" }));
+
+        await waitFor(() => expect(location()).toBe("/"));
+        expect(sent.login).toEqual([{ email: "demo@example.com", password: "password123", trust_device: true }]);
+        expect(sent.verify).toEqual([{ challenge_token: TEST_CHALLENGE_TOKEN, code: TEST_LOGIN_CODE }]);
+    });
+
+    it("ticked then unticked again, the login doesn't ask to remember the device", async () => {
+        const sent = recordRequests();
+        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole("checkbox", { name: "Remember this device" }));
+        await user.click(screen.getByRole("checkbox", { name: "Remember this device" }));
+        await submit("demo@example.com", "password123");
+
+        await screen.findByRole("heading", { name: CODE_STEP });
+        expect(sent.login).toEqual([{ email: "demo@example.com", password: "password123" }]);
+    });
+
+    it("keeps the choice when the password step comes back ('Use a different account')", async () => {
+        const sent = recordRequests();
+        renderWithProviders(<LoginPage />, { route: "/auth/login" });
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole("checkbox", { name: "Remember this device" }));
+        await submit("demo@example.com", "password123");
+        await screen.findByRole("heading", { name: CODE_STEP });
+        await user.click(screen.getByRole("button", { name: "Use a different account" }));
+
+        expect(screen.getByRole("checkbox", { name: "Remember this device" })).toBeChecked();
+        await user.type(screen.getByLabelText("Password"), "password123");
+        await user.click(screen.getByRole("button", { name: "Log in" }));
+        await screen.findByRole("heading", { name: CODE_STEP });
+        expect(sent.login).toEqual([
+            { email: "demo@example.com", password: "password123", trust_device: true },
+            { email: "demo@example.com", password: "password123", trust_device: true },
+        ]);
+    });
+});

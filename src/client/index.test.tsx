@@ -215,6 +215,26 @@ describe("client entry (hydration)", () => {
         server.events.removeAllListeners();
     });
 
+    it("remembers the device when 'Remember this device' was ticked before React listened", async () => {
+        const sent: unknown[] = [];
+        server.events.on("request:start", async ({ request }) => {
+            if (request.url.endsWith("/auth/login")) sent.push(await request.clone().json());
+        });
+        serverRender("/auth/login");
+        (screen.getByLabelText("Email") as HTMLInputElement).value = "demo@example.com";
+        (screen.getByLabelText("Password") as HTMLInputElement).value = "password123";
+        screen.getByRole("checkbox", { name: "Remember this device" }).click();
+        screen.getByRole("button", { name: "Log in" }).click();
+
+        await bootClient();
+
+        expect(await screen.findByLabelText("Sign-in code")).toBeInTheDocument();
+        expect(sent).toEqual([
+            { data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123", trust_device: true } } },
+        ]);
+        server.events.removeAllListeners();
+    });
+
     it("does not crash if the server loader is not on the page", async () => {
         serverRender("/");
         document.getElementById("server-loader")!.remove();

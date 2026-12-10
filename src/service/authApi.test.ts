@@ -48,6 +48,21 @@ describe("authApi.login", () => {
         expect(body).toEqual({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
     });
 
+    it("asks to remember the device (trust_device true) only when the user chose it, else leaves it out", async () => {
+        const bodies: unknown[] = [];
+        server.use(
+            http.post(`${API}/auth/login`, async ({ request }) => {
+                bodies.push(((await request.json()) as { data: { attributes: unknown } }).data.attributes);
+                return HttpResponse.json(userDocument());
+            })
+        );
+
+        await login({ email: "a@b.c", password: "pw", trustDevice: true });
+        await login({ email: "a@b.c", password: "pw", trustDevice: false });
+
+        expect(bodies).toEqual([{ email: "a@b.c", password: "pw", trust_device: true }, { email: "a@b.c", password: "pw" }]);
+    });
+
     it("a 202 login-challenges answer means a code was emailed: returns the challenge with times as epoch ms", async () => {
         const doc = challengeDocument({ resendsLeft: 3 });
         server.use(http.post(`${API}/auth/login`, () => HttpResponse.json(doc, { status: 202 })));

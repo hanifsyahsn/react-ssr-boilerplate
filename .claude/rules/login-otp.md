@@ -40,7 +40,7 @@ paths:
 - **One auth request at a time** (login, verify, resend): a ref guard (catches a second submit before React re-renders) + `submitting` disabling every button. The loading overlay stops clicks, not a second Enter / Space, and each extra request costs: a code try (5 per login), a resend-wait 429 right after a sent code, or a second login email that kills the first challenge.
 - A new challenge clears `authNotice` (the old session's notice would come back on "Use a different account").
 - A resend that succeeds clears any error, so a code that expired while the resend was in flight doesn't leave "expired" next to "We sent a new code".
-- `trust_device` ("remember this device") is not sent yet: its own task, together with the other auth pages.
+- `trust_device` ("Remember this device", 1.0.10): a checkbox on the password step, sent with `POST /api/auth/login` only (the code step has no say); details in `auth-pages.md`.
 - Derived backends adopt it one by one and turn OTP on only after SMTP, the FE code screen and test accounts are ready: tell the BE team when a FE's code screen is live.
 
 ## Where (port from these)
