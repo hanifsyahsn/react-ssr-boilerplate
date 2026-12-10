@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { CookieOptions, Response } from "express";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "../service/session";
-import type { LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
+import type { DeviceSessionAttributes, LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
 import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi";
 
 // Dummy backend for running the boilerplate without the real API
@@ -45,6 +45,8 @@ export const WRONG_CURRENT_PASSWORD = "The current password is incorrect.";
 export const TOO_MANY_WRONG_PASSWORDS = "Too many wrong attempts. Please wait a few minutes and try again.";
 /** Register: the email (any case) already has an account. */
 export const EMAIL_TAKEN = "That email is already registered.";
+/** Device sign-out: an id that isn't one of the caller's live sessions (unknown, already signed out, not a UUID). */
+export const SESSION_NOT_FOUND = "That session doesn't exist.";
 /** Register: an address under `.test`, kept for the backend's test accounts. */
 export const RESERVED_EMAIL = "This email can't be used to register.";
 
@@ -142,4 +144,71 @@ export function mockMe(accessToken?: string, now = Date.now()): { status: number
         };
     }
     return { status: 200, body: userDocument(DUMMY_USER) };
+}
+
+/** The id the mock gives this browser's own session in the device list. */
+export const MOCK_CURRENT_SESSION_ID = "00000000-0000-4000-8000-000000000001";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** A demo device of the mock's device list; times are ms before the request. */
+export interface MockDevice {
+    id: string;
+    userAgent: string;
+    clientIp: string;
+    trusted: boolean;
+    signedInAgoMs: number;
+    lastUsedAgoMs: number;
+}
+
+/** The two other devices the mock's account starts with (a sign-out, a password change or a reset removes them). */
+export function demoDevices(): MockDevice[] {
+    return [
+        {
+            id: "00000000-0000-4000-8000-0000000000a1",
+            userAgent:
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+            clientIp: "203.0.113.24",
+            trusted: true,
+            signedInAgoMs: 72 * HOUR_MS,
+            lastUsedAgoMs: 2 * HOUR_MS,
+        },
+        {
+            id: "00000000-0000-4000-8000-0000000000a2",
+            userAgent: "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+            clientIp: "198.51.100.7",
+            trusted: false,
+            signedInAgoMs: 26 * HOUR_MS,
+            lastUsedAgoMs: 26 * HOUR_MS,
+        },
+    ];
+}
+
+/** When the mock access token was issued (its expiry minus 15 min); 0 for anything else. */
+export function accessTokenIssuedAt(accessToken?: string): number {
+    if (!accessToken?.startsWith(ACCESS_PREFIX)) return 0;
+    return Number(accessToken.slice(ACCESS_PREFIX.length)) - ACCESS_TOKEN_TTL_MS;
+}
+
+type SessionResource = { type: "sessions"; id: string; attributes: DeviceSessionAttributes };
+
+/** One `sessions` resource as `GET /api/me/sessions` lists it; an untrusted session ends 7 days after sign-in. */
+export function sessionResource(
+    id: string,
+    device: { userAgent: string; clientIp: string; trusted: boolean; signedInAt: number; lastUsedAt: number },
+    current: boolean
+): SessionResource {
+    return {
+        type: "sessions",
+        id,
+        attributes: {
+            user_agent: device.userAgent,
+            client_ip: device.clientIp,
+            trusted: device.trusted,
+            created_at: new Date(device.signedInAt).toISOString(),
+            last_used_at: new Date(device.lastUsedAt).toISOString(),
+            expires_at: device.trusted ? null : new Date(device.signedInAt + SESSION_TTL_MS).toISOString(),
+            current,
+        },
+    };
 }

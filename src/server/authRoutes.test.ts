@@ -16,6 +16,11 @@ import {
     RESET_LINK_SENT_MESSAGE,
     RESET_LINK_TTL_MS,
     VERIFY_LINK_TTL_MS,
+    MOCK_CURRENT_SESSION_ID,
+    SESSION_NOT_FOUND,
+    SESSION_TTL_MS,
+    ACCESS_TOKEN_TTL_MS,
+    demoDevices,
     mockMe,
 } from "./mockAuth";
 import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
@@ -685,5 +690,138 @@ describe("mock POST /api/auth/password-changes (change password)", () => {
             detail: "New password must be at least 8 characters long.",
             source: { pointer: "/data/attributes/password" },
         });
+    });
+});
+
+const PHONE_UA =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const THIS_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+/** The clocked mock with the device list calls, as a browser signed in 5 minutes ago. */
+function devicesMock() {
+    const mock = clockedMock();
+    const accessExpiry = Date.parse("2026-12-03T10:10:00Z"); // issued 09:55, the clock says 10:00
+    const cookie = `app-access-token=mock-access.${accessExpiry}`;
+    const authed = <T extends request.Test>(call: T, withCookie: boolean) => (withCookie ? call.set("Cookie", cookie) : call);
+    return {
+        ...mock,
+        issuedAt: accessExpiry - ACCESS_TOKEN_TTL_MS,
+        list: (withCookie = true) => authed(request(mock.app).get("/me/sessions").set("User-Agent", THIS_UA), withCookie),
+        signOut: (id: string, withCookie = true) => authed(request(mock.app).delete(`/me/sessions/${id}`), withCookie),
+        change: () =>
+            request(mock.app)
+                .post("/auth/password-changes")
+                .set("Cookie", cookie)
+                .send(passwordChange("password123", "N3w-Passw0rd")),
+    };
+}
+
+const ids = (res: request.Response) => res.body.data.map((s: { id: string }) => s.id);
+const [DEMO_PHONE, DEMO_LAPTOP] = demoDevices();
+
+describe("mock GET /api/me/sessions (signed-in devices)", () => {
+    it("needs a signed-in user: 401 unauthorized without the access cookie", async () => {
+        const res = await devicesMock().list(false);
+
+        expect(res.status).toBe(401);
+        expect(res.body.errors[0].code).toBe("unauthorized");
+    });
+
+    it("lists this browser as the current, untrusted session, from its own request", async () => {
+        const mock = devicesMock();
+        const res = await mock.list();
+
+        expect(res.status).toBe(200);
+        expect(res.body.links).toEqual({ self: "/api/me/sessions" });
+        const current = res.body.data.find((s: { id: string }) => s.id === MOCK_CURRENT_SESSION_ID);
+        expect(current).toEqual({
+            type: "sessions",
+            id: MOCK_CURRENT_SESSION_ID,
+            attributes: {
+                user_agent: THIS_UA,
+                client_ip: expect.any(String),
+                trusted: false,
+                created_at: new Date(mock.issuedAt).toISOString(),
+                last_used_at: new Date(mock.issuedAt).toISOString(),
+                expires_at: new Date(mock.issuedAt + SESSION_TTL_MS).toISOString(),
+                current: true,
+            },
+        });
+    });
+
+    it("lists two other demo devices, a trusted one without an end, most recently used first", async () => {
+        const res = await devicesMock().list();
+
+        expect(ids(res)).toEqual([MOCK_CURRENT_SESSION_ID, DEMO_PHONE.id, DEMO_LAPTOP.id]);
+        const phone = res.body.data[1].attributes;
+        expect(phone).toMatchObject({ user_agent: PHONE_UA, trusted: true, expires_at: null, current: false });
+        const times = res.body.data.map((s: { attributes: { last_used_at: string } }) => s.attributes.last_used_at);
+        expect([...times].sort().reverse()).toEqual(times);
+    });
+});
+
+describe("mock DELETE /api/me/sessions/:id (sign a device out)", () => {
+    it("needs a signed-in user: 401 unauthorized without the access cookie, and the device stays", async () => {
+        const mock = devicesMock();
+
+        expect((await mock.signOut(DEMO_PHONE.id, false)).status).toBe(401);
+        expect(ids(await mock.list())).toContain(DEMO_PHONE.id);
+    });
+
+    it("signs another device out (204): it is gone from the list, and a second sign-out is a 404 not_found", async () => {
+        const mock = devicesMock();
+
+        expect((await mock.signOut(DEMO_PHONE.id)).status).toBe(204);
+        expect(ids(await mock.list())).toEqual([MOCK_CURRENT_SESSION_ID, DEMO_LAPTOP.id]);
+
+        const again = await mock.signOut(DEMO_PHONE.id);
+        expect(again.status).toBe(404);
+        expect(again.body.errors[0]).toMatchObject({ code: "not_found", detail: SESSION_NOT_FOUND });
+    });
+
+    it("answers an unknown id with 404 not_found", async () => {
+        const res = await devicesMock().signOut("not-a-session");
+
+        expect(res.status).toBe(404);
+        expect(res.body.errors[0].code).toBe("not_found");
+    });
+
+    it("signing out this browser's own session is a logout: 204 and both cookies cleared", async () => {
+        const res = await devicesMock().signOut(MOCK_CURRENT_SESSION_ID);
+
+        expect(res.status).toBe(204);
+        const cleared = cookieMap(res);
+        expect(cleared["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
+        expect(cleared["app-refresh-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
+    });
+
+    it("a password change signs every other device out", async () => {
+        const mock = devicesMock();
+
+        expect((await mock.change()).status).toBe(204);
+
+        expect(ids(await mock.list())).toEqual([MOCK_CURRENT_SESSION_ID]);
+    });
+});
+
+describe("mock device list after a password reset", () => {
+    it("a reset signs every other device out", async () => {
+        const mock = resettableMock();
+        const t = await mock.requestLink();
+        expect((await mock.reset(t, "N3w-Passw0rd")).status).toBe(204);
+
+        const res = await request(mock.app)
+            .get("/me/sessions")
+            .set("Cookie", `app-access-token=mock-access.${Date.parse("2026-12-03T10:10:00Z")}`);
+        expect(ids(res)).toEqual([MOCK_CURRENT_SESSION_ID]);
+    });
+});
+
+describe("mock device list through the app (MOCK_AUTH=true)", () => {
+    it("answers GET /api/me/sessions for a signed-in browser", async () => {
+        const res = await request(app).get("/api/me/sessions").set("Cookie", VALID_ACCESS);
+
+        expect(res.status).toBe(200);
+        expect(ids(res)).toHaveLength(3);
     });
 });

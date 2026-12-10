@@ -121,6 +121,52 @@ export const registeredResponse = (name: string, email: string) =>
         { status: 201 }
     );
 
+/** A device of the fake backend's `GET /api/me/sessions` (the backend's `sessions` attributes). */
+export interface TestDevice {
+    id: string;
+    user_agent: string;
+    client_ip: string;
+    trusted: boolean;
+    created_at: string;
+    last_used_at: string;
+    expires_at: string | null;
+    current: boolean;
+}
+
+/** This browser (Edge on Windows, untrusted) and another device (Safari on iPhone, trusted), most recent first. */
+export const TEST_DEVICES: TestDevice[] = [
+    {
+        id: "11111111-1111-4111-8111-111111111111",
+        user_agent:
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+        client_ip: "203.0.113.7",
+        trusted: false,
+        created_at: "2026-12-10T08:00:00Z",
+        last_used_at: "2026-12-10T09:30:00Z",
+        expires_at: "2026-12-17T08:00:00Z",
+        current: true,
+    },
+    {
+        id: "22222222-2222-4222-8222-222222222222",
+        user_agent:
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+        client_ip: "198.51.100.24",
+        trusted: true,
+        created_at: "2026-12-01T07:00:00Z",
+        last_used_at: "2026-12-09T20:15:00Z",
+        expires_at: null,
+        current: false,
+    },
+];
+
+/** The 200 of `GET /api/me/sessions` for these devices, in the given order. */
+export const devicesResponse = (devices: TestDevice[] = TEST_DEVICES) =>
+    HttpResponse.json({
+        jsonapi: { version: "1.1" },
+        data: devices.map(({ id, ...attributes }) => ({ type: "sessions", id, attributes })),
+        links: { self: "/api/me/sessions" },
+    });
+
 export const defaultHandlers = [
     http.post(`${API}/auth/login`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { email?: string; password?: string } } };
@@ -168,6 +214,8 @@ export const defaultHandlers = [
         if (body.data?.attributes?.current_password !== TEST_CURRENT_PASSWORD) return wrongPassword();
         return new HttpResponse(null, { status: 204 });
     }),
+    http.get(`${API}/me/sessions`, () => devicesResponse()),
+    http.delete(`${API}/me/sessions/:id`, () => new HttpResponse(null, { status: 204 })),
     http.post(`${API}/auth/password-resets`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
         if (body.data?.attributes?.token !== TEST_RESET_TOKEN) return invalidResetToken();

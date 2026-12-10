@@ -47,6 +47,19 @@ describe("App navigation bar", () => {
         expect(within(screen.getByRole("navigation")).queryByRole("link", { name: "Change password" })).toBeNull();
     });
 
+    it("has no Devices link for a logged-out visitor", () => {
+        renderWithProviders(<App />);
+        expect(within(screen.getByRole("navigation")).queryByRole("link", { name: "Devices" })).toBeNull();
+    });
+
+    it("links a logged-in user to their signed-in devices", () => {
+        renderWithProviders(<App />, { store: makeStore(authenticated) });
+        expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Devices" })).toHaveAttribute(
+            "href",
+            "/account/devices"
+        );
+    });
+
     it("logs the user out and sends them to the login page when Logout is clicked", async () => {
         const { store, location } = renderWithProviders(<App />, { store: makeStore(authenticated) });
 
@@ -99,6 +112,20 @@ describe("App routing", () => {
 
         expect(location()).toBe("/account/password");
         expect(screen.getByRole("heading", { name: "Change password" })).toBeInTheDocument();
+    });
+
+    it("sends a guest who opens /account/devices to the login page", () => {
+        const { location } = renderWithProviders(<App />, { route: "/account/devices" });
+
+        expect(location()).toBe("/auth/login");
+        expect(screen.queryByRole("heading", { name: "Signed-in devices" })).toBeNull();
+    });
+
+    it("shows the devices page to a signed-in user at /account/devices", async () => {
+        renderWithProviders(<App />, { store: makeStore(authenticated), route: "/account/devices" });
+
+        expect(screen.getByRole("heading", { name: "Signed-in devices" })).toBeInTheDocument();
+        expect(await screen.findByText("Safari on iPhone")).toBeInTheDocument();
     });
 
     it("passes the route context to pages so the server learns about a 404", () => {

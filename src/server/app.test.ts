@@ -347,6 +347,27 @@ describe("/api proxy", () => {
             expect(res.body).toMatchObject({ method, path });
         });
 
+        it.each([
+            ["GET", "/api/me/sessions"],
+            ["DELETE", "/api/me/sessions/6a1f0c9e-3b52-4d8e-9a10-5c2e7f4b8d31"],
+        ])("forwards %s %s, which the devices page calls", async (method, path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app)[method.toLowerCase() as "get" | "delete"](path);
+            expect(res.body).toMatchObject({ method, path });
+        });
+
+        it.each([
+            ["DELETE", "/api/me/sessions"],
+            ["GET", "/api/me/sessions/6a1f0c9e-3b52-4d8e-9a10-5c2e7f4b8d31"],
+            ["DELETE", "/api/me/sessions/a%2Fb"],
+            ["DELETE", "/api/me/sessions/a/b"],
+        ])("refuses %s %s, which the devices page never sends", async (method, path) => {
+            const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
+            const res = await request(app)[method.toLowerCase() as "get" | "delete"](path);
+            expect(res.status).toBe(404);
+            expect(res.headers["content-type"]).toContain("application/vnd.api+json");
+        });
+
         it("forwards HEAD wherever GET is allowed", async () => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app).head("/api/me");
@@ -597,5 +618,24 @@ describe("SSR of the change password page (protected)", () => {
         expect(res.text).toContain('id="current-password"');
         expect(res.text).toContain('id="new-password"');
         expect(res.text).toContain('href="/account/password"');
+    });
+});
+
+describe("SSR of the devices page (protected)", () => {
+    it("sends a guest to the login page with a 302", async () => {
+        const res = await request(testApp()).get("/account/devices");
+
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/auth/login");
+    });
+
+    it("renders the page saying it is loading, without the devices (the browser loads them), and the nav link", async () => {
+        const res = await request(testApp()).get("/account/devices").set("Cookie", VALID_ACCESS);
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("Signed-in devices");
+        expect(res.text).toContain("Loading your devices…");
+        expect(res.text).not.toContain("This device");
+        expect(res.text).toContain('href="/account/devices"');
     });
 });

@@ -1,6 +1,13 @@
 import api from "./api";
-import { deserializeOne, serialize, toApiError } from "./jsonApi";
-import type { LoginChallenge, LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
+import { deserializeMany, deserializeOne, serialize, toApiError } from "./jsonApi";
+import type {
+    DeviceSession,
+    DeviceSessionAttributes,
+    LoginChallenge,
+    LoginChallengeAttributes,
+    User,
+    UserAttributes,
+} from "../types/auth";
 import type { JsonApiDocument } from "../types/jsonApi";
 
 export interface Credentials {
@@ -153,6 +160,40 @@ export async function changePassword(currentPassword: string, password: string):
         );
     } catch (err) {
         throw toApiError(err, "Failed to change the password");
+    }
+}
+
+type DeviceSessionResource = DeviceSessionAttributes & { id: string; type: string };
+
+/** The caller's signed-in devices (`GET /api/me/sessions`, the backend's order: most recently used first). */
+export async function listDeviceSessions(): Promise<DeviceSession[]> {
+    try {
+        const { data } = await api.get<JsonApiDocument<unknown>>("/me/sessions");
+        return deserializeMany<DeviceSessionResource>(data).data.map((s) => ({
+            id: s.id,
+            userAgent: s.user_agent,
+            clientIp: s.client_ip,
+            trusted: s.trusted,
+            createdAt: s.created_at,
+            lastUsedAt: s.last_used_at,
+            expiresAt: s.expires_at,
+            current: s.current,
+        }));
+    } catch (err) {
+        throw toApiError(err, "Failed to load your devices");
+    }
+}
+
+/**
+ * Signs one device out (`DELETE /api/me/sessions/{id}`, 204). Its next call is a 401 `session_ended`. A 404
+ * `not_found` means it was already signed out or expired. Signing out the current session would be a logout:
+ * the devices page doesn't offer it.
+ */
+export async function signOutDevice(id: string): Promise<void> {
+    try {
+        await api.delete(`/me/sessions/${encodeURIComponent(id)}`);
+    } catch (err) {
+        throw toApiError(err, "Failed to sign the device out");
     }
 }
 

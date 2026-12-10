@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.6 · 2026-12-10 · feature
+
+- **Signed-in devices** (`/account/devices`, linked from the top bar as "Devices" while signed in; guests are sent to the login page): every browser or app where the account is signed in, this one first and labelled "This device". Each row has a short name read from the browser's user agent ("Edge on Windows", "Safari on iPhone"; the full string on hover), its IP, when it was last used and signed in, and whether it stays signed in (remembered) or when it signs out by itself. The dates are in the visitor's own time zone, so the list loads in the browser after the page, which first says "Loading your devices…".
+- **Sign out** another device at once, with no confirm: its row goes and the page says so; a device that was already signed out meanwhile goes too, with "was already signed out". This device has no Sign out button (the top bar's Logout does that). One sign-out at a time; a failed one keeps the row and shows the error. A failed load offers Try again; an expired sign-in is refreshed and the call sent again.
+- **Mock (`MOCK_AUTH=true`):** lists this browser plus two demo devices (a remembered iPhone, a Firefox on Linux); signing one out removes it until the server restarts, and a password change or reset removes both.
+- Rules: `auth-pages.md`, `ssr-server.md`, `client-state-api.md`, `testing.md`. 65 new behaviour tests (page, device names, nav, client routing, service, mock, SSR, allowlist); no existing test changed.
+
 ## 1.0.5 · 2026-12-09 · feature
 
 - **Change password** (`/account/password`, linked from the top bar as "Change password" while signed in): the current password and a new one, both with the show / hide button. The first page only signed-in users can open: a visitor who isn't is sent to the login page.

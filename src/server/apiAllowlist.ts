@@ -30,6 +30,8 @@ export const API_ALLOWLIST: readonly ApiRoute[] = [
     { method: "POST", path: "/api/auth/register" },
     { method: "POST", path: "/api/auth/email-verifications" },
     { method: "POST", path: "/api/auth/password-changes" },
+    { method: "GET", path: "/api/me/sessions" },
+    { method: "DELETE", path: "/api/me/sessions/:id" },
 ];
 
 // An encoded slash or backslash inside a segment (`/api/notes/1%2Fadmin`) may be

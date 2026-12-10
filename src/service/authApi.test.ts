@@ -4,12 +4,14 @@ import {
     RESET_LINK_SENT,
     changePassword,
     fetchMe,
+    listDeviceSessions,
     login,
     logout,
     register,
     requestPasswordReset,
     resendLoginCode,
     resetPassword,
+    signOutDevice,
     verifyEmail,
     verifyLoginCode,
 } from "./authApi";
@@ -20,6 +22,7 @@ import {
     TEST_LOGIN_CODE,
     TEST_RESET_TOKEN,
     TEST_CURRENT_PASSWORD,
+    TEST_DEVICES,
     TEST_VERIFY_TOKEN,
     apiError,
     challengeDocument,
@@ -450,5 +453,84 @@ describe("authApi.changePassword", () => {
     it("falls back to its own text when the backend's error has no JSON:API body", async () => {
         server.use(http.post(`${API}/auth/password-changes`, () => new HttpResponse("Bad Gateway", { status: 502 })));
         await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).rejects.toThrow("Failed to change the password");
+    });
+});
+
+describe("authApi.listDeviceSessions", () => {
+    it("returns each signed-in device with the backend's fields, in the backend's order", async () => {
+        const [mine, phone] = TEST_DEVICES;
+
+        await expect(listDeviceSessions()).resolves.toEqual([
+            {
+                id: mine.id,
+                userAgent: mine.user_agent,
+                clientIp: mine.client_ip,
+                trusted: false,
+                createdAt: mine.created_at,
+                lastUsedAt: mine.last_used_at,
+                expiresAt: mine.expires_at,
+                current: true,
+            },
+            {
+                id: phone.id,
+                userAgent: phone.user_agent,
+                clientIp: phone.client_ip,
+                trusted: true,
+                createdAt: phone.created_at,
+                lastUsedAt: phone.last_used_at,
+                expiresAt: null,
+                current: false,
+            },
+        ]);
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.get(`${API}/me/sessions`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(listDeviceSessions()).rejects.toThrow("Failed to load your devices");
+    });
+});
+
+describe("authApi.signOutDevice", () => {
+    it("sends DELETE /api/me/sessions/{id} with no body (204)", async () => {
+        const seen: { method: string; path: string; body: string }[] = [];
+        server.use(
+            http.delete(`${API}/me/sessions/:id`, async ({ request }) => {
+                seen.push({ method: request.method, path: new URL(request.url).pathname, body: await request.text() });
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await expect(signOutDevice(TEST_DEVICES[1].id)).resolves.toBeUndefined();
+        expect(seen).toEqual([{ method: "DELETE", path: `/api/me/sessions/${TEST_DEVICES[1].id}`, body: "" }]);
+    });
+
+    it("keeps an id with a slash inside one path segment", async () => {
+        const paths: string[] = [];
+        server.use(
+            http.delete(`${API}/me/sessions/:id`, ({ request }) => {
+                paths.push(new URL(request.url).pathname);
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await signOutDevice("a/../b");
+        expect(paths).toEqual(["/api/me/sessions/a%2F..%2Fb"]);
+    });
+
+    it("throws not_found with the backend's text for a device already signed out", async () => {
+        server.use(
+            http.delete(`${API}/me/sessions/:id`, () =>
+                apiError(404, "not_found", "That session doesn't exist.", "Not Found")
+            )
+        );
+        const err = await signOutDevice("gone").catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.status).toBe(404);
+        expect(err.message).toBe("That session doesn't exist.");
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.delete(`${API}/me/sessions/:id`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(signOutDevice("x")).rejects.toThrow("Failed to sign the device out");
     });
 });

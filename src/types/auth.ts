@@ -31,3 +31,29 @@ export interface LoginChallenge {
     resendAvailableAt: number;
     resendsLeft: number;
 }
+
+/** `sessions` attributes of `GET /api/me/sessions`: one signed-in device (a live login). */
+export interface DeviceSessionAttributes {
+    user_agent: string;
+    client_ip: string;
+    trusted: boolean;
+    created_at: string;
+    last_used_at: string;
+    /** When an untrusted session ends; `null` = trusted, no cap. */
+    expires_at: string | null;
+    /** The session of this request's own access token. */
+    current: boolean;
+}
+
+/** One signed-in device as the devices page shows it. Dates stay RFC 3339 strings (formatted in the browser). */
+export interface DeviceSession {
+    /** The session id to sign it out with. */
+    id: string;
+    userAgent: string;
+    clientIp: string;
+    trusted: boolean;
+    createdAt: string;
+    lastUsedAt: string;
+    expiresAt: string | null;
+    current: boolean;
+}

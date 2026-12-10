@@ -7,6 +7,11 @@ import {
     TOO_MANY_WRONG_PASSWORDS,
     WRONG_CURRENT_PASSWORD,
     WRONG_CURRENT_WINDOW_MS,
+    MOCK_CURRENT_SESSION_ID,
+    SESSION_NOT_FOUND,
+    accessTokenIssuedAt,
+    demoDevices,
+    sessionResource,
     MAX_WRONG_CODES,
     MOCK_LOGIN_CODE,
     INVALID_RESET_TOKEN,
@@ -44,7 +49,9 @@ export const MOCK_LATENCY_MS = 400;
  * POST /auth/register (prints the verification link; the new account can't sign in: login knows only the demo one),
  * POST /auth/email-verifications,
  * POST /auth/password-changes (needs the access cookie; 5 wrong current passwords per 15 min, then a 429 until the
- * window ends: simpler than the backend, which then allows one more try every 3 min).
+ * window ends: simpler than the backend, which then allows one more try every 3 min),
+ * GET /me/sessions (this browser, from the request, plus two demo devices), DELETE /me/sessions/:id (a demo device
+ * goes away until the server restarts; this browser's id is a logout; a password change or reset removes the demo ones).
  * Bodies are parsed per route, never router-wide, so a request this router
  * doesn't handle reaches the /api proxy with its body untouched.
  * `now` is the clock (tests pass their own to reach expiry and resend times).
@@ -64,6 +71,8 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     const verifyLinks = new Map<string, number>();
     // Password change: wrong current passwords in the window that started with the first of them.
     let wrongCurrent = { count: 0, windowEndsAt: 0 };
+    // The other signed-in devices of the device list (this browser is added per request).
+    let otherDevices = demoDevices();
     const fieldProblem = (field: string, detail: string) => ({
         status: "422",
         code: "unprocessable_entity",
@@ -226,6 +235,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         resetLink = null; // a link works once
         pending = null; // a reset ends the pending logins
         password = newPassword;
+        otherDevices = []; // every other device is signed out
         res.sendStatus(204);
     });
 
@@ -331,6 +341,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
 
         wrongCurrent = { count: 0, windowEndsAt: 0 }; // the right password refills the budget
         password = newPassword;
+        otherDevices = []; // every other device is signed out
         pending = null; // a change ends the pending logins
         res.sendStatus(204);
     });
@@ -355,6 +366,58 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         await delay();
         const { status, body } = mockMe(req.cookies?.[ACCESS_COOKIE]);
         res.status(status).json(body);
+    });
+
+    authRouter.get("/me/sessions", async (req, res) => {
+        await delay();
+        const accessToken = req.cookies?.[ACCESS_COOKIE];
+        const me = mockMe(accessToken, now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        const at = now();
+        const issuedAt = accessTokenIssuedAt(accessToken);
+        const current = sessionResource(
+            MOCK_CURRENT_SESSION_ID,
+            {
+                userAgent: req.get("user-agent") ?? "",
+                clientIp: req.ip ?? "",
+                trusted: false,
+                signedInAt: issuedAt,
+                lastUsedAt: issuedAt,
+            },
+            true
+        );
+        const others = otherDevices.map((d) =>
+            sessionResource(d.id, { ...d, signedInAt: at - d.signedInAgoMs, lastUsedAt: at - d.lastUsedAgoMs }, false)
+        );
+        // The backend's default order: most recently used first.
+        const data = [current, ...others].sort((x, y) =>
+            y.attributes.last_used_at.localeCompare(x.attributes.last_used_at)
+        );
+        res.status(200).json({ jsonapi: { version: "1.1" }, data, links: { self: "/api/me/sessions" } });
+    });
+
+    authRouter.delete("/me/sessions/:id", async (req, res) => {
+        await delay();
+        const me = mockMe(req.cookies?.[ACCESS_COOKIE], now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        const { id } = req.params;
+        if (id === MOCK_CURRENT_SESSION_ID) {
+            clearSession(res); // signing out this session is a logout
+            res.sendStatus(204);
+            return;
+        }
+        if (!otherDevices.some((d) => d.id === id)) {
+            res.status(404).json(apiError(404, "not_found", "Not Found", SESSION_NOT_FOUND));
+            return;
+        }
+        otherDevices = otherDevices.filter((d) => d.id !== id);
+        res.sendStatus(204);
     });
 
     authRouter.post("/auth/logout", async (_req, res) => {
