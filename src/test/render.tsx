@@ -27,10 +27,15 @@ export function makeStore(data: Partial<DataState> = {}): AppStore {
 export const authenticated = { auth: { user: TEST_USER, status: AuthEnums.AUTHENTICATED } };
 export const checking = { auth: { user: null, status: AuthEnums.CHECKING } };
 
-/** Prints the current path so tests can assert where navigation ended up. */
+/** Prints the current path (and query) so tests can assert where navigation ended up. */
 function LocationProbe() {
     const location = useLocation();
-    return <div data-testid="location">{location.pathname}</div>;
+    return (
+        <>
+            <div data-testid="location">{location.pathname}</div>
+            <div data-testid="location-search">{location.search}</div>
+        </>
+    );
 }
 
 interface RenderOptions {
@@ -59,5 +64,11 @@ export function renderWithProviders(ui: ReactElement, { store = makeStore(), rou
             </Provider>
         </MemoryRouter>
     );
-    return { ...result, store, location: () => result.getByTestId("location").textContent };
+    return {
+        ...result,
+        store,
+        location: () => result.getByTestId("location").textContent,
+        /** The query string after the last navigation, `?` included ("" when none). */
+        search: () => result.getByTestId("location-search").textContent,
+    };
 }

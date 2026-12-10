@@ -74,10 +74,18 @@ describe("a page navigation with an expired access token (mock session endpoints
         expect(res.headers["cache-control"]).toBe("no-store");
     });
 
+    it("never puts an emailed link's token in the login URL when the session can't come back (review R1, 1.0.7)", async () => {
+        const res = await request(testApp())
+            .get(`/api/auth/resume?next=${encodeURIComponent("/reset-password?token=secret-reset-token")}`)
+            .set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/auth/login");
+    });
+
     it("goes to login with both cookies cleared when the refresh token is gone (the session can't come back)", async () => {
         const res = await request(testApp()).get("/api/auth/resume?next=%2Fabout").set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/auth/login");
+        expect(res.headers.location).toBe("/auth/login?next=%2Fabout");
         expect(setCookies(res)["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
     });
 
@@ -257,7 +265,7 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
             });
             const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
             expect(res.status).toBe(302);
-            expect(res.headers.location).toBe("/auth/login");
+            expect(res.headers.location).toBe("/auth/login?next=%2Fnotes");
             expect(setCookies(res)["app-access-token"]).toContain("Max-Age=0");
         }
     );
@@ -267,7 +275,7 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
             res.status(401).json(sessionError("account_inactive"));
         });
         const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
-        expect(res.headers.location).toBe("/auth/login?reason=account_inactive");
+        expect(res.headers.location).toBe("/auth/login?reason=account_inactive&next=%2Fnotes");
 
         const login = await request(app).get("/auth/login?reason=account_inactive");
         expect(preloadedState(login.text).data.authNotice).toBe("Your account is no longer active.");

@@ -22,6 +22,7 @@ import {
     mockRefresher,
     resumeUrl,
 } from "./resumeSession";
+import { loginUrl } from "../service/loginNext";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
 import { ERROR_PAGE_HTML } from "./errorPage";
@@ -208,7 +209,8 @@ export function createApp(config: AppConfig): Express {
             // 302, not 301: browsers cache a 301 forever, which would keep
             // bouncing the user to the login page even after they log in.
             if (matchedRoute?.protected && session.kind === "guest") {
-                return res.redirect(302, LOGIN_PATH);
+                // `next`: signing in goes back to the page asked for (src/service/loginNext.ts).
+                return res.redirect(302, loginUrl(req.originalUrl));
             }
 
             // A page reached by a one-time link (a token in its query) is never stored by any cache.

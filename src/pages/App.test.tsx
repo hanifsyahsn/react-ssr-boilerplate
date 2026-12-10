@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import pkg from "../../package.json";
 import { AuthEnums } from "../enums/auth";
+import { sessionEnded } from "../store";
 import { authenticated, makeStore, renderWithProviders } from "../test/render";
-import { setupMswServer } from "../test/mswServer";
+import { TEST_LOGIN_CODE, setupMswServer } from "../test/mswServer";
 import type { RouteContext } from "../types/routing";
 
 // Integration: the real route table rendered through App (nav + routing + auth).
@@ -126,6 +127,33 @@ describe("App routing", () => {
 
         expect(screen.getByRole("heading", { name: "Signed-in devices" })).toBeInTheDocument();
         expect(await screen.findByText("Safari on iPhone")).toBeInTheDocument();
+    });
+
+    it("a guest sent from /account/devices to login lands back on the devices page after signing in", async () => {
+        const { location } = renderWithProviders(<App />, { route: "/account/devices" });
+        expect(location()).toBe("/auth/login");
+        const user = userEvent.setup();
+
+        await user.type(screen.getByLabelText("Email"), "demo@example.com");
+        await user.type(screen.getByLabelText("Password"), "password123");
+        await user.click(screen.getByRole("button", { name: "Log in" }));
+        await user.type(await screen.findByLabelText("Sign-in code"), TEST_LOGIN_CODE);
+        await user.click(screen.getByRole("button", { name: "Verify" }));
+
+        await waitFor(() => expect(location()).toBe("/account/devices"));
+        expect(await screen.findByText("Safari on iPhone")).toBeInTheDocument();
+    });
+
+    it("an ended session on a protected page goes to login, and signing in comes back to it", async () => {
+        const store = makeStore(authenticated);
+        const { location, search } = renderWithProviders(<App />, { store, route: "/account/password" });
+
+        act(() => {
+            store.dispatch(sessionEnded({ notice: null }));
+        });
+
+        expect(location()).toBe("/auth/login");
+        expect(new URLSearchParams(search() ?? "").get("next")).toBe("/account/password");
     });
 
     it("passes the route context to pages so the server learns about a 404", () => {

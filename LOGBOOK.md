@@ -10,6 +10,12 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.7 · 2026-12-10 · enhance
+
+- **Back to the page after signing in:** a visitor sent to the login page because they weren't signed in (opening a signed-in-only page, a session that ended while on one, or an ended session found while refreshing on page load) now goes back to that page once signed in, its query included, instead of the home page. The page travels as `?next=` on the login URL.
+- Only pages on this site are followed: another site, `//host`, an `/api` path, an `/auth` page (login, register...) or a password-reset / email-verification link (its one-time token must never sit in the login page's address) sends the visitor home instead. The top bar's Logout still goes to a plain login page.
+- Rules: `auth-pages.md`, `ssr-server.md`, `testing.md` (the test helper also reports the query now). 40 new behaviour tests; 7 existing tests now expect the login redirect to carry `?next=` (the server's protected-page redirect, the resume route's session-end redirects), as decided; nothing else in them changed.
+
 ## 1.0.6 · 2026-12-10 · feature
 
 - **Signed-in devices** (`/account/devices`, linked from the top bar as "Devices" while signed in; guests are sent to the login page): every browser or app where the account is signed in, this one first and labelled "This device". Each row has a short name read from the browser's user agent ("Edge on Windows", "Safari on iPhone"; the full string on hover), its IP, when it was last used and signed in, and whether it stays signed in (remembered) or when it signs out by itself. The dates are in the visitor's own time zone, so the list loads in the browser after the page, which first says "Loading your devices…".

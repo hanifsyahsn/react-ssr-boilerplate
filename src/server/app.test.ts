@@ -608,7 +608,7 @@ describe("SSR of the change password page (protected)", () => {
         const res = await request(testApp()).get("/account/password");
 
         expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/auth/login");
+        expect(res.headers.location).toBe("/auth/login?next=%2Faccount%2Fpassword");
     });
 
     it("renders the form and the nav link for a signed-in user", async () => {
@@ -626,7 +626,7 @@ describe("SSR of the devices page (protected)", () => {
         const res = await request(testApp()).get("/account/devices");
 
         expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/auth/login");
+        expect(res.headers.location).toBe("/auth/login?next=%2Faccount%2Fdevices");
     });
 
     it("renders the page saying it is loading, without the devices (the browser loads them), and the nav link", async () => {

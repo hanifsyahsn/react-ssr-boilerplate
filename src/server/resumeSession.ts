@@ -7,6 +7,7 @@ import {
     REFRESH_COOKIE,
     TERMINAL_SESSION_CODES,
 } from "../service/session";
+import { LOGIN_PATH, loginUrl, safeNext } from "../service/loginNext";
 import { clearSession, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
 import type { JsonApiErrorResponse } from "../types/jsonApi";
@@ -25,7 +26,7 @@ import type { JsonApiErrorResponse } from "../types/jsonApi";
  * cookie with SameSite=None must not use this route as is (AD-25 condition).
  */
 export const RESUME_PATH = "/api/auth/resume";
-export const LOGIN_PATH = "/auth/login";
+export { LOGIN_PATH };
 
 /** "Just resumed" marker: a page whose new token is rejected too renders CHECKING instead of redirecting again. */
 export const RESUMED_COOKIE = "app-resumed";
@@ -41,28 +42,8 @@ export function resumeUrl(originalUrl: string): string {
     return `${RESUME_PATH}?next=${encodeURIComponent(originalUrl)}`;
 }
 
-/**
- * Where the resume route may send the browser back to: a path on this site
- * only (no other host, scheme, `//host` or `/\host`), never an /api path
- * (which would loop or hit the backend). Anything else → "/".
- */
-export function safeNext(value: unknown): string {
-    if (typeof value !== "string" || !value.startsWith("/")) return "/";
-    const base = "http://same.origin";
-    let url: URL;
-    try {
-        url = new URL(value, base);
-    } catch {
-        return "/";
-    }
-    if (url.origin !== base) return "/";
-    // Dot-segment normalization (`/.//evil.example`, `/..//evil.example`) can yield a
-    // leading "//" pathname while keeping `base` as origin, which browsers treat as a host.
-    if (url.pathname.startsWith("//")) return "/";
-    const lowerPath = url.pathname.toLowerCase();
-    if (lowerPath === "/api" || lowerPath.startsWith("/api/")) return "/";
-    return `${url.pathname}${url.search}${url.hash}`;
-}
+// The safe-path check lives in src/service/loginNext.ts, shared with the login page.
+export { safeNext };
 
 export interface RefreshResult {
     status: number;
@@ -114,7 +95,8 @@ export const mockRefresher: Refresher = async (req, res) => {
  * - refreshed, or `refresh_superseded` (another tab refreshed a moment ago and
  *   its cookies are already in the browser) → back to `next`;
  * - a session-end code (the backend cleared the cookies) → the login page,
- *   with `?reason=account_inactive` when the account was deactivated;
+ *   with `?reason=account_inactive` when the account was deactivated, and
+ *   `?next=<page>` so signing in goes back there;
  * - anything else (5xx, network, timeout) → back to `next`: the marker cookie
  *   makes that page render CHECKING, so a backend hiccup never logs anyone out.
  */
@@ -156,7 +138,7 @@ export function createResumeHandler(refresh: Refresher): RequestHandler {
         // answer all go back to `next`; only a session-end code goes to login.
         const code = (result.body as Partial<JsonApiErrorResponse> | null)?.errors?.[0]?.code;
         if (result.status === 401 && code && TERMINAL_SESSION_CODES.has(code)) {
-            return res.redirect(302, code === ACCOUNT_INACTIVE ? `${LOGIN_PATH}?reason=${code}` : LOGIN_PATH);
+            return res.redirect(302, loginUrl(next, code === ACCOUNT_INACTIVE ? code : undefined));
         }
         return res.redirect(302, next);
     };

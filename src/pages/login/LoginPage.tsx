@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
     EXPIRED_SIGN_IN,
     loginChallengeCleared,
@@ -11,6 +11,7 @@ import {
 import type { AppDispatch, AuthFailure, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
+import { afterLoginPath } from "../../service/loginNext";
 import { INFO_NOTICES, WRONG_CODE } from "../../service/session";
 import "./styles.css";
 
@@ -34,6 +35,9 @@ function LoginPage() {
     const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
     const location = useLocation();
+    // Sent here from a page that needs a sign-in: go back there afterwards (same site only, never an /auth page).
+    const [searchParams] = useSearchParams();
+    const afterLogin = afterLoginPath(searchParams.get("next"));
     const loadingCtx = useLoading();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -106,7 +110,7 @@ function LoginPage() {
         if (!loginThunk.fulfilled.match(result)) {
             setError(result.payload ?? "Failed to log in");
         } else if (result.payload.kind === "signedIn") {
-            navigate("/");
+            navigate(afterLogin);
         } else {
             // The password did its job: don't keep it around while the code step runs.
             setPassword("");
@@ -122,7 +126,7 @@ function LoginPage() {
         if (!result) return;
 
         if (verifyLoginCodeThunk.fulfilled.match(result)) {
-            navigate("/");
+            navigate(afterLogin);
             return;
         }
         setError(result.payload?.message ?? "Failed to verify the code");

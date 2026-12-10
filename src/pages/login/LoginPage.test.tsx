@@ -552,3 +552,60 @@ describe("Login page: one auth request at a time", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 });
+
+describe("Login page: back to the page asked for (next)", () => {
+    /** Signs in through both steps from the login page at `route`. */
+    async function signInFrom(route: string) {
+        const rendered = renderWithProviders(<LoginPage />, { route });
+        await submit("demo@example.com", "password123");
+        const user = userEvent.setup();
+        await user.type(await screen.findByLabelText("Sign-in code"), TEST_LOGIN_CODE);
+        await user.click(screen.getByRole("button", { name: "Verify" }));
+        return rendered;
+    }
+
+    it("the right code goes back to the page in next, with its query", async () => {
+        const { store, location, search } = await signInFrom(
+            `/auth/login?next=${encodeURIComponent("/account/devices?tab=2")}`
+        );
+
+        await waitFor(() => expect(location()).toBe("/account/devices"));
+        expect(search()).toBe("?tab=2");
+        expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
+    });
+
+    it("a one-step login (200 to the password) goes back to next too", async () => {
+        server.use(http.post(`${API}/auth/login`, () => HttpResponse.json(userDocument())));
+        const { location } = renderWithProviders(<LoginPage />, { route: "/auth/login?next=%2Faccount%2Fpassword" });
+
+        await submit("demo@example.com", "password123");
+
+        await waitFor(() => expect(location()).toBe("/account/password"));
+    });
+
+    it.each([
+        ["another site", "https://evil.example/account"],
+        ["a protocol-relative host", "//evil.example"],
+        ["an API path", "/api/me"],
+        ["another auth page", "/auth/register"],
+    ])("goes home instead of %s", async (_what, next) => {
+        const { location, search } = await signInFrom(`/auth/login?next=${encodeURIComponent(next)}`);
+
+        await waitFor(() => expect(location()).toBe("/"));
+        expect(search()).toBe("");
+    });
+
+    it("keeps next through a wrong password", async () => {
+        const { location } = renderWithProviders(<LoginPage />, { route: "/auth/login?next=%2Faccount%2Fdevices" });
+        await submit("demo@example.com", "wrong");
+        await screen.findByRole("alert");
+        const user = userEvent.setup();
+        await user.clear(screen.getByLabelText("Password"));
+        await user.type(screen.getByLabelText("Password"), "password123");
+        await user.click(screen.getByRole("button", { name: "Log in" }));
+        await user.type(await screen.findByLabelText("Sign-in code"), TEST_LOGIN_CODE);
+        await user.click(screen.getByRole("button", { name: "Verify" }));
+
+        await waitFor(() => expect(location()).toBe("/account/devices"));
+    });
+});

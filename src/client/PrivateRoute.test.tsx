@@ -22,6 +22,13 @@ describe("PrivateRoute", () => {
         expect(location()).toBe("/auth/login");
     });
 
+    it("sends a guest to login with the page (query and hash too) as next, so signing in comes back", () => {
+        const { location, search } = renderWithProviders(guarded, { route: "/secret?tab=2#top", path: "/secret" });
+
+        expect(location()).toBe("/auth/login");
+        expect(new URLSearchParams(search() ?? "").get("next")).toBe("/secret?tab=2#top");
+    });
+
     it("renders nothing and does not redirect while auth is still CHECKING", () => {
         const { location } = renderWithProviders(guarded, { store: makeStore(checking), route: "/secret" });
         expect(screen.queryByText("secret content")).not.toBeInTheDocument();

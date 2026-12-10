@@ -108,7 +108,7 @@ describe("SSR page contract", () => {
     it("redirects a logged-out visitor of a protected page to /auth/login with a 302, before rendering", async () => {
         const res = await request(testApp()).get("/secret");
         expect(res.status).toBe(302); // not 301: browsers would cache it and keep bouncing after login
-        expect(res.headers.location).toBe("/auth/login");
+        expect(res.headers.location).toBe("/auth/login?next=%2Fsecret");
         expect(res.text).not.toContain("secret page");
     });
 
