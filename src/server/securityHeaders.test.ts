@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, testApp } from "../test/testApp";
 import { SECURITY_HEADERS } from "./securityHeaders";
+import { MAX_PAGE_PATH_LENGTH } from "./app";
 
 // AD-27: every answer carries the security headers, set by the app itself.
 
@@ -58,6 +59,7 @@ describe("security headers (AD-27)", () => {
         ["a missing hashed file (plain 404)", "/_app/bundle.gone.js", 404, undefined],
         ["the liveness probe", "/healthz", 200, undefined],
         ["the resume redirect (302)", "/api/auth/resume?next=/", 302, EXPIRED_ACCESS],
+        ["an over-long page path (414)", `/${"x".repeat(MAX_PAGE_PATH_LENGTH)}`, 414, undefined],
     ])("are on %s", async (_label, path, status, cookie) => {
         const req = request(testApp()).get(path).set("Accept", "text/html");
         const res = await (cookie ? req.set("Cookie", cookie) : req);

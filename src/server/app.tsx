@@ -55,6 +55,14 @@ export interface AppConfig {
 }
 
 /**
+ * Longest page path (raw, query not counted) the page handler routes and renders; a longer one gets 414 before
+ * the session check. React Router v6 matches a run of slashes in quadratic time (GHSA-x8j4-g9rr-8j87, fixed
+ * only in v7): about 0.3 s of CPU per request at Node's ~16 KB URL limit, about 4 ms at this length. Drop the
+ * guard (or keep it as a plain limit) when the app moves to React Router v7.
+ */
+export const MAX_PAGE_PATH_LENGTH = 2048;
+
+/**
  * Decodes the request path the way React Router does on the client, so the
  * server picks the same route (and runs its fetchData) for "/%61bout" as the
  * client renders for "/about". A malformed escape like "/%E0" is matched as-is.
@@ -167,6 +175,10 @@ export function createApp(config: AppConfig): Express {
               );
 
     app.get(/.*/, async (req: Request, res: Response) => {
+        // Before the session check and any route matching: see MAX_PAGE_PATH_LENGTH.
+        if (req.path.length > MAX_PAGE_PATH_LENGTH) {
+            return res.status(414).set("Cache-Control", "no-store").type("text/plain").send("URI Too Long");
+        }
         try {
             const store = createStore();
             const context: RouteContext = {};

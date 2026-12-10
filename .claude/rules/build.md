@@ -16,3 +16,10 @@ paths:
 - No hot reload: `npm run dev` rebuilds and restarts on every change (nodemon); open tabs refresh via live reload.
 - Tests use Vitest's own transform (`vitest.config.mts`), not webpack/Babel.
 - `package-lock.json` is committed and CI uses `npm ci`: commit lockfile changes together with `package.json` changes.
+
+## Dependency updates
+
+- Same-major updates: raise each range's floor to the installed version (`^x.y.z`), then `npm audit fix` (never `--force`: it installs majors). Biome stays pinned exact (`linting.md`). A major upgrade is its own change with its own review.
+- Check every advisory left over: does the code path reach this app? Record the verdict in the LOGBOOK entry. Measure a ReDoS on the built server (`curl` timing) instead of guessing.
+- **Accepted as of 1.0.11** (`npm audit` reports 4): nodemon → minimatch (dev only). React Router v6 (fixed only in v7) has four: data-router `redirect()` / SSR error hydration (n/a, declarative mode); backslash open redirect in `navigate` (covered: `safeNext` in `src/service/loginNext.ts`); quadratic matching of slash runs (covered by the 414 page path guard, `MAX_PAGE_PATH_LENGTH` in `src/server/app.tsx`). **Moving to React Router v7:** these four go away; revisit the guard.
+- Waiting majors (not before the next service is created): Vitest 5, path-to-regexp 9, dotenv 18, `@types/node` 26 (keep it at the runtime's Node major), React Router 7, webpack-cli 7, postcss-custom-media 12.

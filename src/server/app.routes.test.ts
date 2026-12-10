@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
+import { MAX_PAGE_PATH_LENGTH } from "./app";
 import { ERROR_MESSAGE, ERROR_TITLE } from "../components/error-screen/errorText";
 import pkg from "../../package.json";
 
@@ -169,5 +170,52 @@ describe("SSR page contract", () => {
         const res = await request(testApp()).get("/zzz");
         expect(res.status).toBe(200);
         expect(res.text).toContain("fallback");
+    });
+});
+
+// React Router v6 matches a run of slashes in quadratic time (GHSA-x8j4-g9rr-8j87, fixed only in v7), so the page
+// handler refuses an over-long path before any session check or route matching (1.0.11).
+describe("SSR page path length guard", () => {
+    const pathOfLength = (length: number) => `/${"x".repeat(length - 1)}`;
+
+    it("answers 414 to a page path longer than the limit, without rendering the app", async () => {
+        const res = await request(testApp()).get(pathOfLength(MAX_PAGE_PATH_LENGTH + 1));
+        expect(res.status).toBe(414);
+        expect(res.headers["content-type"]).toBe("text/plain; charset=utf-8");
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).toBe("URI Too Long");
+        expect(res.text).not.toContain("__PRELOADED_STATE__");
+    });
+
+    it("still renders a page path of exactly the limit", async () => {
+        const res = await request(testApp()).get(pathOfLength(MAX_PAGE_PATH_LENGTH));
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("fallback");
+    });
+
+    it("refuses a long run of slashes with 414 instead of handing it to route matching", async () => {
+        const res = await request(testApp()).get(`/${"/".repeat(15000)}x`);
+        expect(res.status).toBe(414);
+    });
+
+    it("checks the length before the session: an expired sign-in on an over-long path gets 414, not a resume redirect", async () => {
+        const res = await request(testApp())
+            .get(pathOfLength(MAX_PAGE_PATH_LENGTH + 1))
+            .set("Accept", "text/html")
+            .set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(414);
+        expect(res.headers.location).toBeUndefined();
+    });
+
+    it("counts the path only: a short path with a long query still renders", async () => {
+        const res = await request(testApp()).get(`/zzz?q=${"a".repeat(MAX_PAGE_PATH_LENGTH * 2)}`);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("fallback");
+    });
+
+    it("leaves /api paths to the API handler: an over-long /api path still gets the JSON:API 404", async () => {
+        const res = await request(testApp()).get(`/api/${"x".repeat(MAX_PAGE_PATH_LENGTH)}`);
+        expect(res.status).toBe(404);
+        expect(res.headers["content-type"]).toContain("application/vnd.api+json");
     });
 });

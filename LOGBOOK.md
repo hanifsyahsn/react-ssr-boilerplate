@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.11 · 2026-12-10 · enhance
+
+- **Dependency update, same major versions only:** `npm audit` went from 25 findings (2 critical, 15 high) to 4. Updated: Express 5.3, axios 1.22, http-proxy-middleware 3.0.11, path-to-regexp 8.4.2, serialize-javascript 7.1.5, React / React DOM 19.3.1, React Router 6.30.6, Redux Toolkit 2.16, Babel 7.29.17, webpack 5.113, Tailwind 4.3.5, Biome 2.6.10 (still pinned exact) and the rest within their ranges; transitive fixes through `npm audit fix` (proxy-addr, body-parser, fast-uri, cross-spawn, ...). No major upgrades yet (Vitest 5, path-to-regexp 9, dotenv 18, `@types/node` 26, React Router 7, webpack-cli 7, postcss-custom-media 12).
+- **Page path length guard:** React Router v6 matches a URL with a long run of slashes in quadratic time (GHSA-x8j4-g9rr-8j87), and only v7 fixes it. Measured on the built server: 0.29 s of CPU for a 15,000-slash URL versus 10 ms for a normal page. The page handler now answers `414 URI Too Long` (plain text, `no-store`) to a page path over 2,048 characters, before the session check and any route matching. The query doesn't count, and `/api` paths are not affected.
+- Still reported and accepted: nodemon's minimatch (dev only, watches our own files) and three React Router v6 advisories that don't reach this app. Two concern data-router `redirect()` and SSR error hydration (this app uses declarative `BrowserRouter` / `StaticRouter`). The third is the backslash open redirect in `navigate`: the only untrusted path we navigate to is `next`, and `safeNext` normalises it with `URL`, so backslash and tab tricks become `//host` and are refused. All of them go away with React Router v7.
+- Rules: `build.md` (dependency policy and the accepted findings), `ssr-server.md` (the guard), `testing.md`. 7 new behaviour tests ("SSR page path length guard" in `app.routes.test.ts`, the 414 in the AD-27 table of `securityHeaders.test.ts`); no existing test changed. Review round 1 (AD-23, Neon high): no a/b/c; its backlog line fixed (the 414 answer carries the security headers).
+
 ## 1.0.10 · 2026-12-10 · feature
 
 - **Remember this device:** the login's password step has a "Remember this device" checkbox, unticked by default, with the hint "Stay signed in here until you log out. Don't use on a shared computer." Ticked, the login sends `trust_device: true` and the backend keeps the session going until logout instead of ending it 7 days after sign-in; the device list then shows the device as remembered. The code step is unchanged (it still asks for the code).
