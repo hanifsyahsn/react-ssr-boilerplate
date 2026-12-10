@@ -178,6 +178,7 @@ function LoginPage() {
                         <label htmlFor="login-code">Sign-in code</label>
                         <input
                             id="login-code"
+                            className="font-mono"
                             ref={codeRef}
                             name="code"
                             inputMode="numeric"

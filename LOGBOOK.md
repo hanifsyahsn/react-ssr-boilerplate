@@ -10,6 +10,11 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.9 · 2026-12-10 · enhance
+
+- **AD-35 fonts, as server app M (owner's decision; Optional: the boilerplate's default, derived repos may choose their own):** the page uses system fonts, `--font-sans: "Segoe UI", Arial, Helvetica, sans-serif`, and downloads nothing: the Google Fonts Roboto Mono `<link>` is gone (no third-party request, no font swap). Body weight 400 (was 600 for Roboto Mono). The sign-in code field uses Tailwind's default `--font-mono` (`font-mono`), and the 500 page the same sans stack.
+- Rule `fonts.md` updated (AD-35 is the default only; a derived repo may change its fonts). New behaviour tests: `src/test/fonts.test.ts`, "SSR: fonts" in `app.test.ts`, the code field in `LoginPage.test.tsx`. No existing test changed.
+
 ## 1.0.8 · 2026-12-10 · feature
 
 - **AD-29 runtime config:** values that differ per environment and are needed in the browser now come from the server's environment when the page is served, not from the build, so one Docker image runs in dev and prod. The server sends an explicit list of keys to the page (`window.__APP_CONFIG__`, its own script) and renders with the same values, so the first HTML and the browser always agree. Nothing secret goes there: it is public. Pages read it with `useRuntimeConfig()`.

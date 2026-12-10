@@ -69,11 +69,6 @@ export function htmlDocument({
         </style>
         <link rel="stylesheet" href="${assets.css}" />
 
-        <link
-            href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap"
-            rel="stylesheet"
-        />
-
         <!-- AD-11: taps before React listens are remembered (and native submits blocked) -->
         <script>${EARLY_INPUT_SCRIPT}</script>
         <!-- Deferred: downloads while the page parses, runs after it (so after the state below).

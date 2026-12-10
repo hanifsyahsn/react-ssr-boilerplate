@@ -211,6 +211,12 @@ describe("Login page: the email code step (AD-26)", () => {
         await user.click(screen.getByRole("button", { name: "Verify" }));
     }
 
+    it("shows the sign-in code in the monospace font (fonts.md: font-mono)", async () => {
+        await toCodeStep();
+
+        expect(screen.getByLabelText("Sign-in code")).toHaveClass("font-mono");
+    });
+
     it("a right password shows the code step, where the code went, and doesn't sign in yet", async () => {
         const { store, location } = await toCodeStep();
 

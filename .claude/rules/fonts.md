@@ -6,7 +6,9 @@ paths:
   - "src/assets/**"
   - "webpack.*.js"
 ---
-# Fonts (recommendation from server app M, owner 2026-12-10)
+# Fonts (AD-35 optional default, as server app M; boilerplate since 1.0.9)
+
+**Scope (AD-35, Optional, owner 2026-12-10):** this is the boilerplate's **default**. A derived repo may change its fonts itself (brand fonts, another stack); nothing here binds it. When a repo adds a non-system font, point 3 is the recommended way.
 
 How server app M handles fonts (its `ui-layout-styling.md`, `editor.md`, `src/styles/global.css`, `webpack.client.js`):
 
@@ -23,4 +25,4 @@ How server app M handles fonts (its `ui-layout-styling.md`, `editor.md`, `src/st
 
 Why: system fonts render at once (no download, no swap or layout shift, no third-party request leaking visitors to a font CDN, nothing that fails behind an internal network); a self-hosted file is versioned, hashed and checked.
 
-**Today in the boilerplate (differs from the above):** the whole page uses `'Roboto Mono', monospace` from Google Fonts (`html, body` in `src/styles/global.css`, the `<link>` to `fonts.googleapis.com` in `src/server/render.tsx`). Not changed yet: aligning it (system stacks, dropping the Google Fonts request) is the owner's call.
+**In the boilerplate (1.0.9):** `src/styles/global.css` sets `@theme { --font-sans: "Segoe UI", Arial, Helvetica, sans-serif; }` (server app M's stack; the Go backend boilerplate's emails set no font) and `html, body { font-family: var(--font-sans); font-weight: 400; }`; `--font-mono` is not overridden; the login code field has `className="font-mono"`. The AD-28 500 page (`errorPage.ts`, no stylesheet) writes the same stack inline. No font `<link>` in `render.tsx` (Roboto Mono from Google Fonts until 1.0.8). Tests: `src/test/fonts.test.ts` (stack, no `--font-mono` override, no `@font-face` / font URL / other `@import`, the 500 page), "SSR: fonts" in `app.test.ts` (the only `<link>` is the app's own stylesheet), the code field's `font-mono` in `LoginPage.test.tsx`. A Tailwind utility (layer `utilities`) loses to plain unlayered CSS such as `.login-field input`: set the font with the utility only where no plain rule sets `font-family`.

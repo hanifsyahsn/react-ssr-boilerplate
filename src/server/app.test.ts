@@ -541,6 +541,15 @@ describe("SSR of the login page (AD-26)", () => {
     });
 });
 
+describe("SSR: fonts (fonts.md)", () => {
+    it("loads no font from another site: the only stylesheet is the app's own", async () => {
+        const res = await request(testApp()).get("/auth/login");
+
+        expect(res.text).not.toMatch(/fonts\.googleapis|fonts\.gstatic|Roboto/);
+        expect(res.text.match(/<link[^>]*>/g)).toEqual([expect.stringMatching(/^<link rel="stylesheet" href="\/_app\/[^"]+\.css" \/>$/)]);
+    });
+});
+
 describe("SSR runtime config (AD-29)", () => {
     /** The object the page inlines as window.__APP_CONFIG__. */
     function appConfig(html: string) {

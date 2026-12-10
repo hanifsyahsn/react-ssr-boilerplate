@@ -15,7 +15,7 @@ export const ERROR_PAGE_HTML = `<!DOCTYPE html>
         <meta name="robots" content="noindex" />
         <title>${ERROR_TITLE}</title>
         <style>
-            body { margin: 0; background: #f1f3f5; color: #0a3a40; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+            body { margin: 0; background: #f1f3f5; color: #0a3a40; font-family: "Segoe UI", Arial, Helvetica, sans-serif; }
             main { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; text-align: center; }
             h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
             p { margin: 0 0 1.5rem; }
