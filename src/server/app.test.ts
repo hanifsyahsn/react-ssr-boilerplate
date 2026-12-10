@@ -340,6 +340,7 @@ describe("/api proxy", () => {
             ["POST", "/api/auth/password-resets"],
             ["POST", "/api/auth/register"],
             ["POST", "/api/auth/email-verifications"],
+            ["POST", "/api/auth/password-changes"],
         ])("forwards %s %s, which the auth pages call", async (method, path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app).post(path);
@@ -578,5 +579,23 @@ describe("SSR of the register / verify email pages", () => {
 
         expect(res.text).toContain("This link is invalid or has expired. Ask for a new one.");
         expect(res.text).not.toContain("Verifying your email");
+    });
+});
+
+describe("SSR of the change password page (protected)", () => {
+    it("sends a guest to the login page with a 302", async () => {
+        const res = await request(testApp()).get("/account/password");
+
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/auth/login");
+    });
+
+    it("renders the form and the nav link for a signed-in user", async () => {
+        const res = await request(testApp()).get("/account/password").set("Cookie", VALID_ACCESS);
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('id="current-password"');
+        expect(res.text).toContain('id="new-password"');
+        expect(res.text).toContain('href="/account/password"');
     });
 });

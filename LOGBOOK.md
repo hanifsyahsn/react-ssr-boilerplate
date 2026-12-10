@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.5 · 2026-12-09 · feature
+
+- **Change password** (`/account/password`, linked from the top bar as "Change password" while signed in): the current password and a new one, both with the show / hide button. The first page only signed-in users can open: a visitor who isn't is sent to the login page.
+- After the change this device **stays signed in** and every other device is signed out (the backend does that); the page clears both fields and says so. A wrong current password is shown under its field; after 5 wrong ones the button waits for the `Retry-After` seconds. A new password that is too short or too long is said before anything is sent ("New password must be…", the backend's wording). An expired sign-in is refreshed and the change sent again, so it doesn't fail after 15 minutes on the page.
+- **Mock (`MOCK_AUTH=true`):** checks the current password (the demo one, or the last one set) and keeps the new one until the server restarts; 5 wrong ones in 15 minutes give a 429.
+- Rules: `auth-pages.md`, `ssr-server.md`, `client-state-api.md`, `testing.md`. 29 new behaviour tests (page, nav, client routing, service, mock, SSR, allowlist) plus 1 more from the allowlist's per-entry forward test; no existing test changed.
+
 ## 1.0.4 · 2026-12-09 · feature
 
 - **Create an account** (`/auth/register`, linked from the login page as "Create an account"): name, email and a password with the show / hide button. A password that is too short or too long is said before anything is sent; an email that already has an account (any case), an address under `.test` and the backend's other checks are shown under their own field.

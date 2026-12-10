@@ -140,6 +140,22 @@ export async function resetPassword(token: string, password: string): Promise<vo
     }
 }
 
+/**
+ * Changes the signed-in user's password (the current one is required). 204: this device stays signed in, every other
+ * one is signed out, pending logins end. Not in `AUTH_ENDPOINTS`: it is an authenticated call, so an expired access
+ * token is refreshed and the change retried once like any other.
+ */
+export async function changePassword(currentPassword: string, password: string): Promise<void> {
+    try {
+        await api.post(
+            "/auth/password-changes",
+            serialize("password-changes", { current_password: currentPassword, password })
+        );
+    } catch (err) {
+        throw toApiError(err, "Failed to change the password");
+    }
+}
+
 /** The caller's own account, read live (the role may be newer than at login). */
 export async function fetchMe(): Promise<User> {
     try {

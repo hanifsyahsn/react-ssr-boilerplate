@@ -32,12 +32,17 @@ export const RESEND_INTERVAL_MS = 60 * 1000; // at least 60 s between sends
 export const MAX_RESENDS = 3;
 export const MAX_WRONG_CODES = 5; // the 5th wrong code ends the challenge
 export const RESET_LINK_TTL_MS = 60 * 60 * 1000; // a reset link works 1 hour, once
+export const MAX_WRONG_CURRENT_PASSWORDS = 5; // password change: wrong current passwords per window
+export const WRONG_CURRENT_WINDOW_MS = 15 * 60 * 1000;
 export const VERIFY_LINK_TTL_MS = 24 * 60 * 60 * 1000; // a verification link works 24 hours, once
 
 /** The answer to every "forgot password" request, known email or not (the backend never tells). */
 export const RESET_LINK_SENT_MESSAGE = "If an account exists for that email, we've sent a link to reset the password.";
 /** The backend's text for an emailed link (reset, verification) that is unknown, used or expired. */
 export const INVALID_RESET_TOKEN = "This link is invalid or has expired. Ask for a new one.";
+/** Password change: the current password is wrong. */
+export const WRONG_CURRENT_PASSWORD = "The current password is incorrect.";
+export const TOO_MANY_WRONG_PASSWORDS = "Too many wrong attempts. Please wait a few minutes and try again.";
 /** Register: the email (any case) already has an account. */
 export const EMAIL_TAKEN = "That email is already registered.";
 /** Register: an address under `.test`, kept for the backend's test accounts. */

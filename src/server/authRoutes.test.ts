@@ -7,6 +7,10 @@ import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
 import {
     EMAIL_TAKEN,
     INVALID_RESET_TOKEN,
+    MAX_WRONG_CURRENT_PASSWORDS,
+    TOO_MANY_WRONG_PASSWORDS,
+    WRONG_CURRENT_PASSWORD,
+    WRONG_CURRENT_WINDOW_MS,
     MOCK_LOGIN_CODE,
     RESERVED_EMAIL,
     RESET_LINK_SENT_MESSAGE,
@@ -583,5 +587,103 @@ describe("mock POST /api/auth/email-verifications (verify email)", () => {
             expect(res.status).toBe(422);
             expect(res.body.errors[0]).toMatchObject({ code: "unprocessable_entity", source: { pointer: "/data/attributes/token" } });
         }
+    });
+});
+
+const passwordChange = (current: unknown, password: unknown) => ({
+    data: { type: "password-changes", attributes: { current_password: current, password } },
+});
+
+/** The clocked mock with a signed-in cookie valid at its clock, plus the change call. */
+function changeableMock() {
+    const mock = clockedMock();
+    const cookie = `app-access-token=mock-access.${Date.parse("2026-12-04T10:00:00Z")}`;
+    return {
+        ...mock,
+        change: (current: unknown, password: unknown, withCookie = true) => {
+            const call = request(mock.app).post("/auth/password-changes");
+            return (withCookie ? call.set("Cookie", cookie) : call).send(passwordChange(current, password));
+        },
+        loginWith: (password: string) => request(mock.app).post("/auth/login").send(credentials("demo@example.com", password)),
+    };
+}
+
+describe("mock POST /api/auth/password-changes (change password)", () => {
+    it("needs a signed-in user: 401 unauthorized without the access cookie", async () => {
+        const res = await changeableMock().change("password123", "N3w-Passw0rd", false);
+
+        expect(res.status).toBe(401);
+        expect(res.body.errors[0].code).toBe("unauthorized");
+    });
+
+    it("the right current password changes it (204): the new one signs in, the old one no longer does", async () => {
+        const mock = changeableMock();
+
+        expect((await mock.change("password123", "N3w-Passw0rd")).status).toBe(204);
+
+        expect((await mock.loginWith("password123")).status).toBe(401);
+        expect((await mock.loginWith("N3w-Passw0rd")).status).toBe(202);
+    });
+
+    it("a change ends the pending login: its code no longer signs in", async () => {
+        const mock = changeableMock();
+        const t = token(await mock.login());
+
+        await mock.change("password123", "N3w-Passw0rd");
+
+        expect((await mock.verify(t, MOCK_LOGIN_CODE)).body.errors[0].code).toBe("invalid_challenge");
+    });
+
+    it("a wrong current password is 422 wrong_password on current_password, and nothing changes", async () => {
+        const mock = changeableMock();
+
+        const res = await mock.change("nope", "N3w-Passw0rd");
+
+        expect(res.status).toBe(422);
+        expect(res.body.errors[0]).toMatchObject({
+            code: "wrong_password",
+            detail: WRONG_CURRENT_PASSWORD,
+            source: { pointer: "/data/attributes/current_password" },
+        });
+        expect((await mock.loginWith("password123")).status).toBe(202);
+    });
+
+    it("after 5 wrong current passwords even the right one is a 429 with Retry-After, until the 15 minutes pass", async () => {
+        const mock = changeableMock();
+        for (let i = 0; i < MAX_WRONG_CURRENT_PASSWORDS; i += 1) await mock.change("nope", "N3w-Passw0rd");
+
+        const blocked = await mock.change("password123", "N3w-Passw0rd");
+        expect(blocked.status).toBe(429);
+        expect(blocked.headers["retry-after"]).toBe(String(WRONG_CURRENT_WINDOW_MS / 1000));
+        expect(blocked.body.errors[0].detail).toBe(TOO_MANY_WRONG_PASSWORDS);
+
+        mock.advance(WRONG_CURRENT_WINDOW_MS);
+        expect((await mock.change("password123", "N3w-Passw0rd")).status).toBe(204);
+    });
+
+    it("the right current password refills the budget of wrong ones", async () => {
+        const mock = changeableMock();
+        for (let i = 0; i < MAX_WRONG_CURRENT_PASSWORDS - 1; i += 1) await mock.change("nope", "N3w-Passw0rd");
+        await mock.change("password123", "Second-Passw0rd");
+
+        for (let i = 0; i < MAX_WRONG_CURRENT_PASSWORDS - 1; i += 1) await mock.change("nope", "Third-Passw0rd");
+
+        expect((await mock.change("Second-Passw0rd", "Third-Passw0rd")).status).toBe(204);
+    });
+
+    it("answers one 422 per field: current password required, new password labelled New password", async () => {
+        const mock = changeableMock();
+
+        const missing = await mock.change("", undefined);
+        const short = await mock.change("password123", "short");
+
+        expect(missing.body.errors.map((e: { detail: string }) => e.detail)).toEqual([
+            "Current password is required.",
+            "New password is required.",
+        ]);
+        expect(short.body.errors[0]).toMatchObject({
+            detail: "New password must be at least 8 characters long.",
+            source: { pointer: "/data/attributes/password" },
+        });
     });
 });

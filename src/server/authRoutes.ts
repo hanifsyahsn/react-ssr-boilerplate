@@ -3,6 +3,10 @@ import {
     DUMMY_CREDENTIALS,
     DUMMY_USER,
     EMAIL_TAKEN,
+    MAX_WRONG_CURRENT_PASSWORDS,
+    TOO_MANY_WRONG_PASSWORDS,
+    WRONG_CURRENT_PASSWORD,
+    WRONG_CURRENT_WINDOW_MS,
     MAX_WRONG_CODES,
     MOCK_LOGIN_CODE,
     INVALID_RESET_TOKEN,
@@ -38,7 +42,9 @@ export const MOCK_LATENCY_MS = 400;
  * POST /auth/password-reset-requests (prints the link to the console: there is no email),
  * POST /auth/password-resets (the new password works for the next login, until the server restarts),
  * POST /auth/register (prints the verification link; the new account can't sign in: login knows only the demo one),
- * POST /auth/email-verifications.
+ * POST /auth/email-verifications,
+ * POST /auth/password-changes (needs the access cookie; 5 wrong current passwords per 15 min, then a 429 until the
+ * window ends: simpler than the backend, which then allows one more try every 3 min).
  * Bodies are parsed per route, never router-wide, so a request this router
  * doesn't handle reaches the /api proxy with its body untouched.
  * `now` is the clock (tests pass their own to reach expiry and resend times).
@@ -56,6 +62,8 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     // Accounts made through register (lowercase emails) and their verification links (token -> expiry).
     const registered = new Set<string>([DUMMY_CREDENTIALS.email]);
     const verifyLinks = new Map<string, number>();
+    // Password change: wrong current passwords in the window that started with the first of them.
+    let wrongCurrent = { count: 0, windowEndsAt: 0 };
     const fieldProblem = (field: string, detail: string) => ({
         status: "422",
         code: "unprocessable_entity",
@@ -274,6 +282,56 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
             return;
         }
         verifyLinks.delete(token); // a link works once
+        res.sendStatus(204);
+    });
+
+    authRouter.post("/auth/password-changes", json, async (req, res) => {
+        await delay();
+        const me = mockMe(req.cookies?.[ACCESS_COOKIE], now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        const { current_password: currentPassword, password: newPassword } = req.body?.data?.attributes ?? {};
+        const problems = [];
+        if (typeof currentPassword !== "string" || !currentPassword) {
+            problems.push(fieldProblem("current_password", "Current password is required."));
+        }
+        const newProblem =
+            typeof newPassword === "string" && newPassword
+                ? newPasswordProblem(newPassword, "New password")
+                : "New password is required.";
+        if (newProblem) problems.push(fieldProblem("password", newProblem));
+        if (problems.length > 0) {
+            res.status(422).json({ errors: problems });
+            return;
+        }
+
+        if (now() >= wrongCurrent.windowEndsAt) wrongCurrent = { count: 0, windowEndsAt: 0 };
+        if (wrongCurrent.count >= MAX_WRONG_CURRENT_PASSWORDS) {
+            // Past the limit the right password is refused too, until the window ends.
+            res.setHeader("Retry-After", String(Math.ceil((wrongCurrent.windowEndsAt - now()) / 1000)));
+            res.status(429).json(apiError(429, "too_many_requests", "Too Many Requests", TOO_MANY_WRONG_PASSWORDS));
+            return;
+        }
+        if (currentPassword !== password) {
+            if (wrongCurrent.count === 0) wrongCurrent.windowEndsAt = now() + WRONG_CURRENT_WINDOW_MS;
+            wrongCurrent.count += 1;
+            res.status(422).json(
+                apiError(
+                    422,
+                    "wrong_password",
+                    "Unprocessable Entity",
+                    WRONG_CURRENT_PASSWORD,
+                    "/data/attributes/current_password"
+                )
+            );
+            return;
+        }
+
+        wrongCurrent = { count: 0, windowEndsAt: 0 }; // the right password refills the budget
+        password = newPassword;
+        pending = null; // a change ends the pending logins
         res.sendStatus(204);
     });
 

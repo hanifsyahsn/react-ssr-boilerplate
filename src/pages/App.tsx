@@ -30,7 +30,7 @@ const App = ({ context }: AppProps) => {
                 {" | "}
                 {auth.status === AuthEnums.AUTHENTICATED ? (
                     <>
-                        Hi, {auth.user?.name}{" "}
+                        Hi, {auth.user?.name} | <Link to="/account/password">Change password</Link>{" "}
                         <button type="button" onClick={handleLogout}>
                             Logout
                         </button>

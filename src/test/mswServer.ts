@@ -90,6 +90,26 @@ export const fieldError = (field: string, detail: string) =>
         { status: 422 }
     );
 
+/** The current password the fake backend's password change accepts. */
+export const TEST_CURRENT_PASSWORD = "password123";
+
+/** A 422 `wrong_password` on `/data/attributes/current_password`, as the backend's password change sends it. */
+export const wrongPassword = () =>
+    HttpResponse.json<JsonApiErrorResponse>(
+        {
+            errors: [
+                {
+                    status: "422",
+                    code: "wrong_password",
+                    title: "Unprocessable Entity",
+                    detail: "The current password is incorrect.",
+                    source: { pointer: "/data/attributes/current_password" },
+                },
+            ],
+        },
+        { status: 422 }
+    );
+
 /** The 201 of `POST /api/auth/register`: the account as the backend stores it (email and name trimmed). */
 export const registeredResponse = (name: string, email: string) =>
     HttpResponse.json(
@@ -140,6 +160,12 @@ export const defaultHandlers = [
     http.post(`${API}/auth/email-verifications`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
         if (body.data?.attributes?.token !== TEST_VERIFY_TOKEN) return invalidResetToken();
+        return new HttpResponse(null, { status: 204 });
+    }),
+    // Change password: TEST_CURRENT_PASSWORD is right, anything else is wrong_password.
+    http.post(`${API}/auth/password-changes`, async ({ request }) => {
+        const body = (await request.json()) as { data?: { attributes?: { current_password?: string } } };
+        if (body.data?.attributes?.current_password !== TEST_CURRENT_PASSWORD) return wrongPassword();
         return new HttpResponse(null, { status: 204 });
     }),
     http.post(`${API}/auth/password-resets`, async ({ request }) => {

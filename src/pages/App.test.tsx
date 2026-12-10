@@ -34,6 +34,19 @@ describe("App navigation bar", () => {
         expect(within(nav).queryByRole("link", { name: "Login" })).not.toBeInTheDocument();
     });
 
+    it("offers Change password to a logged-in user only", () => {
+        renderWithProviders(<App />, { store: makeStore(authenticated) });
+        expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Change password" })).toHaveAttribute(
+            "href",
+            "/account/password"
+        );
+    });
+
+    it("has no Change password link for a logged-out visitor", () => {
+        renderWithProviders(<App />);
+        expect(within(screen.getByRole("navigation")).queryByRole("link", { name: "Change password" })).toBeNull();
+    });
+
     it("logs the user out and sends them to the login page when Logout is clicked", async () => {
         const { store, location } = renderWithProviders(<App />, { store: makeStore(authenticated) });
 
@@ -68,6 +81,24 @@ describe("App routing", () => {
         stubAboutFetch();
         renderWithProviders(<App />, { route });
         expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    });
+
+    it("sends a guest who opens /account/password to the login page", () => {
+        const { location } = renderWithProviders(<App />, { route: "/account/password" });
+
+        expect(location()).toBe("/auth/login");
+        expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Change password" })).toBeNull();
+    });
+
+    it("shows the change password page to a signed-in user at /account/password", () => {
+        const { location } = renderWithProviders(<App />, {
+            store: makeStore(authenticated),
+            route: "/account/password",
+        });
+
+        expect(location()).toBe("/account/password");
+        expect(screen.getByRole("heading", { name: "Change password" })).toBeInTheDocument();
     });
 
     it("passes the route context to pages so the server learns about a 404", () => {

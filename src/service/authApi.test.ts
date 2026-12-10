@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import {
     RESET_LINK_SENT,
+    changePassword,
     fetchMe,
     login,
     logout,
@@ -18,6 +19,7 @@ import {
     TEST_CHALLENGE_TOKEN,
     TEST_LOGIN_CODE,
     TEST_RESET_TOKEN,
+    TEST_CURRENT_PASSWORD,
     TEST_VERIFY_TOKEN,
     apiError,
     challengeDocument,
@@ -419,5 +421,34 @@ describe("authApi.verifyEmail", () => {
     it("falls back to its own text when the backend's error has no JSON:API body", async () => {
         server.use(http.post(`${API}/auth/email-verifications`, () => new HttpResponse("Bad Gateway", { status: 502 })));
         await expect(verifyEmail(TEST_VERIFY_TOKEN)).rejects.toThrow("Failed to verify the email");
+    });
+});
+
+describe("authApi.changePassword", () => {
+    it("posts current_password and password as a JSON:API password-changes document (204, no body)", async () => {
+        let body: unknown;
+        server.use(
+            http.post(`${API}/auth/password-changes`, async ({ request }) => {
+                body = await request.json();
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).resolves.toBeUndefined();
+        expect(body).toEqual({
+            data: { type: "password-changes", attributes: { current_password: TEST_CURRENT_PASSWORD, password: "N3w-Passw0rd" } },
+        });
+    });
+
+    it("throws wrong_password with the backend's text on the current_password field", async () => {
+        const err = await changePassword("nope", "N3w-Passw0rd").catch((e) => e);
+        expect(err).toBeInstanceOf(JsonApiError);
+        expect(err.code).toBe("wrong_password");
+        expect(err.fieldErrors()).toEqual({ current_password: "The current password is incorrect." });
+    });
+
+    it("falls back to its own text when the backend's error has no JSON:API body", async () => {
+        server.use(http.post(`${API}/auth/password-changes`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).rejects.toThrow("Failed to change the password");
     });
 });
