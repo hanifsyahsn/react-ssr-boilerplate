@@ -10,6 +10,12 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.12 · 2026-12-10 · enhance · AD-14
+
+- **AD-14 CSS for older browsers:** PostCSS now flattens nested rules (`postcss-nesting`) and turns media range queries into `min-width` / `max-width` (`postcss-media-minmax`), after Tailwind and custom media, as static site A does. iOS < 16.5, Chrome < 112 and in-app WebViews drop both. This mattered already: the home page's `@media (--medium)` shipped as `(width > 768px)`, so on those browsers the wide-screen background never applied. It now ships as `(min-width: 769px)`. Checked in Edge: the background switches exactly between 768 and 769 px.
+- Newer units (`svh` / `dvh`, `cqi`...) need a plain fallback declaration of the same property first, or `@supports` (custom properties: `@supports` only). The boilerplate uses none today, and a test now checks every stylesheet.
+- AD-14 moved to Established in the register. New rule `css-older-browsers.md`; `build.md`, `testing.md`. New behaviour tests in `src/test/postcssPipeline.test.ts` (nesting and ranges flattened, custom media and nested media included; every source stylesheet clean after the pipeline; the fallback check with its own cases). No existing test changed. Review round 1 (AD-23, Neon medium): no a/b/c; its backlog line fixed (the check also catches negative values, upper-case units and `svmin` / `dvmax`).
+
 ## 1.0.11 · 2026-12-10 · enhance
 
 - **Dependency update, same major versions only:** `npm audit` went from 25 findings (2 critical, 15 high) to 4. Updated: Express 5.3, axios 1.22, http-proxy-middleware 3.0.11, path-to-regexp 8.4.2, serialize-javascript 7.1.5, React / React DOM 19.3.1, React Router 6.30.6, Redux Toolkit 2.16, Babel 7.29.17, webpack 5.113, Tailwind 4.3.5, Biome 2.6.10 (still pinned exact) and the rest within their ranges; transitive fixes through `npm audit fix` (proxy-addr, body-parser, fast-uri, cross-spawn, ...). No major upgrades yet (Vitest 5, path-to-regexp 9, dotenv 18, `@types/node` 26, React Router 7, webpack-cli 7, postcss-custom-media 12).
