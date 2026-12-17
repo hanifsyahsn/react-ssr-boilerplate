@@ -10,6 +10,10 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.14 · 2026-12-17 · development
+
+- **New rule `new-repo.md`:** the checklist for creating a repo from the boilerplate, written while creating the first server app from 1.0.12: what to ask the owner first, how to copy (tracked files only, fresh history), what to rename, how to drop the About page and move its tests to fixture pages, docs and rules in the new repo, environment, and the checks before the first commit. Indexed in `CLAUDE.md`. No code or test changed.
+
 ## 1.0.13 · 2026-12-17 · development
 
 - **FE security decisions AD-36..AD-40 registered (backlog, not built yet):** from a read-only security audit of the boilerplate at 1.0.12. AD-36 runtime on a supported Node LTS (Node 24; Node 20 ended 2026-04-30). AD-37 React Router v6 stays, with behaviour tests that backslash / tab / `%09` tricks in `next` never leave the site. AD-38 dependency audit in CI and weekly, with a reviewed exceptions list. AD-39 production start-up guards (`API_BASE_URL` required, `MOCK_AUTH=true` only with a second explicit flag). AD-40 script CSP with per-response nonces, Report-Only with a `/csp-report` log first, then enforced (static sites: hashes in `_headers`). Build order AD-36 → AD-40; every derived repo follows.

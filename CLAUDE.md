@@ -47,4 +47,5 @@ npm start             # production server (run build first)
 | `versioning.md` | `package.json`, `LOGBOOK.md`, `src/version.ts`, `webpack.*.js`, `vitest.config.mts` | AD-13: version source, footer, commit titles, LOGBOOK, patch only here, release flow in deploying repos |
 | `fonts.md` | `src/**/*.{css,tsx}`, `src/server/render.tsx`, `src/assets/**`, `webpack.*.js` | AD-35 (optional default): fonts as server app M does them (boilerplate since 1.0.9): system stacks (`--font-sans`, Tailwind's default `--font-mono`), nothing downloaded; a font that must match exactly self-hosted + hashed + SHA-checked |
 | `css-older-browsers.md` | `src/**/*.css`, `postcss.config.js` | AD-14 (boilerplate since 1.0.12): PostCSS flattens nesting + media ranges; newer units (`dvh`, `cqi`...) need a hand-written fallback; tests check every stylesheet |
+| `new-repo.md` | `package.json`, `LOGBOOK.md`, `.gitignore`, `CLAUDE.md`, rules | checklist for creating a new repo from the boilerplate: questions, copy, renames, dropping the About page, docs / rules, env, verify |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |
