@@ -45,3 +45,6 @@ docs/review/
 # Server-side backups of deploy files (runbook: cp <file> <file>.bak-<version>)
 *.bak
 *.bak-*
+
+# Local-only plans (e.g. docs/security-plan.local.md)
+*.local.md
