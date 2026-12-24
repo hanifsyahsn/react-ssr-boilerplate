@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.15 · 2026-12-25 · enhance · AD-36
+
+- **Runtime moved from Node 20 to Node 24 LTS:** Node 20 stopped getting security fixes on 2026-04-30, and it is the process that serves every page. The Docker image, CI, `engines` in `package.json` (`>=24`) and `@types/node` now all say 24, which is supported until 2028-04-30. Node 26 is the next step. Nothing changes for users: the client bundle built on 20 and on 24 is the same file.
+- The Node 24 types showed that `LiftLoader` used `Array.prototype.at`, which our ES2019 target leaves out for older browsers. Replaced with a plain index; same behaviour. Two test helpers changed the same way (`mock.lastCall`), their assertions did not.
+- Checked on Node 24 itself: lint, typecheck, all 839 tests with coverage, the production image (`/healthz`, UID 10001, clean exit on SIGTERM), and login, reload and logout in Edge in mock mode at 390 and 1280 px.
+- New behaviour tests in `src/test/nodeVersion.test.ts`: the image is on Node 24 or newer in both stages, and every CI workflow, `engines` and `@types/node` are on the same major. Each was seen to fail with one place left on another version. One more in `LiftLoader.test.tsx`: a select whose server HTML marks two options is left alone.
+- The image is larger (Node 24's base image, plus a TypeScript binary npm 11 installs through `postcss-loader`): noted in `build.md`, not changed here. AD-36 moved to Established in the register; rules `build.md`, `docker-deploy.md`, `testing.md`. Review round 1 (AD-23, Neon high): no a/b/c; its two backlog lines fixed (every workflow is checked, the two-options case has a test).
+
 ## 1.0.14 · 2026-12-17 · development
 
 - **New rule `new-repo.md`:** the checklist for creating a repo from the boilerplate, written while creating the first server app from 1.0.12: what to ask the owner first, how to copy (tracked files only, fresh history), what to rename, how to drop the About page and move its tests to fixture pages, docs and rules in the new repo, environment, and the checks before the first commit. Indexed in `CLAUDE.md`. No code or test changed.

@@ -350,7 +350,7 @@ function resettableMock() {
         requestLink: async (): Promise<string> => {
             info.mockClear();
             await request(mock.app).post("/auth/password-reset-requests").send(resetRequest("demo@example.com"));
-            const line = String(info.mock.calls.at(-1)?.[0] ?? "");
+            const line = String(info.mock.lastCall?.[0] ?? "");
             return line.match(/token=(\S+)$/)?.[1] ?? "";
         },
         printed: () => info.mock.calls.map((call) => String(call[0])),
@@ -484,7 +484,7 @@ function registeringMock() {
         register: async (attributes: Record<string, unknown> = JANE) => {
             info.mockClear();
             const res = await request(mock.app).post("/auth/register").send(registration(attributes));
-            const line = String(info.mock.calls.at(-1)?.[0] ?? "");
+            const line = String(info.mock.lastCall?.[0] ?? "");
             return { res, token: line.match(/token=(\S+)$/)?.[1] ?? "", printed: line };
         },
         verify: (t: unknown) =>

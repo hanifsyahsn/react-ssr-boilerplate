@@ -23,7 +23,7 @@ function serverSelected(select: HTMLSelectElement): HTMLOptionElement[] {
     const options = Array.from(select.options);
     const marked = options.filter((option) => option.defaultSelected);
     if (select.multiple) return marked;
-    const last = marked.at(-1);
+    const last = marked[marked.length - 1];
     if (last) return [last];
     const first = select.size > 1 ? undefined : options.find((option) => !option.disabled);
     return first ? [first] : [];

@@ -1,8 +1,8 @@
 # AD-18: the same file on every server. Per-server values (container name, port,
 # network) live in .env and are read by docker-compose.yml, never written here.
 
-# Node major = CI's (.github/workflows/ci.yml)
-ARG NODE_VERSION=20
+# AD-36: a supported Node LTS, the same major in CI (.github/workflows/ci.yml) and package.json (engines, @types/node)
+ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-alpine AS builder
 WORKDIR /app

@@ -265,6 +265,15 @@ describe("syncTypedValues (text typed before React listened)", () => {
         expect(onChange).not.toHaveBeenCalled();
     });
 
+    it("leaves an untouched select alone when the server marked two options selected (the browser shows the last one)", () => {
+        const root = document.createElement("div");
+        root.innerHTML = `<select aria-label="role">
+            <option value="a" selected>A</option><option value="b" selected>B</option><option value="c">C</option>
+        </select>`;
+        expect(field(root, "role").value).toBe("b");
+        expect(syncTypedValues(root)).toBe(0);
+    });
+
     it("still hands over a choice made in such a select before React listened", async () => {
         const root = await serverHtmlTypedThenHydrated(<Filters />, (r) => {
             field(r, "sort").value = "old";
