@@ -27,7 +27,7 @@ const isSubmitButton = (el: Element | null | undefined): el is HTMLButtonElement
     (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) && (el.type === "submit" || el.type === "image");
 
 /**
- * A password field with its own show / hide button (AD-24, `.claude/rules/password-input.md`), the same in every
+ * A password field with its own show / hide button (AD-24), the same in every
  * browser; Edge's built-in reveal eye is hidden in `global.css`. Masked by default. The button is a toggle: its name
  * stays "Show password" and `aria-pressed` carries the state (WAI-ARIA: a toggle's label doesn't change with its
  * state); the tooltip says what a click does. The toggle never moves the focus: with the field focused, a click keeps

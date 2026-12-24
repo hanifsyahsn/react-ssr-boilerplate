@@ -10,6 +10,11 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.16 · 2026-12-25 · development
+
+- **Code comments name the decision only:** three comments (`version.ts`, the password input and its test) pointed to a rule file. They now say just AD-13 / AD-24, so a repo created from this one doesn't copy a path to a file it keeps out of git. No code or test changed.
+- **Review rule (AD-23):** the review effort is set by what the code under review touches, never by the round number: high for risky areas, medium otherwise, also when round 2 checks a fix.
+
 ## 1.0.15 · 2026-12-25 · enhance · AD-36
 
 - **Runtime moved from Node 20 to Node 24 LTS:** Node 20 stopped getting security fixes on 2026-04-30, and it is the process that serves every page. The Docker image, CI, `engines` in `package.json` (`>=24`) and `@types/node` now all say 24, which is supported until 2028-04-30. Node 26 is the next step. Nothing changes for users: the client bundle built on 20 and on 24 is the same file.

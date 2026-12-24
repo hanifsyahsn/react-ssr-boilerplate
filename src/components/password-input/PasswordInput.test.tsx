@@ -68,8 +68,8 @@ function DisablePage({ disabled }: { disabled: boolean }) {
 const field = () => screen.getByLabelText("Password") as HTMLInputElement;
 const toggle = () => screen.getByRole("button", { name: "Show password" });
 
-// AD-24, `.claude/rules/password-input.md`. jsdom can't prove the caret restore or the mousedown preventDefault the
-// way a browser does: those need the real-browser check listed in the rule.
+// AD-24. jsdom can't prove the caret restore or the mousedown preventDefault the
+// way a browser does: those need a real-browser check.
 // A controlled PasswordInput and a controlled plain <input>, both with inline callback refs, re-rendered on each key
 function InlineRefPage({ ours, plain }: { ours: (node: HTMLInputElement | null) => void; plain: (node: HTMLInputElement | null) => void }) {
     const [password, setPassword] = useState("");
