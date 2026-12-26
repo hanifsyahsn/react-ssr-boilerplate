@@ -4,25 +4,47 @@
 
 export const LOGIN_PATH = "/auth/login";
 
+/** Any origin works: it only shows whether a path, read as a browser reads it, stays on the same one. */
+const SAME_ORIGIN = "http://same.origin";
+
+/** `path` as a browser reads it (`\` is `/`, tabs and newlines dropped, dot segments resolved), or null when it leaves this site. */
+function parseOnThisSite(path: string): URL | null {
+    let url: URL;
+    try {
+        url = new URL(path, SAME_ORIGIN);
+    } catch {
+        return null;
+    }
+    if (url.origin !== SAME_ORIGIN) return null;
+    // Dot-segment normalization (`/.//evil.example`, `/..//evil.example`) can yield a
+    // leading "//" pathname while keeping the origin, which browsers treat as a host.
+    return url.pathname.startsWith("//") ? null : url;
+}
+
+function isApiPath({ pathname }: URL): boolean {
+    const path = pathname.toLowerCase();
+    return path === "/api" || path.startsWith("/api/");
+}
+
 /**
  * A path on this site only (no other host, scheme, `//host` or `/\host`), never an /api path (which would loop or
  * hit the backend). Anything else → "/". Used by the resume route (AD-25) and, through `afterLoginPath`, by login.
+ * AD-37: every value from the URL or the user goes through here before a navigation, a link or a redirect.
  */
 export function safeNext(value: unknown): string {
     if (typeof value !== "string" || !value.startsWith("/")) return "/";
-    const base = "http://same.origin";
-    let url: URL;
+    const url = parseOnThisSite(value);
+    if (!url) return "/";
+    // The same check on the decoded path: `/%09/evil.example` stays here as written, but is another
+    // host for anything that decodes it on the way. A path that can't be decoded is no page of ours.
+    let decoded: string;
     try {
-        url = new URL(value, base);
+        decoded = decodeURIComponent(url.pathname);
     } catch {
         return "/";
     }
-    if (url.origin !== base) return "/";
-    // Dot-segment normalization (`/.//evil.example`, `/..//evil.example`) can yield a
-    // leading "//" pathname while keeping `base` as origin, which browsers treat as a host.
-    if (url.pathname.startsWith("//")) return "/";
-    const lowerPath = url.pathname.toLowerCase();
-    if (lowerPath === "/api" || lowerPath.startsWith("/api/")) return "/";
+    const decodedUrl = parseOnThisSite(decoded);
+    if (!decodedUrl || isApiPath(url) || isApiPath(decodedUrl)) return "/";
     return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -35,13 +57,9 @@ export const ONE_TIME_LINK_PAGES = ["/reset-password", "/verify-email"];
 
 /** Pages login never goes back to: the /auth pages (login itself, register...) and the one-time link pages. */
 function isNeverAfterLogin(path: string): boolean {
-    let pathname: string;
-    try {
-        // Compare the decoded path, as the router matches it (`/%61uth/login` is the login page).
-        pathname = decodeURIComponent(path.split(/[?#]/)[0]).toLowerCase();
-    } catch {
-        return true;
-    }
+    // Compare the decoded path, as the router matches it (`/%61uth/login` is the login page).
+    // It always decodes: `safeNext` has refused every path that doesn't.
+    const pathname = decodeURIComponent(path.split(/[?#]/)[0]).toLowerCase();
     return ["/auth", ...ONE_TIME_LINK_PAGES].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 }
 

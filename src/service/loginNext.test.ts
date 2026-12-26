@@ -1,6 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { LOGIN_PATH, ONE_TIME_LINK_PAGES, afterLoginPath, loginUrl } from "./loginNext";
+import { LOGIN_PATH, ONE_TIME_LINK_PAGES, afterLoginPath, loginUrl, safeNext } from "./loginNext";
 import { routes } from "../routes";
+import { OFF_SITE_PATHS } from "../test/offSitePaths";
+
+describe("AD-37: a value that could leave this site never becomes a target", () => {
+    it.each(OFF_SITE_PATHS)("%s gives /", (_what, value) => {
+        expect(safeNext(value)).toBe("/");
+        expect(afterLoginPath(value)).toBe("/");
+        expect(loginUrl(value)).toBe(LOGIN_PATH);
+    });
+
+    it.each([
+        ["an encoded backslash inside a name", "/notes/a%5Cb"],
+        ["encoded slashes inside a name", "/files/a%2F%2Fb"],
+        ["an encoded percent sign", "/notes/50%25"],
+        ["an encoded space and accent", "/notes/caf%C3%A9%20au%20lait"],
+        ["another address in the query", "/about?from=//evil.example&tab=%09"],
+        ["another address in the hash", "/about#//evil.example"],
+    ])("a page on this site is kept unchanged: %s", (_what, value) => {
+        expect(safeNext(value)).toBe(value);
+        expect(afterLoginPath(value)).toBe(value);
+    });
+});
+
+describe("AD-37: an /api path never becomes a target, however it is spelled", () => {
+    it.each([
+        ["as written", "/api/me"],
+        ["an encoded letter", "/%61pi/me"],
+        ["an encoded slash after it", "/api%2Fme"],
+        ["an encoded letter in capitals", "/%41PI/me"],
+        ["an encoded query mark right after it", "/api%3Fx=1"],
+        ["reached through encoded dot segments", "/notes%2F..%2Fapi%2Fme"],
+        ["left again only once decoded", "/api/..%2Fnotes"],
+    ])("%s gives /", (_what, value) => {
+        expect(safeNext(value)).toBe("/");
+        expect(loginUrl(value)).toBe(LOGIN_PATH);
+    });
+
+    it("a page whose name only starts with api is kept", () => {
+        expect(safeNext("/apiary/%61")).toBe("/apiary/%61");
+    });
+});
 
 describe("afterLoginPath: where a sign-in goes afterwards", () => {
     it.each([

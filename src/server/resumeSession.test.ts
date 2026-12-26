@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
+import { OFF_SITE_PATHS } from "../test/offSitePaths";
 import { EXPIRED_ACCESS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 import { safeNext } from "./resumeSession";
 
@@ -375,6 +376,33 @@ describe("the login page's reason notice", () => {
         const res = await request(testApp()).get(url);
         expect(preloadedState(res.text).data.authNotice).toBeNull();
     });
+});
+
+describe("AD-37: resume never redirects to another site", () => {
+    it.each(OFF_SITE_PATHS)("a refreshed session goes home instead of %s", async (_what, next) => {
+        const res = await request(testApp())
+            .get(`/api/auth/resume?next=${encodeURIComponent(next)}`)
+            .set("Cookie", `${EXPIRED_ACCESS}; ${VALID_REFRESH}`);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/");
+    });
+
+    it.each(OFF_SITE_PATHS)("an ended session goes to login without next instead of %s", async (_what, next) => {
+        const res = await request(testApp())
+            .get(`/api/auth/resume?next=${encodeURIComponent(next)}`)
+            .set("Cookie", EXPIRED_ACCESS);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe("/auth/login");
+    });
+
+    it.each(["/%09/evil.example", "/%5Cevil.example", "/%2Fevil.example"])(
+        "a link typed with the trick decoded once by the query goes home: next=%s",
+        async (next) => {
+            const res = await request(testApp()).get(`/api/auth/resume?next=${next}`);
+            expect(res.status).toBe(302);
+            expect(res.headers.location).toBe("/");
+        }
+    );
 });
 
 describe("safeNext: where resume may send the browser back to", () => {

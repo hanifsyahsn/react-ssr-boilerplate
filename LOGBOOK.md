@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.17 · 2026-12-26 · enhance · AD-37
+
+- **Addresses that try to leave the site after login:** React Router v6 passes on a path such as `/\evil.example` or one with a hidden tab, which a browser can read as another site; the fix exists only in v7. We stay on v6, and `safeNext` stops these values before any navigation or redirect. It already refused a plain backslash or tab. It now also checks the path decoded once, so `/%09/evil.example` and an encoded newline, `\`, `/` or dot segment go to the home page too. As written those stay on this site, so this closes a gap for anything that decodes the path on the way, not a known way out.
+- A path that can't be decoded now goes home everywhere, not only after login: a visitor whose access token expired on such an address lands on the home page instead of the 404 page. Encoded characters inside a normal address (`/notes/a%5Cb`) are kept.
+- An `/api` path is refused in every spelling (`/%61pi/me`, `/api%2Fme`), not only as written. Express answers these with a 404, but something in front that decodes the path could pass them to the backend. Found in review round 1 (AD-23), which had no a / b / c.
+- Every navigation, link and redirect in the code was checked: the targets are fixed texts or pass through `safeNext`; the one-time link pages go back to their own path only.
+- New behaviour tests over one shared list (`src/test/offSitePaths.ts`): the guard itself, the resume redirect with a live and an ended session, and the login page after signing in. The encoded cases were seen to fail before the change. No existing test changed. AD-37 moved to Established; rules `auth-pages.md`, `build.md`, `testing.md`.
+
 ## 1.0.16 · 2026-12-25 · development
 
 - **Code comments name the decision only:** three comments (`version.ts`, the password input and its test) pointed to a rule file. They now say just AD-13 / AD-24, so a repo created from this one doesn't copy a path to a file it keeps out of git. No code or test changed.
