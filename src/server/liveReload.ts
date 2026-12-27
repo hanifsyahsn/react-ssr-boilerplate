@@ -48,7 +48,7 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
     return `<script>
         (function () {
             var mode = ${JSON.stringify(mode)};
-            var buildId;
+            var buildId, es, retry;
 
             function showPrompt() {
                 if (document.getElementById("__livereload-prompt")) return;
@@ -68,7 +68,7 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
             }
 
             function connect() {
-                var es = new EventSource("/__livereload");
+                es = new EventSource("/__livereload");
                 es.onmessage = function (e) {
                     if (buildId && buildId !== e.data) {
                         if (mode === "auto") return location.reload();
@@ -77,10 +77,20 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
                     buildId = e.data;
                 };
                 es.onerror = function () {
-                    if (es.readyState === EventSource.CLOSED) setTimeout(connect, ${isDev ? 1000 : 10000});
+                    if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, ${isDev ? 1000 : 10000});
                 };
             }
             connect();
+
+            // A page kept for the back button would hold its connection open. Over HTTP/1.1 the browser allows
+            // 6 per host, so a few such pages stall the next page load. Coming back connects again.
+            window.addEventListener("pagehide", function () {
+                clearTimeout(retry);
+                es.close();
+            });
+            window.addEventListener("pageshow", function (e) {
+                if (e.persisted) connect();
+            });
         })();
     </script>`;
 }

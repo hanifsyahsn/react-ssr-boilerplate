@@ -62,6 +62,16 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     const delay = () => new Promise((resolve) => setTimeout(resolve, latencyMs));
     const json = express.json({ type: [JSON_API, "application/json"] });
     const authRouter = Router();
+    // Every JSON answer of the mock is JSON:API, like the backend's. Set when it answers, not before: a request
+    // this router doesn't handle goes on to the proxy without it.
+    authRouter.use((_req, res, next) => {
+        const send = res.json.bind(res);
+        res.json = (body) => {
+            res.type(JSON_API);
+            return send(body);
+        };
+        next();
+    });
     // The one account's pending login: a new login replaces it, a right code or the 5th wrong one ends it.
     let pending: MockChallenge | null = null;
     // The account's password: a reset changes it for this router's lifetime (a restart brings back the demo one).

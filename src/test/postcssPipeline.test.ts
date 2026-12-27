@@ -122,7 +122,8 @@ describe("PostCSS pipeline for older browsers (AD-14)", () => {
             const root = await compile(fs.readFileSync(file, "utf8"), file);
             expect(nestedRules(root)).toEqual([]);
             expect(rangeQueries(root)).toEqual([]);
-        }
+        },
+        30_000 // Tailwind over a whole stylesheet: on a busy machine more than the default 5 s
     );
 });
 

@@ -60,6 +60,18 @@ function clockedMock() {
 
 const login = () => request(app).post("/api/auth/login").set("Content-Type", JSON_API).send(JSON.stringify(VALID));
 
+describe("mock answers", () => {
+    it("carry the backend's JSON:API media type, errors included", async () => {
+        const answers = [
+            await login(),
+            await request(app).get("/api/me").set("Cookie", VALID_ACCESS),
+            await request(app).get("/api/me"),
+        ];
+        expect(answers.map((res) => res.status)).toEqual([202, 200, 401]);
+        for (const res of answers) expect(res.headers["content-type"]).toContain(JSON_API);
+    });
+});
+
 describe("mock POST /api/auth/login (step 1 of 2, AD-26)", () => {
     it("answers a right password with 202 + a login-challenges resource and sets no cookie yet", async () => {
         const res = await login();

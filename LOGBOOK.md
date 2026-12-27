@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.19 · 2026-12-27 · fix
+
+Parked review findings and reports from derived repos, those still worth fixing:
+
+- **Page loads no longer stall after a few back-button pages:** the live reload connection stayed open on every page the browser keeps for the back button. Over HTTP/1.1 (local servers, any server without HTTP/2) the 7th page load hung. The page now closes it when left and connects again when it comes back, so a deploy made meanwhile is still noticed. Checked in Edge on the production build: before, the 7th load stalled with 6 open connections; now 9 loads in a row with one.
+- **Session refresh works where the browser refuses Web Locks** (a sandboxed iframe): the request failed with the browser's error; it now refreshes without the lock.
+- A request whose query only mentions a login path (`?next=/auth/login`) is refreshed like any other; an empty message from the backend for a deactivated account falls back to its title; an untouched select whose first options sit in a disabled group no longer counts as changed by the user before the page was ready.
+- The server refuses to start when `client-assets.json` holds anything but plain `.js` / `.css` file names under `/_app/`. The mock answers with the backend's JSON:API media type.
+- Tests: new behaviour tests for each of these, seen to fail first, plus two for behaviour that was right but untested (offline during a refresh, `refresh_superseded` followed by another 401). The Web Locks stub in `api.test.ts` now checks `ifAvailable: true`. The stylesheet pipeline test gets 30 s, since it could pass the default 5 s on a busy machine. No existing expectation changed. Rules `client-state-api.md`, `ssr-server.md`.
+
 ## 1.0.18 · 2026-12-27 · enhance · AD-38
 
 - **Dependency audit in CI:** nothing told us when a package we ship got a known security hole. `npm run audit:prod` now fails on a high or critical advisory in a production dependency, on every push and pull request and every Monday (`.github/workflows/audit.yml`). It is a small script of our own over `npm audit`, no new dependency.

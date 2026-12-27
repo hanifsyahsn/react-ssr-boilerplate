@@ -43,6 +43,9 @@ const AUTH_ENDPOINTS = [
     "/auth/logout",
 ];
 
+/** By path only: a query may mention one of them (`?next=/auth/login`). */
+const isAuthEndpoint = (url: string) => AUTH_ENDPOINTS.includes(url.split(/[?#]/)[0]);
+
 export const REFRESH_LOCK = "app-auth-refresh";
 
 type RefreshOutcome =
@@ -81,14 +84,18 @@ async function runRefresh(checkFirst: boolean): Promise<RefreshOutcome> {
  * gets the lock at once refreshes; a tab that had to wait first checks `/me`,
  * because the tab before it has probably refreshed already. Without Web Locks
  * it is one refresh per tab, and the backend's `refresh_superseded` covers the race.
+ * The same when the browser has them but refuses (a sandboxed iframe): runRefresh never
+ * rejects, so a rejection here is always the lock's.
  */
 function refreshAcrossTabs(): Promise<RefreshOutcome> {
     const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
     if (!locks?.request) return runRefresh(false);
 
-    return locks.request(REFRESH_LOCK, { ifAvailable: true }, (lock) =>
-        lock ? runRefresh(false) : locks.request(REFRESH_LOCK, () => runRefresh(true))
-    );
+    return locks
+        .request(REFRESH_LOCK, { ifAvailable: true }, (lock) =>
+            lock ? runRefresh(false) : locks.request(REFRESH_LOCK, () => runRefresh(true))
+        )
+        .catch(() => runRefresh(false));
 }
 
 let inFlight: Promise<RefreshOutcome> | null = null;
@@ -104,7 +111,7 @@ function refreshOnce(): Promise<RefreshOutcome> {
 }
 
 function endSession(error: JsonApiErrorObject): void {
-    const notice = error.code === ACCOUNT_INACTIVE ? (error.detail ?? error.title) : null;
+    const notice = error.code === ACCOUNT_INACTIVE ? (error.detail || error.title) : null;
     storeRef?.dispatch(sessionEnded({ notice }));
 }
 
@@ -114,7 +121,7 @@ api.interceptors.response.use(
         const original = error.config as RetryableRequestConfig | undefined;
         const url = original?.url ?? "";
 
-        if (!original || error.response?.status !== 401 || AUTH_ENDPOINTS.some((path) => url.includes(path))) {
+        if (!original || error.response?.status !== 401 || isAuthEndpoint(url)) {
             return Promise.reject(error);
         }
 

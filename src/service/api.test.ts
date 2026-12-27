@@ -134,6 +134,21 @@ describe("api client: 401 unauthorized (expired access token)", () => {
         expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
     });
 
+    it("refresh_superseded, then still 401: rejects without looping, and keeps the user logged in", async () => {
+        const calls = track();
+        const store = loggedInStore();
+        server.use(
+            http.get(`${API}/things`, () => apiError(401, "unauthorized")),
+            http.post(`${API}/auth/refresh`, () => apiError(401, "refresh_superseded"))
+        );
+
+        await expect(api.get("/things")).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(calls["POST /api/auth/refresh"]).toBe(1);
+        expect(calls["GET /api/things"]).toBe(2);
+        expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
+    });
+
     it.each(["session_expired", "session_ended"])(
         "refresh answers %s: logs the user out (to the login page), no retry, no notice",
         async (code) => {
@@ -177,6 +192,30 @@ describe("api client: 401 unauthorized (expired access token)", () => {
         await expect(api.get("/things")).rejects.toMatchObject({ response: { status: 401 } });
         expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
     });
+
+    it("a refresh that never reaches the server (offline) rejects the request but keeps the user logged in", async () => {
+        const calls = track();
+        const store = loggedInStore();
+        server.use(
+            http.get(`${API}/things`, () => apiError(401, "unauthorized")),
+            http.post(`${API}/auth/refresh`, () => HttpResponse.error())
+        );
+
+        await expect(api.get("/things")).rejects.toMatchObject({ response: { status: 401 } });
+
+        expect(calls["GET /api/things"]).toBe(1);
+        expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
+    });
+
+    it("refreshes for a request whose query only mentions a login path", async () => {
+        const calls = track();
+        expiredThenOk();
+
+        const res = await api.get("/things?next=/auth/login");
+
+        expect(res.data).toEqual({ ok: "after refresh" });
+        expect(calls["POST /api/auth/refresh"]).toBe(1);
+    });
 });
 
 describe("api client: 401 that ends the session on any request", () => {
@@ -205,12 +244,15 @@ describe("api client: 401 that ends the session on any request", () => {
         expect(store.getState().data.authNotice).toBe("Your account is no longer active.");
     });
 
-    it("falls back to the error title when account_inactive has no detail", async () => {
+    it.each([
+        ["no detail", {}],
+        ["an empty detail", { detail: "" }],
+    ])("falls back to the error title when account_inactive has %s", async (_case, detail) => {
         const store = loggedInStore();
         server.use(
             http.get(`${API}/things`, () =>
                 HttpResponse.json(
-                    { errors: [{ status: "401", code: "account_inactive", title: "Account inactive" }] },
+                    { errors: [{ status: "401", code: "account_inactive", title: "Account inactive", ...detail }] },
                     { status: 401 }
                 )
             )
@@ -231,11 +273,17 @@ describe("api client: 401 that ends the session on any request", () => {
         expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
     });
 
-    it.each(["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"])(
+    it.each([
+        "/auth/login",
+        "/auth/login?fields[login-challenges]=email_masked",
+        "/auth/register",
+        "/auth/refresh",
+        "/auth/logout",
+    ])(
         "never refreshes for a 401 from %s (a wrong password is not an expired session)",
         async (path) => {
             const calls = track();
-            server.use(http.post(`${API}${path}`, () => apiError(401, "unauthorized")));
+            server.use(http.post(`${API}${path.split("?")[0]}`, () => apiError(401, "unauthorized")));
 
             await expect(api.post(path)).rejects.toMatchObject({ response: { status: 401 } });
             expect(calls["POST /api/auth/refresh"] ?? 0).toBe(path === "/auth/refresh" ? 1 : 0);
@@ -251,7 +299,7 @@ describe("api client: one refresh across tabs (Web Locks)", () => {
             (name: string, optionsOrCallback: unknown, maybeCallback?: (lock: unknown) => unknown) => {
                 names.push(name);
                 const callback = (maybeCallback ?? optionsOrCallback) as (lock: unknown) => unknown;
-                const ifAvailable = typeof optionsOrCallback === "object" && optionsOrCallback !== null;
+                const ifAvailable = (optionsOrCallback as { ifAvailable?: boolean }).ifAvailable === true;
                 return Promise.resolve(callback(ifAvailable && busy ? null : { name }));
             }
         );
@@ -268,6 +316,19 @@ describe("api client: one refresh across tabs (Web Locks)", () => {
 
         expect(names).toEqual([REFRESH_LOCK]);
         expect(calls["GET /api/me"]).toBeUndefined();
+        expect(calls["POST /api/auth/refresh"]).toBe(1);
+    });
+
+    it("refreshes without the lock when the browser refuses Web Locks (a sandboxed iframe)", async () => {
+        const request = vi.fn(() => Promise.reject(new DOMException("denied", "SecurityError")));
+        vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+        const calls = track();
+        expiredThenOk();
+
+        const res = await api.get("/things");
+
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(res.data).toEqual({ ok: "after refresh" });
         expect(calls["POST /api/auth/refresh"]).toBe(1);
     });
 

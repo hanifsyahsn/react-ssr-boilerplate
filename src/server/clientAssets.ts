@@ -9,15 +9,17 @@ export interface ClientAssets {
 /** URL prefix of the hashed client files; served with a one-year immutable cache. */
 export const CLIENT_ASSETS_PREFIX = "/_app/";
 
+/** The names go into HTML attributes as they are: a plain file name directly under the prefix, nothing else. */
+const isAssetPath = (value: unknown, ext: ".js" | ".css"): value is string =>
+    typeof value === "string" &&
+    value.startsWith(CLIENT_ASSETS_PREFIX) &&
+    value.endsWith(ext) &&
+    /^[\w.-]+$/.test(value.slice(CLIENT_ASSETS_PREFIX.length));
+
 function isClientAssets(value: unknown): value is ClientAssets {
     if (typeof value !== "object" || value === null) return false;
     const { js, css } = value as Record<string, unknown>;
-    return (
-        typeof js === "string" &&
-        typeof css === "string" &&
-        js.startsWith(CLIENT_ASSETS_PREFIX) &&
-        css.startsWith(CLIENT_ASSETS_PREFIX)
-    );
+    return isAssetPath(js, ".js") && isAssetPath(css, ".css");
 }
 
 /**

@@ -274,6 +274,15 @@ describe("syncTypedValues (text typed before React listened)", () => {
         expect(syncTypedValues(root)).toBe(0);
     });
 
+    it("leaves an untouched select alone when its first options sit in a disabled group (the browser skips them)", () => {
+        const root = document.createElement("div");
+        root.innerHTML = `<select aria-label="role">
+            <optgroup label="Old" disabled><option value="a">A</option></optgroup><option value="b">B</option>
+        </select>`;
+        field(root, "role").value = "b"; // what a browser shows (jsdom doesn't skip the group by itself)
+        expect(syncTypedValues(root)).toBe(0);
+    });
+
     it("still hands over a choice made in such a select before React listened", async () => {
         const root = await serverHtmlTypedThenHydrated(<Filters />, (r) => {
             field(r, "sort").value = "old";

@@ -25,7 +25,7 @@ function serverSelected(select: HTMLSelectElement): HTMLOptionElement[] {
     if (select.multiple) return marked;
     const last = marked[marked.length - 1];
     if (last) return [last];
-    const first = select.size > 1 ? undefined : options.find((option) => !option.disabled);
+    const first = select.size > 1 ? undefined : options.find((option) => !option.matches(":disabled")); // also in a disabled optgroup
     return first ? [first] : [];
 }
 

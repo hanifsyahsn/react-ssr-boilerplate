@@ -33,6 +33,9 @@ describe("readClientAssets", () => {
     it.each([
         ["no stylesheet", '{"js":"/_app/bundle.1.js"}'],
         ["a path outside /_app/ (not cached as immutable)", '{"js":"/bundle.js","css":"/_app/styles.1.css"}'],
+        ["a name that could break out of the HTML attribute", '{"js":"/_app/b.js\\" onload=\\"x.js","css":"/_app/s.css"}'],
+        ["a path in a folder below /_app/", '{"js":"/_app/../x/b.js","css":"/_app/s.css"}'],
+        ["a stylesheet where the bundle belongs", '{"js":"/_app/s.css","css":"/_app/s.css"}'],
         ["a non-string name", '{"js":1,"css":"/_app/styles.1.css"}'],
         ["null", "null"],
     ])("refuses a manifest with %s", (_name, content) => {

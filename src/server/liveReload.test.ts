@@ -71,6 +71,9 @@ class FakeEventSource {
     constructor(public url: string) {
         FakeEventSource.instances.push(this);
     }
+    close() {
+        this.readyState = FakeEventSource.CLOSED;
+    }
     emit(data: string) {
         this.onmessage?.({ data });
     }
@@ -80,11 +83,21 @@ function runScript(mode: LiveReloadMode, isDev = true) {
     const html = liveReloadClientScript(mode, isDev);
     const body = html.replace(/^\s*<script>/, "").replace(/<\/script>\s*$/, "");
     const reload = vi.fn();
-    const setTimeoutFake = vi.fn();
+    const setTimeoutFake = vi.fn(() => 7);
+    const clearTimeoutFake = vi.fn();
+    const page = new EventTarget(); // its own window, so earlier scripts don't hear this page's events
     FakeEventSource.instances = [];
-    new Function("location", "EventSource", "setTimeout", body)({ reload }, FakeEventSource, setTimeoutFake);
+    new Function("window", "location", "EventSource", "setTimeout", "clearTimeout", body)(
+        page,
+        { reload },
+        FakeEventSource,
+        setTimeoutFake,
+        clearTimeoutFake
+    );
     const latest = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
-    return { reload, setTimeoutFake, latest };
+    const leave = () => page.dispatchEvent(new Event("pagehide"));
+    const show = (persisted: boolean) => page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+    return { reload, setTimeoutFake, clearTimeoutFake, latest, leave, show };
 }
 
 const banner = () => document.getElementById("__livereload-prompt");
@@ -170,7 +183,7 @@ describe("live reload client script", () => {
         es.onerror!();
         expect(setTimeoutFake).toHaveBeenCalledWith(expect.any(Function), wait);
 
-        setTimeoutFake.mock.calls[0][0]();
+        (setTimeoutFake.mock.calls as unknown as [() => void][])[0][0]();
         expect(FakeEventSource.instances).toHaveLength(2);
     });
 
@@ -178,6 +191,38 @@ describe("live reload client script", () => {
         const { setTimeoutFake, latest } = runScript("auto");
         latest().onerror!();
         expect(setTimeoutFake).not.toHaveBeenCalled();
+    });
+
+    it("closes the connection when the page is left, so a page kept for the back button doesn't hold one", () => {
+        const { latest, leave } = runScript("prompt");
+        expect(latest().readyState).toBe(1);
+        leave();
+        expect(latest().readyState).toBe(FakeEventSource.CLOSED);
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it("connects again when the back button brings the page back, and still notices a build deployed meanwhile", () => {
+        const { latest, leave, show } = runScript("prompt");
+        latest().emit("build-1");
+        leave();
+        show(true);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        latest().emit("build-2");
+        expect(banner()).toHaveTextContent("A new version is available.");
+    });
+
+    it("keeps one connection on a normal page load (pageshow without the back button)", () => {
+        const { show } = runScript("prompt");
+        show(false);
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it("drops a waiting reconnect when the page is left, so coming back gives one connection, not two", () => {
+        const { clearTimeoutFake, latest, leave } = runScript("prompt");
+        latest().readyState = FakeEventSource.CLOSED;
+        latest().onerror!();
+        leave();
+        expect(clearTimeoutFake).toHaveBeenCalledWith(7);
     });
 });
 
