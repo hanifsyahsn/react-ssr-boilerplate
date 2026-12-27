@@ -7,6 +7,7 @@ import request from "supertest";
 import express from "express";
 import { AuthEnums } from "../enums/auth";
 import { API_ALLOWLIST } from "./apiAllowlist";
+import { BUNDLE_RETRY_SCRIPT } from "./boot";
 import { PASSWORD_RESET_NOTICE } from "../service/session";
 import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
@@ -55,16 +56,23 @@ describe("SSR: page rendering", () => {
         const res = await request(testApp()).get("/");
         expect(res.text).toContain(`<link rel="stylesheet" href="${TEST_CLIENT_ASSETS.css}" />`);
         expect(res.text).toMatch(
-            new RegExp(`<script defer fetchpriority="high" src="${TEST_CLIENT_ASSETS.js}" onerror="[^"]+"></script>`)
+            new RegExp(`<script nonce="[^"]+" id="client-bundle" defer fetchpriority="high" src="${TEST_CLIENT_ASSETS.js}"></script>`)
         );
         expect(res.text).toContain('<div id="server-loader" role="status" aria-live="polite">');
         expect(res.text).not.toContain("/bundle.js");
     });
 
+    it("listens for a bundle that fails to load before the page names the bundle, so an old page can reload itself", async () => {
+        const res = await request(testApp()).get("/");
+        const listener = res.text.indexOf(BUNDLE_RETRY_SCRIPT);
+        expect(listener).toBeGreaterThan(0);
+        expect(listener).toBeLessThan(res.text.indexOf(`src="${TEST_CLIENT_ASSETS.js}"`));
+    });
+
     it("runs the preloaded state before the bundle: the bundle is deferred, the state script is inline", async () => {
         const res = await request(testApp()).get("/");
         expect(res.text.indexOf("window.__PRELOADED_STATE__")).toBeGreaterThan(0);
-        expect(res.text).toMatch(/<script defer [^>]*src="\/_app\//);
+        expect(res.text).toMatch(/<script [^>]*defer [^>]*src="\/_app\//);
     });
 
     it("answers unknown paths with HTTP 404, a 404 title and the NotFound page", async () => {

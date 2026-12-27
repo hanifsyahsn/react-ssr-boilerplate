@@ -42,10 +42,13 @@ export function computeBuildId(files: string[]): string {
     return hash.digest("hex").slice(0, 12);
 }
 
-/** Inline <script> injected into the HTML shell; empty when live reload is off. */
+/**
+ * Code of the inline script in the HTML shell; empty when live reload is off. It styles the banner through
+ * `element.style`: a `style="…"` attribute in `innerHTML` violates the page's CSP (AD-40).
+ */
 export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): string {
     if (mode === "off") return "";
-    return `<script>
+    return `
         (function () {
             var mode = ${JSON.stringify(mode)};
             var buildId, es, retry;
@@ -57,8 +60,10 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
                 bar.setAttribute("role", "alert");
                 bar.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:8px;background:#111827;color:#f9fafb;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)";
                 bar.innerHTML = '<span>A new version is available.</span>'
-                    + '<button data-act="reload" style="padding:4px 10px;border:0;border-radius:6px;background:#f9fafb;color:#111827;cursor:pointer">Refresh</button>'
-                    + '<button data-act="dismiss" style="padding:4px 10px;border:1px solid #6b7280;border-radius:6px;background:transparent;color:#f9fafb;cursor:pointer">Later</button>';
+                    + '<button data-act="reload">Refresh</button>'
+                    + '<button data-act="dismiss">Later</button>';
+                bar.querySelector("[data-act=reload]").style.cssText = "padding:4px 10px;border:0;border-radius:6px;background:#f9fafb;color:#111827;cursor:pointer";
+                bar.querySelector("[data-act=dismiss]").style.cssText = "padding:4px 10px;border:1px solid #6b7280;border-radius:6px;background:transparent;color:#f9fafb;cursor:pointer";
                 bar.onclick = function (e) {
                     var act = e.target && e.target.getAttribute("data-act");
                     if (act === "reload") location.reload();
@@ -92,7 +97,7 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
                 if (e.persisted) connect();
             });
         })();
-    </script>`;
+    `;
 }
 
 export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev: boolean): void {

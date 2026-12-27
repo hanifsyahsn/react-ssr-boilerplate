@@ -1,0 +1,114 @@
+import crypto from "node:crypto";
+import express from "express";
+import type { ErrorRequestHandler, Express, Request, Response } from "express";
+import { ABOUT_URL } from "../pages/about/About";
+
+// AD-40: the script policy of every HTML page. Report-Only for now: the browser blocks nothing and posts each
+// violation to CSP_REPORT_PATH, which logs one line. Enforced later, after a dev release without reports.
+
+export const CSP_REPORT_PATH = "/csp-report";
+
+/** Largest report body read; a real one is 1-2 KB. */
+const MAX_REPORT_BYTES = "16kb";
+/** Log lines per minute: anyone can post here, and a flood must not push the real logs out of the rotation. */
+export const MAX_REPORTS_LOGGED_PER_MINUTE = 60;
+const MAX_FIELD_LENGTH = 200;
+
+/**
+ * Other origins the browser may call, taken from the code that calls them so an entry can't outlive it. Only the
+ * About demo page's today (a new repo drops both, new-repo.md); the backend is same-origin, behind `/api`.
+ */
+const CONNECT_ORIGINS = [new URL(ABOUT_URL).origin];
+
+/** A fresh, unguessable value per response: only inline code the server wrote itself carries it. */
+export function createNonce(): string {
+    return crypto.randomBytes(16).toString("base64");
+}
+
+/**
+ * The policy for one HTML response. An app that loads something else from another origin (an image CDN, a font)
+ * adds that origin to its directive here. No `style-src-attr`: a `style="…"` attribute in server HTML or
+ * `innerHTML` is a violation; styles set from script (React's `style` prop in the browser, `element.style`) are not.
+ */
+export function contentSecurityPolicy(nonce: string): string {
+    return [
+        "default-src 'self'",
+        `script-src 'nonce-${nonce}' 'strict-dynamic'`,
+        `style-src 'self' 'nonce-${nonce}'`,
+        "img-src 'self' data:",
+        ["connect-src 'self'", ...CONNECT_ORIGINS].join(" "),
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        `report-uri ${CSP_REPORT_PATH}`,
+    ].join("; ");
+}
+
+/** Sets the policy on an HTML answer. The enforced `frame-ancestors 'none'` (AD-27) is its own header and stays. */
+export function setPagePolicy(res: Response, nonce: string): void {
+    res.set("Content-Security-Policy-Report-Only", contentSecurityPolicy(nonce));
+}
+
+/** A report field for the log: no query or fragment (they can carry one-time tokens), printable, short. */
+function forLog(value: unknown): string | undefined {
+    if (typeof value !== "string" || value === "") return undefined;
+    return value
+        .split(/[?#]/, 1)[0]
+        ?.replace(/[^\x20-\x7e]/g, "?")
+        .slice(0, MAX_FIELD_LENGTH);
+}
+
+/** Code a browser extension put into the page: not ours, and it would keep the log from ever being quiet. */
+const isFromExtension = (value: unknown) => typeof value === "string" && /^[a-z-]+-extension(:|$)/.test(value);
+
+/**
+ * `POST /csp-report`: logs one line per violation a browser reports and answers 204. Registered before the
+ * proxy with its own body parser. A body that is not a report gets an empty 4xx and no log line.
+ */
+export function registerCspReport(app: Express): void {
+    let windowStart = 0;
+    let logged = 0;
+
+    const logReport = (report: Record<string, unknown>) => {
+        const now = Date.now();
+        if (now - windowStart >= 60_000) {
+            windowStart = now;
+            logged = 0;
+        }
+        logged += 1;
+        if (logged > MAX_REPORTS_LOGGED_PER_MINUTE) {
+            if (logged === MAX_REPORTS_LOGGED_PER_MINUTE + 1) console.warn("[csp] too many reports, the rest of this minute is not logged");
+            return;
+        }
+        const line = {
+            directive: forLog(report["effective-directive"]) ?? forLog(report["violated-directive"]),
+            blocked: forLog(report["blocked-uri"]),
+            page: forLog(report["document-uri"]),
+            source: forLog(report["source-file"]),
+            line: typeof report["line-number"] === "number" ? report["line-number"] : undefined,
+        };
+        console.warn(`[csp] violation ${JSON.stringify(line)}`);
+    };
+
+    const refuse: ErrorRequestHandler = (err, _req, res, _next) => {
+        // Not Express's own handler: it logs a stack for every malformed or oversized body.
+        res.status(typeof err?.status === "number" ? err.status : 400).end();
+    };
+
+    app.post(
+        CSP_REPORT_PATH,
+        express.json({ type: "application/csp-report", limit: MAX_REPORT_BYTES }),
+        (req: Request, res: Response) => {
+            const report: unknown = req.body?.["csp-report"];
+            if (typeof report !== "object" || report === null || Array.isArray(report)) {
+                res.status(400).end();
+                return;
+            }
+            const fields = report as Record<string, unknown>;
+            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"])) logReport(fields);
+            res.status(204).end();
+        },
+        refuse
+    );
+}

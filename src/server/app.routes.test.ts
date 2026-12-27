@@ -48,12 +48,22 @@ describe("SSR page contract", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await request(testApp()).get("/crash");
 
-        expect(res.text).toContain("<style>");
+        expect(res.text).toMatch(/<style nonce="[^"]+">/);
         expect(res.text).not.toContain("<script");
         expect(res.text).not.toContain("<link");
         expect(res.text).not.toContain("/_app/");
         expect(res.text).not.toContain("__PRELOADED_STATE__");
         expect(res.text).not.toContain("server-loader");
+    });
+
+    it("sends the page policy with the 500 page, whose inline style carries its nonce (AD-40)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const res = await request(testApp()).get("/crash");
+
+        const nonce = /<style nonce="([^"]+)">/.exec(res.text)?.[1];
+        expect(nonce).toBeTruthy();
+        expect(res.headers["content-security-policy-report-only"]).toContain(`style-src 'self' 'nonce-${nonce}'`);
+        expect(res.text).not.toMatch(/<[a-z][^>]*\s(on[a-z]+|style)=/i);
     });
 
     it("logs method, path and the error of a failed render on the server, never the query (AD-28)", async () => {

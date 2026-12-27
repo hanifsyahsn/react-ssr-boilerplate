@@ -10,6 +10,17 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.22 · 2026-12-27 · enhance · AD-40
+
+- **Every page now tells the browser which code belongs to it (script CSP), in Report-Only mode:** nothing is blocked yet. Each response has its own random nonce on the scripts and styles the server writes; any other script or style in the HTML, an inline handler, or a call to an unknown site is reported. Enforcing it is a separate later step, after one dev release without reports.
+- **New endpoint `POST /csp-report`:** browsers post violations there and the server logs one `[csp] violation …` line each. Queries are cut off (they can carry reset tokens), browser extensions are ignored, bodies over 16 KB are refused, at most 60 lines a minute.
+- The reload for a page that names an old bundle moved from an `onerror=` attribute to the inline script, and the new-version banner no longer uses `style="…"` attributes: a nonce covers neither. Both behave as before.
+- The About demo page's outside call (jsonplaceholder) is allowed by name, from the page's own URL; a new repo drops both together.
+- A page's HTML is now different on every request, so it is always sent in full, never answered with 304.
+- Tests: new `src/server/csp.test.ts` checks every route for code the policy would block, and the report endpoint, seen to fail with six deliberate breaks. Existing tests of the bundle tag, the bundle reload and the 500 page changed with the markup; their rules did not. Checked in Edge with production and development builds, also with the policy enforced by a proxy.
+- Docs: `auth-pages.md` now says sign up was checked against the real backend after 1.0.21 too.
+- Review round 1 (AD-23, Neon high): no a/b/c. Of its three backlog lines, two fixed with tests (a list sent as a report is refused; the reload listener comes before the bundle tag), one declined after a check in Edge (`frame-ancestors` does work in a Report-Only header).
+
 ## 1.0.21 · 2026-12-27 · enhance
 
 - **Sign up no longer tells whether an email has an account:** the Go backend boilerplate now answers a new and a taken email the same (its decision 0033: `202` with only a message, no account, no `409`). After a send the page always shows "Check your email" with the typed address and a Sign in link that carries it, instead of "Account created" or "That email is already registered." The email itself says what comes next: a verification link, or that the address already has an account.

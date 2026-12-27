@@ -26,7 +26,8 @@ import { loginUrl } from "../service/loginNext";
 import { liveReloadClientScript, registerLiveReloadEndpoint, type LiveReloadMode } from "./liveReload";
 import { htmlDocument, renderAppHtml } from "./render";
 import { runtimeConfigFrom } from "../config/runtimeConfig";
-import { ERROR_PAGE_HTML } from "./errorPage";
+import { errorPageHtml } from "./errorPage";
+import { createNonce, registerCspReport, setPagePolicy } from "./csp";
 import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
@@ -110,13 +111,16 @@ export function createApp(config: AppConfig): Express {
     // AD-18: liveness first, so no static file, session check or redirect can change its answer.
     registerHealthz(app);
 
+    // AD-40: where browsers report what the page policy (setPagePolicy below) would have blocked.
+    registerCspReport(app);
+
     if (config.liveReloadMode !== "off") {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);
     }
 
     // AD-10: hashed names never change content, so a year and `immutable` (no revalidation).
     // A name the build doesn't have (an old deploy's bundle) is a plain 404, never the SSR
-    // page: the bundle's onerror then reloads once for the current HTML (boot.ts).
+    // page: the HTML shell then reloads once for the current HTML (boot.ts).
     app.use(
         CLIENT_ASSETS_PREFIX,
         express.static(path.join(config.clientDir, CLIENT_ASSETS_PREFIX), { immutable: true, maxAge: "1y", index: false }),
@@ -179,6 +183,7 @@ export function createApp(config: AppConfig): Express {
         if (req.path.length > MAX_PAGE_PATH_LENGTH) {
             return res.status(414).set("Cache-Control", "no-store").type("text/plain").send("URI Too Long");
         }
+        const nonce = createNonce();
         try {
             const store = createStore();
             const context: RouteContext = {};
@@ -255,12 +260,14 @@ export function createApp(config: AppConfig): Express {
             // (revalidate) every time; signed-in pages already said no-store above.
             if (!res.get("Cache-Control")) res.set("Cache-Control", "no-cache");
             res.setHeader("Content-Type", "text/html");
+            setPagePolicy(res, nonce);
             res.send(
                 htmlDocument({
                     appHtml,
                     state: store.getState(),
                     status,
                     liveReloadScript,
+                    nonce,
                     assets: config.clientAssets,
                     runtimeConfig,
                 })
@@ -269,7 +276,8 @@ export function createApp(config: AppConfig): Express {
             // AD-28: method + path (never the query: it can carry tokens or `next`) and the
             // error go to the server log; the visitor gets the fixed 500 page, never the stack.
             console.error(`[ssr] 500 ${req.method} ${req.path}`, err);
-            res.status(500).set("Cache-Control", "no-store").type("html").send(ERROR_PAGE_HTML);
+            setPagePolicy(res, nonce);
+            res.status(500).set("Cache-Control", "no-store").type("html").send(errorPageHtml(nonce));
         }
     });
 

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ERROR_PAGE_HTML } from "../server/errorPage";
+import { errorPageHtml } from "../server/errorPage";
 
 // fonts.md (as server app M): system font stacks, nothing downloaded; codes use Tailwind's default --font-mono.
 const SANS = '"Segoe UI", Arial, Helvetica, sans-serif';
@@ -24,6 +24,6 @@ describe("fonts (fonts.md)", () => {
     });
 
     it("shows the 500 page in the same system stack", () => {
-        expect(ERROR_PAGE_HTML).toContain(`font-family: ${SANS};`);
+        expect(errorPageHtml("n")).toContain(`font-family: ${SANS};`);
     });
 });

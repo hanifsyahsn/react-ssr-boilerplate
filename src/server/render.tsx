@@ -9,7 +9,7 @@ import { LiftLoader } from "../components/loading/LiftLoader";
 import type { AppStore } from "../store";
 import type { RouteContext } from "../types/routing";
 import type { ClientAssets } from "./clientAssets";
-import { BUNDLE_RETRY_ONERROR, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
+import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_ID, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
 /** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
 export function renderAppHtml(
@@ -41,7 +41,10 @@ interface HtmlDocumentOptions {
     appHtml: string;
     state: unknown;
     status: number;
+    /** Code of the live reload script, "" when it is off. */
     liveReloadScript: string;
+    /** AD-40: this response's nonce, on every <script> and <style>. Never add an `on…=` or `style=` attribute: a nonce doesn't cover them. */
+    nonce: string;
     /** Hashed bundle and stylesheet (AD-10), from dist/client-assets.json. */
     assets: ClientAssets;
     /** AD-29: the browser-visible runtime config this page was rendered with (public: never a secret). */
@@ -53,6 +56,7 @@ export function htmlDocument({
     state,
     status,
     liveReloadScript,
+    nonce,
     assets,
     runtimeConfig = DEFAULT_RUNTIME_CONFIG,
 }: HtmlDocumentOptions): string {
@@ -64,29 +68,29 @@ export function htmlDocument({
 
         <title>${status === 404 ? "404 Not Found" : "SSR Boilerplate"}</title>
 
-        <style>
+        <style nonce="${nonce}">
             ${LOADER_CSS}
         </style>
         <link rel="stylesheet" href="${assets.css}" />
 
-        <!-- AD-11: taps before React listens are remembered (and native submits blocked) -->
-        <script>${EARLY_INPUT_SCRIPT}</script>
+        <!-- AD-11: taps before React listens are remembered (and native submits blocked);
+             a page naming a bundle an earlier deploy had reloads once -->
+        <script nonce="${nonce}">${BUNDLE_RETRY_SCRIPT}${EARLY_INPUT_SCRIPT}</script>
         <!-- Deferred: downloads while the page parses, runs after it (so after the state below).
-             fetchpriority high: Chrome fetches defer scripts at low priority, behind images.
-             onerror: a page naming a bundle an earlier deploy had reloads once. -->
-        <script defer fetchpriority="high" src="${assets.js}" onerror="${BUNDLE_RETRY_ONERROR}"></script>
+             fetchpriority high: Chrome fetches defer scripts at low priority, behind images. -->
+        <script nonce="${nonce}" id="${BUNDLE_SCRIPT_ID}" defer fetchpriority="high" src="${assets.js}"></script>
     </head>
     <body>
         ${LOADER_HTML}
 
         <div id="root">${appHtml}</div>
-        <script>
+        <script nonce="${nonce}">
             window.__PRELOADED_STATE__ = ${serializeState(state)};
         </script>
-        <script>
+        <script nonce="${nonce}">
             window.__APP_CONFIG__ = ${serializeState(runtimeConfig)};
         </script>
-        ${liveReloadScript}
+        ${liveReloadScript && `<script nonce="${nonce}">${liveReloadScript}</script>`}
     </body>
 </html>
 `;

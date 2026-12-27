@@ -85,12 +85,17 @@ export const EARLY_INPUT_SCRIPT =
     'document.addEventListener("click",function(e){if(window.__reactListening){window.__earlyTap=undefined;return}var b=e.target&&e.target.closest&&e.target.closest("#root button");if(b)window.__earlyTap=b},true);' +
     'document.addEventListener("submit",function(e){if(!window.__reactListening)e.preventDefault()},true);';
 
+/** Id of the bundle's <script>, by which BUNDLE_RETRY_SCRIPT knows it. */
+export const BUNDLE_SCRIPT_ID = "client-bundle";
+
 /**
- * `onerror` of the bundle's <script>. A page restored from an old copy (a tab the browser
+ * Runs before the bundle's <script> is parsed and hears it fail to load. A listener, not an
+ * `onerror=` attribute: a CSP nonce never covers an event-handler attribute (AD-40). Load errors
+ * don't bubble, so it listens in the capture phase. A page restored from an old copy (a tab the browser
  * reopened, a back/forward visit) can name a bundle an earlier deploy had and the current
  * one no longer serves: nothing would run and every button stays dead. Reload once to get
  * the current HTML; the per-URL flag keeps a bundle that is really missing from looping.
- * No double quotes: it goes into a double-quoted attribute.
  */
-export const BUNDLE_RETRY_ONERROR =
-    "try{var k='bundle-retry:'+this.src;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}catch(e){}";
+export const BUNDLE_RETRY_SCRIPT =
+    `document.addEventListener("error",function(e){var s=e.target;if(!s||s.id!=="${BUNDLE_SCRIPT_ID}")return;` +
+    'try{var k="bundle-retry:"+s.src;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");location.reload()}}catch(_){}},true);';

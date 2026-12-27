@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BUNDLE_RETRY_ONERROR, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_FADE_AFTER_S, LOADER_HTML } from "./boot";
+import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_ID, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_FADE_AFTER_S, LOADER_HTML } from "./boot";
 
 // AD-11: the inline parts of the HTML shell, run the way a browser runs them.
 
@@ -77,7 +77,7 @@ describe("early input, before React listens", () => {
     });
 });
 
-describe("bundle onerror (a page naming a bundle the current deploy doesn't have)", () => {
+describe("bundle that fails to load (a page naming a bundle the current deploy doesn't have)", () => {
     function storage(initial: Record<string, string> = {}) {
         const data = { ...initial };
         return {
@@ -88,9 +88,15 @@ describe("bundle onerror (a page naming a bundle the current deploy doesn't have
             },
         };
     }
-    /** Runs the attribute's code as the browser does: `this` is the <script>, globals by name. */
-    function fire(src: string, sessionStorage: unknown, location: { reload: () => void }) {
-        new Function("sessionStorage", "location", BUNDLE_RETRY_ONERROR).call({ src }, sessionStorage, location);
+    /** Runs the inline script on a page of its own, then fails the load of `src` the way a browser does (no bubbling). */
+    function fire(src: string, sessionStorage: unknown, location: { reload: () => void }, id = BUNDLE_SCRIPT_ID) {
+        const page = document.implementation.createHTMLDocument();
+        new Function("document", "sessionStorage", "location", BUNDLE_RETRY_SCRIPT)(page, sessionStorage, location);
+        const script = page.createElement("script");
+        script.id = id;
+        script.src = src;
+        page.head.appendChild(script);
+        script.dispatchEvent(new Event("error"));
     }
 
     it("reloads the page once to get the current HTML", () => {
@@ -126,8 +132,12 @@ describe("bundle onerror (a page naming a bundle the current deploy doesn't have
         expect(location.reload).not.toHaveBeenCalled();
     });
 
-    it("fits in a double-quoted HTML attribute", () => {
-        expect(BUNDLE_RETRY_ONERROR).not.toContain('"');
+    it("does not reload when something other than the bundle fails to load", () => {
+        const store = storage();
+        const location = { reload: vi.fn() };
+        fire("https://app.test/other.js", store, location, "other");
+        expect(location.reload).not.toHaveBeenCalled();
+        expect(store.data).toEqual({});
     });
 });
 

@@ -80,8 +80,7 @@ class FakeEventSource {
 }
 
 function runScript(mode: LiveReloadMode, isDev = true) {
-    const html = liveReloadClientScript(mode, isDev);
-    const body = html.replace(/^\s*<script>/, "").replace(/<\/script>\s*$/, "");
+    const body = liveReloadClientScript(mode, isDev);
     const reload = vi.fn();
     const setTimeoutFake = vi.fn(() => 7);
     const clearTimeoutFake = vi.fn();

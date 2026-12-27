@@ -5,16 +5,16 @@ import { ERROR_MESSAGE, ERROR_RELOAD, ERROR_TITLE } from "../components/error-sc
  * inline CSS, no bundle, no state, no script, so it shows even when the thing
  * that broke is the app itself. The same fixed text as the client ErrorScreen,
  * never the error. Reload is a plain link to this same URL (`href=""`), so it
- * needs no script.
+ * needs no script. `nonce`: this response's, for the inline style (AD-40).
  */
-export const ERROR_PAGE_HTML = `<!DOCTYPE html>
+export const errorPageHtml = (nonce: string): string => `<!DOCTYPE html>
 <html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>${ERROR_TITLE}</title>
-        <style>
+        <style nonce="${nonce}">
             body { margin: 0; background: #f1f3f5; color: #0a3a40; font-family: "Segoe UI", Arial, Helvetica, sans-serif; }
             main { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; text-align: center; }
             h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
