@@ -62,8 +62,20 @@ describe("SSR page contract", () => {
 
         const nonce = /<style nonce="([^"]+)">/.exec(res.text)?.[1];
         expect(nonce).toBeTruthy();
-        expect(res.headers["content-security-policy-report-only"]).toContain(`style-src 'self' 'nonce-${nonce}'`);
+        expect(res.headers["content-security-policy"]).toContain(`style-src 'self' 'nonce-${nonce}'`);
+        expect(res.headers["content-security-policy-report-only"]).toBeUndefined();
         expect(res.text).not.toMatch(/<[a-z][^>]*\s(on[a-z]+|style)=/i);
+    });
+
+    it("only reports on the 500 page with cspReportOnly, where framing stays forbidden (AD-40)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const res = await request(testApp({ cspReportOnly: true })).get("/crash");
+
+        expect(res.status).toBe(500);
+        const nonce = /<style nonce="([^"]+)">/.exec(res.text)?.[1];
+        expect(nonce).toBeTruthy();
+        expect(res.headers["content-security-policy-report-only"]).toContain(`style-src 'self' 'nonce-${nonce}'`);
+        expect(res.headers["content-security-policy"]).toBe("frame-ancestors 'none'");
     });
 
     it("logs method, path and the error of a failed render on the server, never the query (AD-28)", async () => {
@@ -89,7 +101,10 @@ describe("SSR page contract", () => {
             const res = await request(testApp()).get(path);
             expect(res.status, path).toBe(path === "/crash" ? 500 : 302);
             expect(res.headers["x-frame-options"], path).toBe("DENY");
-            expect(res.headers["content-security-policy"], path).toBe("frame-ancestors 'none'");
+            const csp = res.headers["content-security-policy"];
+            // The 500 is a page: its whole policy (AD-40) holds the same rule as one of its directives.
+            if (path === "/crash") expect(csp?.split("; ")).toContain("frame-ancestors 'none'");
+            else expect(csp).toBe("frame-ancestors 'none'");
             expect(res.headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
             expect(res.headers["x-content-type-options"], path).toBe("nosniff");
             expect(res.headers["permissions-policy"], path).toBe("geolocation=(), microphone=(), camera=()");

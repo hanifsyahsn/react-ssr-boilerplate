@@ -26,6 +26,12 @@ if (errors.length > 0) {
 const { mode: liveReloadMode, warning } = resolveLiveReloadMode(process.env.LIVE_RELOAD, isDev);
 if (warning) console.warn(warning);
 
+// AD-40: only the exact "true" turns blocking off, so a typo leaves the page policy enforced.
+const cspReportOnly = process.env.CSP_REPORT_ONLY === "true";
+if (cspReportOnly) {
+    console.warn("CSP_REPORT_ONLY=true: the page policy only reports ([csp] lines), nothing is blocked. Remove it once the log is quiet.");
+}
+
 // AD-10: names of the hashed client files; fails at startup when the build is missing.
 const clientDir = path.resolve(__dirname, "../../dist/client");
 const clientAssets = readClientAssets(path.resolve(__dirname, "../../dist/client-assets.json"));
@@ -34,6 +40,7 @@ const app = createApp({
     isDev,
     apiBaseUrl,
     mockAuth,
+    cspReportOnly,
     clientDir,
     clientAssets,
     liveReloadMode,

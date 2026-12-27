@@ -3,8 +3,8 @@ import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response } from "express";
 import { ABOUT_URL } from "../pages/about/About";
 
-// AD-40: the script policy of every HTML page. Report-Only for now: the browser blocks nothing and posts each
-// violation to CSP_REPORT_PATH, which logs one line. Enforced later, after a dev release without reports.
+// AD-40: the script policy of every HTML page. The browser blocks what breaks it and posts each violation to
+// CSP_REPORT_PATH, which logs one line. CSP_REPORT_ONLY=true reports without blocking.
 
 export const CSP_REPORT_PATH = "/csp-report";
 
@@ -45,9 +45,13 @@ export function contentSecurityPolicy(nonce: string): string {
     ].join("; ");
 }
 
-/** Sets the policy on an HTML answer. The enforced `frame-ancestors 'none'` (AD-27) is its own header and stays. */
-export function setPagePolicy(res: Response, nonce: string): void {
-    res.set("Content-Security-Policy-Report-Only", contentSecurityPolicy(nonce));
+/**
+ * Sets the policy on an HTML answer. Enforced, it replaces the short `frame-ancestors 'none'` policy every answer
+ * starts with (AD-27) and carries the same rule; with `reportOnly` that short one stays enforced next to it.
+ */
+export function setPagePolicy(res: Response, nonce: string, reportOnly: boolean): void {
+    const header = reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
+    res.set(header, contentSecurityPolicy(nonce));
 }
 
 /** A report field for the log: no query or fragment (they can carry one-time tokens), printable, short. */

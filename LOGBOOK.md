@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.24 · 2026-12-27 · enhance · AD-40
+
+- **The script policy (CSP) of every page is now enforced:** the browser refuses scripts and styles the server didn't write, inline handlers and calls to unknown sites, and still reports each one as a `[csp] violation …` log line. Before, it only reported.
+- **New `.env` key `CSP_REPORT_ONLY=true`** goes back to reporting only, with a warning at start-up. **Porting this to an app that already runs:** set it on the dev server first, fix what the `[csp]` lines name, and remove it after one release without any, before production. Only the exact `true` counts; anything else enforces.
+- Pages now send one `Content-Security-Policy` header with the whole policy, the framing ban included; every other answer keeps the short `frame-ancestors 'none'`.
+- Tests: 19 existing ones changed because the header they read did: pages (404 and 500 too) are checked for the enforced policy, and the AD-27 tests look for the framing ban inside it. "Blocks nothing yet" is replaced by tests of the new key (pages, 404, 500, other answers, start-up, values that are not `true`), seen to fail with five deliberate breaks. Checked in Edge on the app's own headers, production and development builds, with and without the key.
+- Review round 1 (AD-23, Neon high): no a/b/c. Its three backlog lines were gaps in the tests, all fixed (redirects and the over-long path in both modes, the exact policy of a 302, the text of the warning); no production code changed after it.
+
 ## 1.0.23 · 2026-12-27 · enhance · AD-16, AD-23
 
 Three things a derived repo built first and offered back:

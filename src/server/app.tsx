@@ -49,6 +49,8 @@ export interface AppConfig {
      * by the in-process mock and SSR asks the mock, so the app runs without the backend.
      */
     mockAuth?: boolean;
+    /** CSP_REPORT_ONLY=true (AD-40): the page policy only reports. Left out, it is enforced. */
+    cspReportOnly?: boolean;
     /** Simulated latency of the mock auth endpoints. */
     authLatencyMs?: number;
     /** How long the server waits for the backend on a page request (`/api/me`, resume's refresh). */
@@ -111,7 +113,7 @@ export function createApp(config: AppConfig): Express {
     // AD-18: liveness first, so no static file, session check or redirect can change its answer.
     registerHealthz(app);
 
-    // AD-40: where browsers report what the page policy (setPagePolicy below) would have blocked.
+    // AD-40: where browsers report what the page policy (setPagePolicy below) blocked, or would have.
     registerCspReport(app);
 
     if (config.liveReloadMode !== "off") {
@@ -260,7 +262,7 @@ export function createApp(config: AppConfig): Express {
             // (revalidate) every time; signed-in pages already said no-store above.
             if (!res.get("Cache-Control")) res.set("Cache-Control", "no-cache");
             res.setHeader("Content-Type", "text/html");
-            setPagePolicy(res, nonce);
+            setPagePolicy(res, nonce, config.cspReportOnly === true);
             res.send(
                 htmlDocument({
                     appHtml,
@@ -276,7 +278,7 @@ export function createApp(config: AppConfig): Express {
             // AD-28: method + path (never the query: it can carry tokens or `next`) and the
             // error go to the server log; the visitor gets the fixed 500 page, never the stack.
             console.error(`[ssr] 500 ${req.method} ${req.path}`, err);
-            setPagePolicy(res, nonce);
+            setPagePolicy(res, nonce, config.cspReportOnly === true);
             res.status(500).set("Cache-Control", "no-store").type("html").send(errorPageHtml(nonce));
         }
     });

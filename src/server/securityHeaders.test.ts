@@ -24,6 +24,15 @@ function expectSecurityHeaders(res: request.Response) {
     }
 }
 
+/** An HTML page: the same headers, with the framing rule inside its whole policy (AD-40, csp.test.ts). */
+function expectPageSecurityHeaders(res: request.Response) {
+    const { "content-security-policy": framing, ...others } = EXPECTED;
+    for (const [name, value] of Object.entries(others)) expect(res.headers[name], name).toBe(value);
+    const directives = res.headers["content-security-policy"]?.split("; ");
+    expect(directives).toContain(framing);
+    expect(directives?.length).toBeGreaterThan(1);
+}
+
 let backend: http.Server | undefined;
 afterEach(() => {
     backend?.close();
@@ -55,6 +64,15 @@ describe("security headers (AD-27)", () => {
         ["the login page (200)", "/auth/login", 200, undefined],
         ["a signed-in page (no-store)", "/", 200, VALID_ACCESS],
         ["an unknown page (404)", "/no-such-page", 404, undefined],
+    ])("are on %s, which forbids framing in its page policy", async (_label, path, status, cookie) => {
+        const req = request(testApp()).get(path).set("Accept", "text/html");
+        const res = await (cookie ? req.set("Cookie", cookie) : req);
+
+        expect(res.status).toBe(status);
+        expectPageSecurityHeaders(res);
+    });
+
+    it.each([
         ["the hashed bundle", TEST_CLIENT_ASSETS.js, 200, undefined],
         ["a missing hashed file (plain 404)", "/_app/bundle.gone.js", 404, undefined],
         ["the liveness probe", "/healthz", 200, undefined],

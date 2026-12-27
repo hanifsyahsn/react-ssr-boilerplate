@@ -3,17 +3,34 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VALID_ACCESS, testApp } from "../test/testApp";
 import { routes } from "../routes";
+import { MAX_PAGE_PATH_LENGTH } from "./app";
 import { CSP_REPORT_PATH, MAX_REPORTS_LOGGED_PER_MINUTE } from "./csp";
 import { liveReloadClientScript } from "./liveReload";
 
-// AD-40: a script policy with a fresh nonce per page, Report-Only, and the endpoint browsers report to.
+// AD-40: an enforced script policy with a fresh nonce per page, and the endpoint browsers report to.
 
-const HEADER = "content-security-policy-report-only";
-const nonceOf = (res: request.Response) => /'nonce-([^']+)'/.exec(res.headers[HEADER] ?? "")?.[1];
+const HEADER = "content-security-policy";
+const REPORT_ONLY_HEADER = "content-security-policy-report-only";
+/** What every answer that is not a page carries (AD-27). */
+const SHORT_POLICY = "frame-ancestors 'none'";
+const nonceOf = (res: request.Response, header = HEADER) => /'nonce-([^']+)'/.exec(res.headers[header] ?? "")?.[1];
+/** The whole policy, as a list of its directives. */
+const policyWith = (nonce: string | undefined) => [
+    "default-src 'self'",
+    `script-src 'nonce-${nonce}' 'strict-dynamic'`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    "img-src 'self' data:",
+    "connect-src 'self' https://jsonplaceholder.typicode.com", // the About demo page's data
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "report-uri /csp-report",
+];
 /** Opening tags of every inline or external script and every style element. */
 const codeTags = (html: string) => html.match(/<(script|style)\b[^>]*>/g) ?? [];
 
-/** What a browser would refuse once the policy is enforced: tags without this response's nonce, inline handlers and styles. */
+/** What a browser refuses under the policy: tags without this response's nonce, inline handlers and styles. */
 function expectOnlyNoncedCode(res: request.Response) {
     const nonce = nonceOf(res);
     expect(nonce).toBeTruthy();
@@ -35,25 +52,26 @@ describe("page policy (AD-40)", () => {
         vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ title: "x" }) })));
     });
 
-    it("is sent as Report-Only and lets only nonced scripts, own styles, same-site requests and the demo page's one outside call through", async () => {
+    it("is enforced and lets only nonced scripts, own styles, same-site requests and the demo page's one outside call through", async () => {
         const res = await request(testApp()).get("/");
-        expect(res.headers[HEADER]?.split("; ")).toEqual([
-            "default-src 'self'",
-            `script-src 'nonce-${nonceOf(res)}' 'strict-dynamic'`,
-            `style-src 'self' 'nonce-${nonceOf(res)}'`,
-            "img-src 'self' data:",
-            "connect-src 'self' https://jsonplaceholder.typicode.com", // the About demo page's data
-            "object-src 'none'",
-            "base-uri 'none'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-            "report-uri /csp-report",
-        ]);
+        expect(nonceOf(res)).toBeTruthy();
+        expect(res.headers[HEADER]?.split("; ")).toEqual(policyWith(nonceOf(res)));
+        expect(res.headers[REPORT_ONLY_HEADER]).toBeUndefined();
     });
 
-    it("blocks nothing yet: the enforced policy still only forbids framing", async () => {
-        const res = await request(testApp()).get("/");
-        expect(res.headers["content-security-policy"]).toBe("frame-ancestors 'none'");
+    it("is enforced on an unknown page (404) too", async () => {
+        const res = await request(testApp()).get("/no-such-page");
+        expect(res.status).toBe(404);
+        expect(res.headers[HEADER]?.split("; ")).toEqual(policyWith(nonceOf(res)));
+    });
+
+    it.each(["/", "/no-such-page"])("only reports on %s with cspReportOnly, where framing stays forbidden", async (path) => {
+        const res = await request(testApp({ cspReportOnly: true })).get(path);
+        const nonce = nonceOf(res, REPORT_ONLY_HEADER);
+        expect(res.headers[REPORT_ONLY_HEADER]?.split("; ")).toEqual(policyWith(nonce));
+        expect(res.headers[HEADER]).toBe(SHORT_POLICY);
+        // The reported policy fits the page: the same nonce is on its tags.
+        for (const tag of codeTags(res.text)) expect(tag).toContain(` nonce="${nonce}"`);
     });
 
     it("uses a new 128-bit nonce for every response", async () => {
@@ -64,7 +82,7 @@ describe("page policy (AD-40)", () => {
     });
 
     it.each(routes.map((r) => (r.path === "*" ? "/no-such-page" : r.path)))(
-        "leaves no script or style on %s that the policy would block",
+        "leaves no script or style on %s that the policy blocks",
         async (path) => {
             const res = await request(testApp({ liveReloadMode: "prompt" })).get(path).set("Cookie", VALID_ACCESS);
             expectOnlyNoncedCode(res);
@@ -72,10 +90,21 @@ describe("page policy (AD-40)", () => {
         }
     );
 
-    it("is not on answers that are not pages", async () => {
-        const app = testApp();
-        for (const path of ["/healthz", "/api/me", "/_app/bundle.test1234.js"]) {
-            expect((await request(app).get(path)).headers[HEADER], path).toBeUndefined();
+    it.each([false, true])("is not on answers that are not pages, which keep the short one (cspReportOnly %s)", async (cspReportOnly) => {
+        const app = testApp({ cspReportOnly });
+        const answers: [path: string, status: number][] = [
+            ["/healthz", 200],
+            ["/api/me", 401],
+            ["/_app/bundle.test1234.js", 200],
+            ["/_app/gone.js", 404],
+            ["/account/devices", 302], // a guest on a protected page
+            [`/${"x".repeat(MAX_PAGE_PATH_LENGTH)}`, 414],
+        ];
+        for (const [path, status] of answers) {
+            const { headers, status: answered } = await request(app).get(path);
+            expect(answered, path).toBe(status);
+            expect(headers[HEADER], path).toBe(SHORT_POLICY);
+            expect(headers[REPORT_ONLY_HEADER], path).toBeUndefined();
         }
     });
 

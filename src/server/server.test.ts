@@ -14,7 +14,7 @@ vi.mock("dotenv", () => ({ default: { config: loadDotenv } })); // never this ma
 class Exit extends Error {}
 
 async function startServer(env: Record<string, string | undefined>) {
-    const keys = ["NODE_ENV", "API_BASE_URL", "MOCK_AUTH", "ALLOW_MOCK_AUTH_IN_PRODUCTION", "LIVE_RELOAD"];
+    const keys = ["NODE_ENV", "API_BASE_URL", "MOCK_AUTH", "ALLOW_MOCK_AUTH_IN_PRODUCTION", "LIVE_RELOAD", "CSP_REPORT_ONLY"];
     for (const key of keys) vi.stubEnv(key, env[key]);
     vi.spyOn(process, "on").mockReturnValue(process); // no signal handlers left on the test worker
     const exit = vi.spyOn(process, "exit").mockImplementation(() => {
@@ -86,6 +86,19 @@ describe("server start (AD-39)", () => {
         expect(warnings).toContain("MOCK_AUTH=true");
         expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: true, apiBaseUrl: "http://api:8080" }));
         expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    it("only reports page policy violations with CSP_REPORT_ONLY=true, and the log says nothing is blocked (AD-40)", async () => {
+        const { warnings } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", CSP_REPORT_ONLY: "true" });
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ cspReportOnly: true }));
+        expect(warnings).toMatch(/CSP_REPORT_ONLY=true.*nothing is blocked/);
+        expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([undefined, "", "1", "TRUE", "yes", "false"])("enforces the page policy with CSP_REPORT_ONLY %j, without a warning (AD-40)", async (value) => {
+        const { warnings } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", CSP_REPORT_ONLY: value });
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ cspReportOnly: false }));
+        expect(warnings).not.toContain("CSP_REPORT_ONLY");
     });
 
     it("listens in production against the real backend with only API_BASE_URL set", async () => {
