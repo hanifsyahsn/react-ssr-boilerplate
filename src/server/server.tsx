@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { computeBuildId, resolveLiveReloadMode } from "./liveReload";
 import { createShutdown } from "./shutdown";
 import { readClientAssets } from "./clientAssets";
+import { resolveStartupEnv } from "./startupEnv";
 
 // Process entry point: reads the environment and starts listening. All
 // behaviour lives in createApp() (src/server/app.tsx) so tests can build an
@@ -11,7 +12,16 @@ import { readClientAssets } from "./clientAssets";
 dotenv.config();
 
 const PORT = process.env.PORT || 3000;
-const isDev = process.env.NODE_ENV !== "production";
+const isDev = process.env.NODE_ENV !== "production"; // fixed at build time by webpack
+
+// AD-39: refuse to start on a configuration that must not run. Printed and exited, not thrown: an uncaught
+// error would print the minified bundle around it, and deploy.sh shows only the last log lines.
+const { apiBaseUrl, mockAuth, errors, warnings } = resolveStartupEnv(process.env, !isDev);
+for (const message of warnings) console.warn(message);
+if (errors.length > 0) {
+    for (const message of errors) console.error(`[server] refusing to start: ${message}`);
+    process.exit(1);
+}
 
 const { mode: liveReloadMode, warning } = resolveLiveReloadMode(process.env.LIVE_RELOAD, isDev);
 if (warning) console.warn(warning);
@@ -20,12 +30,9 @@ if (warning) console.warn(warning);
 const clientDir = path.resolve(__dirname, "../../dist/client");
 const clientAssets = readClientAssets(path.resolve(__dirname, "../../dist/client-assets.json"));
 
-const mockAuth = process.env.MOCK_AUTH === "true";
-if (mockAuth) console.warn("MOCK_AUTH=true: session endpoints are served by the in-process mock, not the backend.");
-
 const app = createApp({
     isDev,
-    apiBaseUrl: process.env.API_BASE_URL as string,
+    apiBaseUrl,
     mockAuth,
     clientDir,
     clientAssets,

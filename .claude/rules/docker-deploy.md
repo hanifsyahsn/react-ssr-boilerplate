@@ -7,6 +7,7 @@ paths:
   - ".env.example"
   - ".gitattributes"
   - "src/server/server.tsx"
+  - "src/server/startupEnv.ts"
   - "src/server/shutdown.ts"
   - "src/server/healthz.ts"
 ---
@@ -18,6 +19,8 @@ paths:
 - `build.sh`: checks `.env` has `COMPOSE_PROJECT_NAME` (it must differ from the API's: both have a service `app`, so a shared project name makes a web deploy recreate the API), builds with `--build-arg VERSION`, removes this project's dangling images by label. An image a container still uses is skipped, not an error (same version rebuilt while running).
 - `deploy.sh`: refuses when the image isn't built; `docker compose stop --timeout 30` (SIGTERM, SIGKILL after 30 s), `up -d --force-recreate --no-build` (always a new container, never `restart`), then waits until `/healthz` inside the container reports **the version being deployed** (`HEALTHY_META`, the exact `"meta":{"status":"up","version":"<version>"}` text; `healthz.test.ts` reads that line from `deploy.sh` and checks the app answers it), until a 30 s deadline (`wget -T 2` per probe, so a container that accepts but never answers can't stretch it; `wget` comes with the alpine image), and fails with the last answer and the last 30 log lines otherwise. Then removes the image the old container ran.
 - Both scripts refuse a `package.json` without `"version"`. Missing `APP_NAME` / `DOCKER_NETWORK` fails in compose with the message from `${VAR:?...}`.
+
+**Before a deploy, check the server's `.env` (AD-39):** without `API_BASE_URL`, or with `MOCK_AUTH=true` but not `ALLOW_MOCK_AUTH_IN_PRODUCTION=true`, the new container exits at once and restarts in a loop, and `deploy.sh` has already stopped the old one. It fails after its 30 s wait and prints the `[server] refusing to start: …` lines, which name the key. Fix `.env`, run `./deploy.sh` again. A server for real users never gets the second flag; mind it when copying a dev server's `.env`.
 
 **Dockerfile:** Node major = CI's (`ARG NODE_VERSION`, AD-36 in `build.md`), `npm ci` from the committed lockfile, `NODE_ENV=production npm run build` in the builder; runtime `npm ci --omit=dev` (the server bundle leaves `node_modules` external), only `dist/` copied. Runs as `USER 10001:10001` (`addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app`), never `node` (uid 1000, often a real host account); `/app` stays root-owned, so the app can't change its code. No host mounts; a repo that adds one must `chown 10001:10001` the file first. A repo with `public/` adds `COPY public ./public`; one with `BASE_PATH` (AD-19) passes it as a build arg.
 

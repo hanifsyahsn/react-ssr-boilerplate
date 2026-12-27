@@ -20,7 +20,7 @@ npm start             # production server (run build first)
 ./build.sh && ./deploy.sh  # Docker image + deploy on a server (docker-deploy.md)
 ```
 
-`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000). Docker deploy adds `APP_NAME`, `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`.
+`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend; in production, `npm start` included, it also needs `ALLOW_MOCK_AUTH_IN_PRODUCTION=true`, AD-39), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `PORT` (default 3000). Docker deploy adds `APP_NAME`, `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`.
 
 ## Always
 

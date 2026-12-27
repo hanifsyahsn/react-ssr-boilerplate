@@ -1,0 +1,97 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEV_API_BASE_URL } from "./startupEnv";
+
+// The process entry itself (AD-39): the guards only protect a server if it stops on them before it listens.
+const { createApp, listen, loadDotenv } = vi.hoisted(() => {
+    const listen = vi.fn();
+    return { listen, createApp: vi.fn(() => ({ listen })), loadDotenv: vi.fn() };
+});
+vi.mock("./app", () => ({ createApp }));
+vi.mock("./clientAssets", () => ({ readClientAssets: () => ({ js: "/_app/bundle.x.js", css: "/_app/styles.x.css" }) }));
+vi.mock("dotenv", () => ({ default: { config: loadDotenv } })); // never this machine's .env
+
+class Exit extends Error {}
+
+async function startServer(env: Record<string, string | undefined>) {
+    const keys = ["NODE_ENV", "API_BASE_URL", "MOCK_AUTH", "ALLOW_MOCK_AUTH_IN_PRODUCTION", "LIVE_RELOAD"];
+    for (const key of keys) vi.stubEnv(key, env[key]);
+    vi.spyOn(process, "on").mockReturnValue(process); // no signal handlers left on the test worker
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+        throw new Exit(); // like the real one, nothing after it runs
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await import("./server").catch((e) => {
+        if (!(e instanceof Exit)) throw e;
+    });
+    const text = (spy: typeof error) => spy.mock.calls.map(([line]) => String(line)).join("\n");
+    return { exit, errors: text(error), warnings: text(warn) };
+}
+
+describe("server start (AD-39)", () => {
+    beforeEach(() => {
+        vi.resetModules();
+        createApp.mockClear();
+        listen.mockClear();
+        return () => vi.unstubAllEnvs();
+    });
+
+    it("stops with exit code 1 before listening when production has no API_BASE_URL, and logs the key", async () => {
+        const { exit, errors } = await startServer({ NODE_ENV: "production" });
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(errors).toContain("refusing to start: API_BASE_URL is not set");
+        expect(createApp).not.toHaveBeenCalled();
+        expect(listen).not.toHaveBeenCalled();
+    });
+
+    it("stops with exit code 1 before listening when production has MOCK_AUTH=true alone, and logs the flag", async () => {
+        const { exit, errors } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", MOCK_AUTH: "true" });
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(errors).toContain("ALLOW_MOCK_AUTH_IN_PRODUCTION=true");
+        expect(listen).not.toHaveBeenCalled();
+    });
+
+    it("logs every problem before it stops, not only the first", async () => {
+        const { exit, errors } = await startServer({ NODE_ENV: "production", MOCK_AUTH: "true" });
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(errors).toContain("refusing to start: API_BASE_URL is not set");
+        expect(errors).toContain("refusing to start: MOCK_AUTH=true in production");
+    });
+
+    it("reads .env before it decides: a key set only there counts", async () => {
+        loadDotenv.mockImplementationOnce(() => {
+            process.env.API_BASE_URL = "http://from-dotenv:8080";
+        });
+        const { exit } = await startServer({ NODE_ENV: "production" });
+        expect(exit).not.toHaveBeenCalled();
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ apiBaseUrl: "http://from-dotenv:8080" }));
+    });
+
+    it("listens in development with the mock and no API_BASE_URL, on the default backend address", async () => {
+        const { exit } = await startServer({ NODE_ENV: "development", MOCK_AUTH: "true" });
+        expect(exit).not.toHaveBeenCalled();
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: true, apiBaseUrl: DEV_API_BASE_URL }));
+        expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    it("listens in production with the mock when both flags are set, with the warning in the log", async () => {
+        const { exit, warnings } = await startServer({
+            NODE_ENV: "production",
+            API_BASE_URL: "http://api:8080",
+            MOCK_AUTH: "true",
+            ALLOW_MOCK_AUTH_IN_PRODUCTION: "true",
+        });
+        expect(exit).not.toHaveBeenCalled();
+        expect(warnings).toContain("MOCK_AUTH=true");
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: true, apiBaseUrl: "http://api:8080" }));
+        expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    it("listens in production against the real backend with only API_BASE_URL set", async () => {
+        const { exit } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
+        expect(exit).not.toHaveBeenCalled();
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: false, apiBaseUrl: "http://api:8080" }));
+        expect(listen).toHaveBeenCalledTimes(1);
+    });
+});

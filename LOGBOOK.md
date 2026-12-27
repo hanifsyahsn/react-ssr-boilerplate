@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.20 · 2026-12-27 · enhance · AD-39
+
+- **The server refuses to start in production on a setup that must not run:** without `API_BASE_URL`, or with `MOCK_AUTH=true`. The mock on a real server let anyone sign in with the demo account and only printed a warning; a missing `API_BASE_URL` stopped with an unclear error from the proxy library. It now exits with code 1 and one log line per problem, naming the key, which `deploy.sh` shows.
+- **New key `ALLOW_MOCK_AUTH_IN_PRODUCTION`:** a dev server that runs the mock on purpose sets it to `true` next to `MOCK_AUTH=true`; the warning stays. **Before updating such a server, add it to its `.env`.** A local `npm start` in mock mode needs it too.
+- Production means built for production or started with `NODE_ENV=production`: the build writes its own value into the bundle, so checking only that would have let a plain `npm run build` + `npm start` through.
+- In development the mock now really runs without `API_BASE_URL`, as `.env.example` said; it used to crash.
+- New behaviour tests in `src/server/startupEnv.test.ts` and `src/server/server.test.ts` (the process stops before it listens), seen to fail with each guard broken on purpose; also checked by starting the real development and production bundles. No existing test changed. AD-39 moved to Established; rules `ssr-server.md`, `docker-deploy.md`, `new-repo.md`, `testing.md`. Review round 1 (AD-23, Neon high): no a/b/c; its two backlog lines, both missing tests of the start itself, added (every problem logged, `.env` read first, the mock without `API_BASE_URL`).
+
 ## 1.0.19 · 2026-12-27 · fix
 
 Parked review findings and reports from derived repos, those still worth fixing:
