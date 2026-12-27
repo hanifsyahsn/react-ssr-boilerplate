@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router-dom";
 import RegisterPage from "./RegisterPage";
 import LoginPage from "../login/LoginPage";
-import { API, apiError, fieldError, registeredResponse, server, setupMswServer } from "../../test/mswServer";
+import { API, apiError, fieldError, registerAccepted, server, setupMswServer } from "../../test/mswServer";
 import { renderWithProviders } from "../../test/render";
 
 // Integration: RegisterPage -> authApi -> axios -> (fake) backend, and the hand-over to the login page.
@@ -29,7 +29,7 @@ function watchRegisters() {
         http.post(`${API}/auth/register`, async ({ request }) => {
             seen.calls += 1;
             seen.body = await request.json();
-            return registeredResponse("Jane Doe", "jane@example.com");
+            return registerAccepted();
         })
     );
     return seen;
@@ -64,19 +64,22 @@ describe("Register page", () => {
         });
     });
 
-    it("after a 201 shows Account created with the email the link went to, and does not sign in", async () => {
+    it("after a 202 says to check the typed email, without claiming an account was made, and does not sign in", async () => {
         const { store } = renderFlow();
 
         await fillIn({ email: "  jane@example.com " });
 
-        expect(await screen.findByRole("heading", { name: "Account created" })).toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent("We sent a verification link to jane@example.com.");
-        expect(screen.getByText(/the sign-in code we email verifies your address too/)).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("We've sent the next step to jane@example.com.");
+        expect(
+            screen.getByText("After opening the link, or if you already have an account, sign in.")
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/account created/i)).not.toBeInTheDocument();
         expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
         expect(store.getState().data.auth.status).toBe("UNAUTHENTICATED");
     });
 
-    it("Sign in after Account created opens the login page with the email already filled in", async () => {
+    it("Sign in after Check your email opens the login page with the email already filled in", async () => {
         const { location } = renderFlow();
         await fillIn();
         const user = userEvent.setup();
@@ -100,7 +103,7 @@ describe("Register page", () => {
         expect(seen.calls).toBe(0);
     });
 
-    it("shows That email is already registered under the email field on a 409", async () => {
+    it("an error that names no field goes to the alert and keeps the form (a backend that still answers 409)", async () => {
         server.use(
             http.post(`${API}/auth/register`, () =>
                 apiError(409, "conflict", "That email is already registered.", "Conflict")
@@ -110,11 +113,10 @@ describe("Register page", () => {
 
         await fillIn();
 
-        const field = screen.getByLabelText("Email");
-        await waitFor(() => expect(field).toHaveAccessibleDescription("That email is already registered."));
-        expect(field).toHaveAttribute("aria-invalid", "true");
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent("That email is already registered.");
+        expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
         expect(screen.getByLabelText("Name")).toHaveValue("Jane Doe");
+        expect(screen.queryByRole("heading", { name: "Check your email" })).not.toBeInTheDocument();
     });
 
     it("shows each field's validation message under that field (a .test email, a blank name)", async () => {
@@ -228,7 +230,7 @@ describe("Register page", () => {
             fireEvent.submit(form);
         });
 
-        expect(await screen.findByRole("heading", { name: "Account created" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
         expect(seen.calls).toBe(1);
     });
 

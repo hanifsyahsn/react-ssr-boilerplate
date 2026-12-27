@@ -6,6 +6,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    overflow-wrap: break-word; /* a long email address stays inside a phone screen */
 }
 
 .login-hint {

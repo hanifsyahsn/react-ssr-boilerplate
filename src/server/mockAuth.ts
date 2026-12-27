@@ -45,8 +45,8 @@ export const INVALID_RESET_TOKEN = "This link is invalid or has expired. Ask for
 /** Password change: the current password is wrong. */
 export const WRONG_CURRENT_PASSWORD = "The current password is incorrect.";
 export const TOO_MANY_WRONG_PASSWORDS = "Too many wrong attempts. Please wait a few minutes and try again.";
-/** Register: the email (any case) already has an account. */
-export const EMAIL_TAKEN = "That email is already registered.";
+/** The answer to every register that passes its checks, new email or taken (the backend never tells). */
+export const REGISTER_ACCEPTED_MESSAGE = "Check your email: we've sent the next step to that address.";
 /** Device sign-out: an id that isn't one of the caller's live sessions (unknown, already signed out, not a UUID). */
 export const SESSION_NOT_FOUND = "That session doesn't exist.";
 /** Register: an address under `.test`, kept for the backend's test accounts. */

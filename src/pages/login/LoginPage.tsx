@@ -26,7 +26,7 @@ function blockedUntil(failure: AuthFailure | undefined): number {
     return failure?.retryAfterSeconds ? Date.now() + failure.retryAfterSeconds * 1000 : 0;
 }
 
-/** The email handed over in the history state (the "Account created" screen's Sign in link), if any. */
+/** The email handed over in the history state (the sign-up page's "Check your email" screen), if any. */
 function handedOverEmail(state: unknown): string {
     const email = (state as { email?: unknown } | null)?.email;
     return typeof email === "string" ? email : "";

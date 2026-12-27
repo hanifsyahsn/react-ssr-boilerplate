@@ -11,23 +11,21 @@ import "../login/styles.css";
 type Field = "name" | "email" | "password";
 type FieldErrors = Partial<Record<Field, string>>;
 
-/** The backend's 409 when the email (any case) already has an account. */
-const CONFLICT = "conflict";
-
 /**
- * "Create an account" (`/auth/register`). A 201 does not sign in: the page shows "Account created" (a verification
- * link is on its way; signing in now works too, since the emailed sign-in code verifies the address) with a Sign in
- * link that hands the email to the login form.
+ * "Create an account" (`/auth/register`). The backend answers the same for a new and a taken email (it never tells
+ * whether an account exists), so after a send the page always shows "Check your email", never "Account created",
+ * with a Sign in link that hands the email to the login form.
  */
 function RegisterPage() {
     const loadingCtx = useLoading();
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [createdEmail, setCreatedEmail] = useState<string | null>(null);
+    const [sentTo, setSentTo] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-    // One request at a time: a second submit while the first runs would answer 409 for the account just made.
+    // One request at a time: a second submit while the first runs would find the email taken, and send its owner a
+    // "You already have an account" email next to the verification link.
     const busy = useRef(false);
     const [submitting, setSubmitting] = useState(false);
     const { waitSeconds, startWait } = useRetryWait();
@@ -44,15 +42,15 @@ function RegisterPage() {
         setSubmitting(true);
         loadingCtx?.setLoading(true);
         try {
-            const account = await register({ name, email, password });
+            await register({ name, email, password });
             setPassword("");
-            setCreatedEmail(account.email);
+            setSentTo(email.trim());
         } catch (err) {
             if (err instanceof JsonApiError) {
                 const fields = err.fieldErrors();
                 const shown: FieldErrors = {
                     name: fields.name,
-                    email: err.code === CONFLICT ? err.message : fields.email,
+                    email: fields.email,
                     password: fields.password,
                 };
                 setFieldErrors(shown);
@@ -68,15 +66,15 @@ function RegisterPage() {
         }
     };
 
-    if (createdEmail) {
+    if (sentTo) {
         return (
             <div className="login-page-container">
-                <h1>Account created</h1>
+                <h1>Check your email</h1>
                 <p role="status">
-                    We sent a verification link to <strong>{createdEmail}</strong>.
+                    We've sent the next step to <strong>{sentTo}</strong>.
                 </p>
-                <p className="login-hint">You can also sign in now: the sign-in code we email verifies your address too.</p>
-                <Link to="/auth/login" state={{ email: createdEmail }}>
+                <p className="login-hint">After opening the link, or if you already have an account, sign in.</p>
+                <Link to="/auth/login" state={{ email: sentTo }}>
                     Sign in
                 </Link>
             </div>

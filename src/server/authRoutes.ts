@@ -2,7 +2,7 @@ import express, { Router } from "express";
 import {
     DUMMY_CREDENTIALS,
     DUMMY_USER,
-    EMAIL_TAKEN,
+    REGISTER_ACCEPTED_MESSAGE,
     MAX_WRONG_CURRENT_PASSWORDS,
     TOO_MANY_WRONG_PASSWORDS,
     WRONG_CURRENT_PASSWORD,
@@ -48,7 +48,8 @@ export const MOCK_LATENCY_MS = 400;
  * POST /auth/refresh, POST /auth/logout, GET /me,
  * POST /auth/password-reset-requests (prints the link to the console: there is no email),
  * POST /auth/password-resets (the new password works for the next login, until the server restarts),
- * POST /auth/register (prints the verification link; the new account can't sign in: login knows only the demo one),
+ * POST /auth/register (same answer for a new and a taken email; prints the verification link, or the "already have an
+ * account" notice without the backend's limit of 3 an hour; the new account can't sign in: login knows only the demo one),
  * POST /auth/email-verifications,
  * POST /auth/password-changes (needs the access cookie; 5 wrong current passwords per 15 min, then a 429 until the
  * window ends: simpler than the backend, which then allows one more try every 3 min),
@@ -274,18 +275,21 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
             res.status(422).json({ errors: [fieldProblem("email", RESERVED_EMAIL)] });
             return;
         }
-        if (registered.has(trimmedEmail.toLowerCase())) {
-            res.status(409).json(apiError(409, "conflict", "Conflict", EMAIL_TAKEN));
-            return;
+        // Same answer for a new and a taken email; only the "email" (here: the console) differs.
+        const account = trimmedEmail.toLowerCase();
+        if (registered.has(account)) {
+            console.info(
+                `[mock] "You already have an account" email for ${account}: sign in or use "Forgot password"`
+            );
+        } else {
+            registered.add(account);
+            const token = crypto.randomBytes(32).toString("base64url");
+            verifyLinks.set(token, now() + VERIFY_LINK_TTL_MS);
+            console.info(`[mock] email verification link for ${trimmedEmail}: /verify-email?token=${token}`);
         }
-
-        registered.add(trimmedEmail.toLowerCase());
-        const token = crypto.randomBytes(32).toString("base64url");
-        verifyLinks.set(token, now() + VERIFY_LINK_TTL_MS);
-        console.info(`[mock] email verification link for ${trimmedEmail}: /verify-email?token=${token}`);
-        res.status(201).json({
+        res.status(202).json({
             jsonapi: { version: "1.1" },
-            ...userDocument({ id: String(registered.size), email: trimmedEmail, name: trimmedName, role: "user" }),
+            meta: { message: REGISTER_ACCEPTED_MESSAGE },
             links: { self: "/api/auth/register" },
         });
     });

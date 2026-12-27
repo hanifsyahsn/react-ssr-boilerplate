@@ -26,6 +26,8 @@ import {
     TEST_VERIFY_TOKEN,
     apiError,
     challengeDocument,
+    fieldError,
+    registerAccepted,
     server,
     setupMswServer,
     userDocument,
@@ -348,37 +350,30 @@ describe("authApi.resetPassword", () => {
 });
 
 describe("authApi.register", () => {
-    it("posts name, email and password as a JSON:API users document and returns the account as stored", async () => {
+    it("posts name, email and password as a JSON:API users document (202, no account in the answer)", async () => {
         let body: unknown;
         server.use(
             http.post(`${API}/auth/register`, async ({ request }) => {
                 body = await request.json();
-                return HttpResponse.json(
-                    { data: { type: "users", id: "7", attributes: { email: "jane@example.com", name: "Jane", role: "user" } } },
-                    { status: 201 }
-                );
+                return registerAccepted();
             })
         );
 
-        await expect(register({ name: "Jane", email: " jane@example.com", password: "Passw0rd!" })).resolves.toEqual({
-            id: "7",
-            email: "jane@example.com",
-            name: "Jane",
-            role: "user",
-        });
+        await expect(
+            register({ name: "Jane", email: " jane@example.com", password: "Passw0rd!" })
+        ).resolves.toBeUndefined();
         expect(body).toEqual({
             data: { type: "users", attributes: { name: "Jane", email: " jane@example.com", password: "Passw0rd!" } },
         });
     });
 
-    it("throws the 409 conflict with the backend's text", async () => {
+    it("throws the 422 of a refused email with the backend's text on the email field", async () => {
         server.use(
-            http.post(`${API}/auth/register`, () => apiError(409, "conflict", "That email is already registered.", "Conflict"))
+            http.post(`${API}/auth/register`, () => fieldError("email", "This email can't be used to register."))
         );
-        const err = await register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" }).catch((e) => e);
+        const err = await register({ name: "Jane", email: "qa@example.test", password: "Passw0rd!" }).catch((e) => e);
         expect(err).toBeInstanceOf(JsonApiError);
-        expect(err.code).toBe("conflict");
-        expect(err.message).toBe("That email is already registered.");
+        expect(err.fieldErrors()).toEqual({ email: "This email can't be used to register." });
     });
 
     it("a 401 from register is never treated as an expired session (no refresh call)", async () => {

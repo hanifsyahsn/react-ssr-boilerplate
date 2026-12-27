@@ -98,13 +98,13 @@ export interface Registration {
 }
 
 /**
- * Creates an account (role `user`). 201 with the account: not signed in (no cookies); the backend emails a
- * verification link. Signing in verifies the email too (the login code proves the inbox).
+ * Asks for an account (role `user`). Always a 202 with no account in it, the same for a new and a taken email (the
+ * backend never tells which emails have one). A new email gets a verification link; the owner of a taken one gets
+ * a "You already have an account" email. Not signed in (no cookies).
  */
-export async function register(registration: Registration): Promise<User> {
+export async function register(registration: Registration): Promise<void> {
     try {
-        const { data } = await api.post<JsonApiDocument<unknown>>("/auth/register", serialize("users", registration));
-        return toUser(data);
+        await api.post("/auth/register", serialize("users", registration));
     } catch (err) {
         throw toApiError(err, "Failed to create the account");
     }

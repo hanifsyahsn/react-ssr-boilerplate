@@ -5,7 +5,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import { createAuthRouter, MOCK_LATENCY_MS } from "./authRoutes";
 import {
-    EMAIL_TAKEN,
+    REGISTER_ACCEPTED_MESSAGE,
     INVALID_RESET_TOKEN,
     MAX_WRONG_CURRENT_PASSWORDS,
     TOO_MANY_WRONG_PASSWORDS,
@@ -505,29 +505,48 @@ function registeringMock() {
 }
 
 describe("mock POST /api/auth/register (sign up)", () => {
-    it("answers 201 with the account (trimmed, role user), sets no cookie, and prints the verification link", async () => {
+    it("answers 202 with only the message, sets no cookie, and prints the verification link", async () => {
         const mock = registeringMock();
 
         const { res, token, printed } = await mock.register({ ...JANE, name: "  Jane Doe ", email: " jane@example.com " });
 
-        expect(res.status).toBe(201);
-        expect(res.body.data).toMatchObject({ type: "users", attributes: { name: "Jane Doe", email: "jane@example.com", role: "user" } });
+        expect(res.status).toBe(202);
+        expect(res.headers["content-type"]).toContain("application/vnd.api+json");
+        expect(res.body).toEqual({
+            jsonapi: { version: "1.1" },
+            meta: { message: REGISTER_ACCEPTED_MESSAGE },
+            links: { self: "/api/auth/register" },
+        });
         expect(res.headers["set-cookie"]).toBeUndefined();
         expect(printed).toMatch(/^\[mock\] email verification link for jane@example\.com: \/verify-email\?token=/);
         expect(token).toMatch(/^[\w-]{43}$/);
     });
 
-    it("answers 409 for an email that already has an account, in any case (the demo one too)", async () => {
+    it("answers a taken email exactly like a new one, in any case (the demo one too)", async () => {
         const mock = registeringMock();
-        await mock.register();
+        const first = await mock.register();
 
         const again = await mock.register({ ...JANE, email: "JANE@example.com" });
         const demo = await mock.register({ ...JANE, email: "demo@example.com" });
 
-        expect(again.res.status).toBe(409);
-        expect(again.res.body.errors[0]).toMatchObject({ code: "conflict", detail: EMAIL_TAKEN });
-        expect(demo.res.status).toBe(409);
-        expect(again.printed).toBe("");
+        for (const taken of [again, demo]) {
+            expect(taken.res.status).toBe(first.res.status);
+            expect(taken.res.body).toEqual(first.res.body);
+            expect(taken.res.headers["set-cookie"]).toBeUndefined();
+        }
+    });
+
+    it("a taken email prints the 'already have an account' notice instead of a link, and the first link still works", async () => {
+        const mock = registeringMock();
+        const first = await mock.register();
+
+        const again = await mock.register({ ...JANE, email: "JANE@example.com" });
+
+        expect(again.printed).toBe(
+            '[mock] "You already have an account" email for jane@example.com: sign in or use "Forgot password"'
+        );
+        expect(again.token).toBe("");
+        expect((await mock.verify(first.token)).status).toBe(204);
     });
 
     it("refuses an address under .test with 422 on the email (kept for test accounts)", async () => {

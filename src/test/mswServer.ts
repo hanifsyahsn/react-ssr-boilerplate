@@ -110,15 +110,15 @@ export const wrongPassword = () =>
         { status: 422 }
     );
 
-/** The 201 of `POST /api/auth/register`: the account as the backend stores it (email and name trimmed). */
-export const registeredResponse = (name: string, email: string) =>
+/** The 202 of `POST /api/auth/register`: the same for a new and a taken email, and no account in it. */
+export const registerAccepted = () =>
     HttpResponse.json(
         {
             jsonapi: { version: "1.1" },
-            data: { type: "users", id: "7", attributes: { email: email.trim(), name: name.trim(), role: "user" } },
+            meta: { message: "Check your email: we've sent the next step to that address." },
             links: { self: "/api/auth/register" },
         },
-        { status: 201 }
+        { status: 202 }
     );
 
 /** A device of the fake backend's `GET /api/me/sessions` (the backend's `sessions` attributes). */
@@ -198,11 +198,7 @@ export const defaultHandlers = [
             { status: 202 }
         )
     ),
-    http.post(`${API}/auth/register`, async ({ request }) => {
-        const body = (await request.json()) as { data?: { attributes?: { name?: string; email?: string } } };
-        const { name = "", email = "" } = body.data?.attributes ?? {};
-        return registeredResponse(name, email);
-    }),
+    http.post(`${API}/auth/register`, () => registerAccepted()),
     http.post(`${API}/auth/email-verifications`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
         if (body.data?.attributes?.token !== TEST_VERIFY_TOKEN) return invalidResetToken();

@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.21 · 2026-12-27 · enhance
+
+- **Sign up no longer tells whether an email has an account:** the Go backend boilerplate now answers a new and a taken email the same (its decision 0033: `202` with only a message, no account, no `409`). After a send the page always shows "Check your email" with the typed address and a Sign in link that carries it, instead of "Account created" or "That email is already registered." The email itself says what comes next: a verification link, or that the address already has an account.
+- **Port this together with the backend change:** on a `202` the old page fails, since it reads an account from the answer. The new page also works with a backend that still answers `201` / `409`; the 409 text then shows above the button.
+- A very long email address wraps on the auth pages instead of running off a phone screen (found in the Edge check of this change).
+- The mock (`MOCK_AUTH=true`) answers the same way and prints an "already have an account" notice to the console for a taken email.
+- Tests: the sign-up cases that expected the `201` account or the `409` now assert the new contract (page, API client, mock), seen to fail on the old code; new ones check that a taken email gets exactly a new one's answer and leaves the first link working. Rules `auth-pages.md`, `testing.md`. Review round 1 (AD-23, Neon high): no a/b/c, no backlog lines.
+
 ## 1.0.20 · 2026-12-27 · enhance · AD-39
 
 - **The server refuses to start in production on a setup that must not run:** without `API_BASE_URL`, or with `MOCK_AUTH=true`. The mock on a real server let anyone sign in with the demo account and only printed a warning; a missing `API_BASE_URL` stopped with an unclear error from the proxy library. It now exits with code 1 and one log line per problem, naming the key, which `deploy.sh` shows.
