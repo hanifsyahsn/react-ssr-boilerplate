@@ -5,6 +5,8 @@ paths:
   - "postcss.config.js"
   - "tsconfig.json"
   - "package.json"
+  - "scripts/**"
+  - ".github/workflows/**"
 ---
 # Build
 
@@ -24,10 +26,19 @@ paths:
 - A developer machine may run a newer Node, so before moving run `npm run check` and the Docker build on the new major itself (container), then `/healthz` and a mock login on the image.
 - `@types/node` 22 also typed newer JavaScript (`Array.prototype.at`) that tsconfig's `lib: ES2019` leaves out on purpose; 24 doesn't. Such a typecheck error means client code uses something older browsers lack: change the code, not `lib`.
 
+## Dependency audit (AD-38)
+
+- `npm run audit:prod` (`scripts/audit.js`): exit 1 on a high / critical advisory in a production dependency that `scripts/audit-exceptions.json` doesn't accept, or on an accepted one past its `reviewBy` date; exit 2 when the audit can't run (registry down, broken list). Reads `package-lock.json`, needs no install.
+- Runs in `.github/workflows/audit.yml`: every push and pull request, and Mondays, since advisories appear without a change here. A workflow of its own, so a new advisory never hides lint and test results. Not in `npm run check`, which works offline.
+- GitHub runs the schedule only on the default branch and turns it off after 60 days without activity in a public repo (re-enable it in the Actions tab).
+- **When it fails:** update the package (same major) first. No fix, or only a major: check whether the vulnerable code is reached. Not reached or guarded: add the GHSA id with that reason and a `reviewBy` about three months ahead. Reached: fix it, never accept it.
+- **Overdue:** check the reason against the code again, then move the date. **`unused` line:** npm no longer reports it, delete the entry.
+- A moderate advisory never blocks. Listing one records the verdict, and keeps CI green if its severity is raised later.
+
 ## Dependency updates
 
 - Same-major updates: raise each range's floor to the installed version (`^x.y.z`), then `npm audit fix` (never `--force`: it installs majors). Biome stays pinned exact (`linting.md`). A major upgrade is its own change with its own review.
 - Check every advisory left over: does the code path reach this app? Record the verdict in the LOGBOOK entry. Measure a ReDoS on the built server (`curl` timing) instead of guessing.
-- **Accepted as of 1.0.11** (`npm audit` reports 4): nodemon → minimatch (dev only). React Router v6 (fixed only in v7) has four: data-router `redirect()` / SSR error hydration (n/a, declarative mode); backslash / tab open redirect in `navigate` and `<Link>` (covered: AD-37, `safeNext` in `src/service/loginNext.ts`); quadratic matching of slash runs (covered by the 414 page path guard, `MAX_PAGE_PATH_LENGTH` in `src/server/app.tsx`). **Moving to React Router v7:** these four go away; revisit the guard.
+- **Accepted:** production advisories, with the reason, are in `scripts/audit-exceptions.json` (AD-38, above): four for React Router v6, fixed only in v7. **Moving to React Router v7:** these four go away; revisit the 414 guard. Dev only, not on the list: nodemon → minimatch (moderate; the only fix npm offers is a downgrade of nodemon).
 - TypeScript is in the production image (27 MB, never loaded): `postcss-loader`, a build tool listed in `dependencies`, brings it through `cosmiconfig`. Node 20's npm 10 installed only its small wrapper, npm 11 the platform binary too. Moving the build tools to `devDependencies` would drop it (not done).
 - Waiting majors (not before the next service is created): Vitest 5, path-to-regexp 9, dotenv 18, `@types/node` 26 (only together with Node 26, AD-36), React Router 7, webpack-cli 7, postcss-custom-media 12.

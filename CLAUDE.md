@@ -13,6 +13,7 @@ npm run test:coverage # tests + coverage (coverage/index.html); fails below the 
 npm run lint          # Biome linter; warnings fail (lint:fix applies safe fixes)
 npm run check         # lint + typecheck + test:coverage, which is what CI runs (plus build)
 npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
+npm run audit:prod    # dependency audit (AD-38): own CI workflow, also weekly; needs the network, so not in check
 npm run dev           # rebuild client+server on change (nodemon) and run dist/server/server.js
 npm run build         # webpack client + server bundles into dist/
 npm start             # production server (run build first)
@@ -35,7 +36,7 @@ npm start             # production server (run build first)
 | `testing.md` | `src/**`, `vitest.config.mts` | test policy, stack, helpers, layers |
 | `ssr-server.md` | `src/server/**`, `src/routes.ts`, `src/client/index.tsx`, `src/pages/App.tsx`, `src/types/routing.ts`, `src/config/**` | request flow, routing, redirects, live reload, hydration, AD-29 runtime config |
 | `client-state-api.md` | `src/store/**`, `src/service/**`, `src/client/**`, `src/pages/**`, `src/enums/**` | Redux state, auth, API client, data fetching pattern |
-| `build.md` | `webpack.*.js`, `babel.config.js`, `postcss.config.js`, `tsconfig.json`, `package.json` | bundle split and toolchain |
+| `build.md` | `webpack.*.js`, `babel.config.js`, `postcss.config.js`, `tsconfig.json`, `package.json`, `scripts/**`, CI workflows | bundle split and toolchain, AD-36 Node version, AD-38 dependency audit |
 | `linting.md` | `src/**`, `biome.json`, `package.json`, CI workflow | Biome linter: decision (why not ESLint), rules, suppressions |
 | `architecture-decisions.md` | rules, configs, `src/{server,client,service}/**` | register of binding decisions AD-xx (global / conditional / optional), status and reference implementation |
 | `code-review.md` | rules, `CLAUDE.md`, `.agent/**`, `docs/review/**` | AD-23: read-only review (agy, else `/code-review`), a/b/c stop rule, "safe for production" gate, reviewer rules template |

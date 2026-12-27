@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.18 · 2026-12-27 · enhance · AD-38
+
+- **Dependency audit in CI:** nothing told us when a package we ship got a known security hole. `npm run audit:prod` now fails on a high or critical advisory in a production dependency, on every push and pull request and every Monday (`.github/workflows/audit.yml`). It is a small script of our own over `npm audit`, no new dependency.
+- **Accepted advisories** are listed in `scripts/audit-exceptions.json`, each with its GHSA id, the reason and a review-by date. Once that date passes the audit fails until someone looks again. Listed now: the four React Router v6 advisories fixed only in v7 (one high, three moderate), checked against the code again, to review by 2027-03-31. Accepting one advisory never accepts the whole package.
+- When the audit can't run (npm registry down, unreadable answer, a mistake in the list) it fails, it never passes silently.
+- `npm audit fix`: `semver` updated (7.8.6 and 6.3.2), which clears its moderate advisory. Still reported: nodemon's `minimatch`, a moderate in a development tool with no fix but a downgrade.
+- New behaviour tests in `src/test/audit.test.ts`, each rule seen to fail with the script broken on purpose. No existing test changed. AD-38 moved to Established; rules `build.md`, `testing.md`, `new-repo.md`. Review round 1 (AD-23, Neon medium): no a/b/c; its backlog line fixed (a report whose list has another shape fails too).
+
 ## 1.0.17 · 2026-12-26 · enhance · AD-37
 
 - **Addresses that try to leave the site after login:** React Router v6 passes on a path such as `/\evil.example` or one with a hidden tab, which a browser can read as another site; the fix exists only in v7. We stay on v6, and `safeNext` stops these values before any navigation or redirect. It already refused a plain backslash or tab. It now also checks the path decoded once, so `/%09/evil.example` and an encoded newline, `\`, `/` or dot segment go to the home page too. As written those stay on this site, so this closes a gap for anything that decodes the path on the way, not a known way out.

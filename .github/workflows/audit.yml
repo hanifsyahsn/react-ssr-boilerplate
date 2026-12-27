@@ -1,0 +1,25 @@
+name: Dependency audit
+
+# AD-38: a high or critical advisory in a production dependency fails, unless scripts/audit-exceptions.json accepts it.
+# Weekly as well, because new advisories appear without any change here. Its own workflow, so a new advisory never
+# hides the lint and test results of ci.yml.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 2 * * 1" # Mondays 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # AD-36: the same major as the Dockerfile
+      # No install: npm audit reads package-lock.json
+      - run: npm run audit:prod
