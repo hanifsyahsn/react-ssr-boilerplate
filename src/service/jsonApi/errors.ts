@@ -5,6 +5,14 @@ import type { JsonApiErrorObject, JsonApiErrorResponse } from "../../types/jsonA
 export const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
 const ATTRIBUTE_POINTER = /^\/data\/attributes\/([^/]+)/;
+const ATTRIBUTE_PATH = /^\/data\/attributes\/(.+)$/;
+
+/** A JSON pointer's segments with `~1` → `/` and `~0` → `~` undone (RFC 6901). */
+const unescapePointer = (path: string) =>
+    path
+        .split("/")
+        .map((segment) => segment.replace(/~1/g, "/").replace(/~0/g, "~"))
+        .join("/");
 
 /**
  * The backend answered with an error status (AD-16). `message` is the first error's `detail` (user-safe text,
@@ -48,6 +56,22 @@ export class JsonApiError extends Error {
         for (const error of this.errors) {
             const field = error.source?.pointer?.match(ATTRIBUTE_POINTER)?.[1];
             if (field && !found.has(field)) found.set(field, error.detail || error.title);
+        }
+        return Object.fromEntries(found);
+    }
+
+    /**
+     * Messages keyed by the whole path under `/data/attributes/` (`/data/attributes/rows/2/due_date` →
+     * `rows/2/due_date`, `/data/attributes/name` → `name`): for forms with repeated parts (rows, items), so each
+     * message goes under its own row and field and none is dropped. The first message per path wins.
+     */
+    pointerErrors(): Record<string, string> {
+        const found = new Map<string, string>();
+        for (const error of this.errors) {
+            const raw = error.source?.pointer?.match(ATTRIBUTE_PATH)?.[1];
+            if (!raw) continue;
+            const path = unescapePointer(raw);
+            if (!found.has(path)) found.set(path, error.detail || error.title);
         }
         return Object.fromEntries(found);
     }

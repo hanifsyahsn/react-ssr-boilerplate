@@ -11,6 +11,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on eve
 - **Coverage is supporting evidence, not the goal.** Never lower a threshold to make a change pass; add the missing behaviour test. When a change breaks existing tests, first report which behaviours broke and why, then change code or tests.
 - Check that a new test can fail: break the code it guards once and see it go red.
 - Tests live next to the code as `*.test.ts(x)`. Default environment is jsdom; server tests start with `// @vitest-environment node`.
+- One test may take 15 s (`testTimeout`): the full parallel run on a busy machine is several times slower than the test alone. Not a target: a test that is slow by itself needs fixing, not a longer limit.
 - Tests must never hit the real network: client HTTP goes through MSW (unhandled requests fail), `fetch` callers (e.g. `About.fetchData`) get `vi.stubGlobal("fetch", ...)`.
 
 **Stack:** Vitest, React Testing Library + `user-event` + jest-dom, MSW, supertest.

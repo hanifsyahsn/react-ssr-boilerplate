@@ -111,15 +111,38 @@ describe("JsonApiError form helpers", () => {
                 source: { pointer: `/data/attributes/${name}` },
             }))
         );
-        const fields = odd.fieldErrors();
-        expect(Object.getOwnPropertyNames(fields)).toEqual(["constructor", "toString", "__proto__"]);
-        expect(fields.constructor).toBe("constructor is wrong.");
-        expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+        for (const fields of [odd.fieldErrors(), odd.pointerErrors()]) {
+            expect(Object.getOwnPropertyNames(fields)).toEqual(["constructor", "toString", "__proto__"]);
+            expect(fields.constructor).toBe("constructor is wrong.");
+            expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+        }
     });
 
     it("falls back to the title for a field error without a detail", () => {
         const bare = new JsonApiError(422, [{ status: "422", title: "Unprocessable Entity", source: { pointer: "/data/attributes/name" } }]);
         expect(bare.fieldErrors()).toEqual({ name: "Unprocessable Entity" });
         expect(new JsonApiError(422, [{ status: "422", title: "Unprocessable Entity" }]).otherMessages()).toEqual(["Unprocessable Entity"]);
+    });
+    it("keys messages by their whole attribute path, so every row's message keeps its row and field", () => {
+        const rows = new JsonApiError(422, [
+            { status: "422", title: "Unprocessable Entity", detail: "Pick the PIC.", source: { pointer: "/data/attributes/rows/0/pic_user_id" } },
+            { status: "422", title: "Unprocessable Entity", detail: "Pick the due date.", source: { pointer: "/data/attributes/rows/2/due_date" } },
+            { status: "422", title: "Unprocessable Entity", detail: "Second message, same field.", source: { pointer: "/data/attributes/rows/2/due_date" } },
+            { status: "422", title: "Unprocessable Entity", detail: "Name it.", source: { pointer: "/data/attributes/name" } },
+            { status: "422", title: "Unprocessable Entity", source: { pointer: "/data/attributes/a~1b/c~0d" } },
+            { status: "422", title: "Unprocessable Entity", detail: "Not a field.", source: { parameter: "sort" } },
+        ]);
+        expect(rows.pointerErrors()).toEqual({
+            "rows/0/pic_user_id": "Pick the PIC.",
+            "rows/2/due_date": "Pick the due date.",
+            name: "Name it.",
+            "a/b/c~d": "Unprocessable Entity",
+        });
+        expect(rows.fieldErrors()).toEqual({ rows: "Pick the PIC.", name: "Name it.", "a~1b": "Unprocessable Entity" });
+    });
+
+    it("undoes an escaped name once: `~01` is the name `~1`, not a slash", () => {
+        const escaped = new JsonApiError(422, [{ status: "422", title: "Wrong.", source: { pointer: "/data/attributes/a~01b" } }]);
+        expect(escaped.pointerErrors()).toEqual({ "a~1b": "Wrong." });
     });
 });

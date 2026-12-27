@@ -12,6 +12,8 @@ export default defineConfig({
         environment: "jsdom",
         setupFiles: ["./src/test/setup.ts"],
         include: ["src/**/*.test.{ts,tsx}"],
+        // Long page flows take a few seconds alone and pass the default 5 s in the full parallel run on a busy machine.
+        testTimeout: 15_000,
         restoreMocks: true,
         unstubGlobals: true,
         coverage: {

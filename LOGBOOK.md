@@ -10,6 +10,15 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.23 · 2026-12-27 · enhance · AD-16, AD-23
+
+Three things a derived repo built first and offered back:
+
+- **`JsonApiError.pointerErrors()`:** a form with repeated rows gets each message under its own row and field (`rows/2/due_date`). `fieldErrors()` gives one message for the whole list, so the others got lost. Nothing in the boilerplate uses it yet; `fieldErrors()` is unchanged.
+- **AD-23: no production code merges unreviewed.** Code changed after the last review round, a fixed backlog line too, gets one more small round over only that change; tests and docs don't.
+- **Tests may take 15 s each** instead of 5: long page flows timed out in the full run on a busy machine.
+- Tests: the new keys, escaped names, first message per field, names like `__proto__`, `fieldErrors()` as before. Review round 1 (AD-23, Neon high): no a/b/c. Of its five backlog lines, three fixed (two missing test cases, one docs line), two declined (a pointer the backend never sends, an empty forged CSP report); no production code changed after it.
+
 ## 1.0.22 · 2026-12-27 · enhance · AD-40
 
 - **Every page now tells the browser which code belongs to it (script CSP), in Report-Only mode:** nothing is blocked yet. Each response has its own random nonce on the scripts and styles the server writes; any other script or style in the HTML, an inline handler, or a call to an unknown site is reported. Enforcing it is a separate later step, after one dev release without reports.
