@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useDispatch } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
 import { useOneTimeToken } from "../../hooks/useOneTimeToken";

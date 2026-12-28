@@ -604,7 +604,7 @@ describe("Login page: back to the page asked for (next)", () => {
     it.each([
         ["another site", "https://evil.example/account"],
         ["a protocol-relative host", "//evil.example"],
-        // AD-37: React Router v6 would pass these on; the full list is in loginNext.test.ts.
+        // AD-37: the full list is in loginNext.test.ts.
         ["a backslash host", "/\\evil.example"],
         ["a tab hiding a second slash", "/\t/evil.example"],
         ["a tab before a protocol-relative host", "\t//evil.example"],

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 /**
  * The one-time token of an emailed link (`?token=…`: reset password, verify email). Read once on the first render,

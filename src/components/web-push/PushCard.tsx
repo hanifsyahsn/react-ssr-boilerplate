@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMatch } from "react-router-dom";
+import { useMatch } from "react-router";
 import { useWebPush } from "./WebPushProvider";
 import "./styles.css";
 

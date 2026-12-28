@@ -158,12 +158,17 @@ describe("dependency audit: npm itself fails (AD-38)", () => {
 describe("dependency audit: this repo's setup (AD-38)", () => {
     const read = (file: string) => readFileSync(path.resolve(__dirname, "../..", file), "utf8");
 
-    it("has a valid exceptions list that covers the React Router v6 advisories (AD-37)", () => {
-        // Read as of a fixed day: an entry that becomes overdue fails the audit, not this test.
-        const accepted = ["GHSA-x8j4-g9rr-8j87", "GHSA-wrjc-x8rr-h8h6", "GHSA-7m2v-44vx-v55w", "GHSA-337j-9hxr-rhxg"];
-        const npmOutput = reportOf(...accepted.map((id) => advisory(id, "high", "react-router")));
-        expect(audit(npmOutput, read("scripts/audit-exceptions.json")).code).toBe(0);
+    it("has a valid exceptions list", () => {
+        expect(audit(reportOf(), read("scripts/audit-exceptions.json")).code).toBe(0);
     });
+
+    it.each(["GHSA-x8j4-g9rr-8j87", "GHSA-wrjc-x8rr-h8h6", "GHSA-7m2v-44vx-v55w", "GHSA-337j-9hxr-rhxg"])(
+        "no longer accepts %s: going back to React Router v6 fails the audit",
+        (id) => {
+            const npmOutput = reportOf(advisory(id, "high", "react-router"));
+            expect(audit(npmOutput, read("scripts/audit-exceptions.json")).code).toBe(1);
+        }
+    );
 
     it("runs in CI on every push and pull request and once a week", () => {
         const workflow = read(".github/workflows/audit.yml");

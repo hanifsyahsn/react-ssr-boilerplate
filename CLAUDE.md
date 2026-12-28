@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Hand-rolled React SSR boilerplate (no Next.js): one Express server renders the HTML (React 19 + React Router v6 + Redux Toolkit) and serves the client bundle; Redux state goes from server to client through `window.__PRELOADED_STATE__`. TypeScript, built with webpack + Babel.
+Hand-rolled React SSR boilerplate (no Next.js): one Express server renders the HTML (React 19 + React Router v7 + Redux Toolkit) and serves the client bundle; Redux state goes from server to client through `window.__PRELOADED_STATE__`. TypeScript, built with webpack + Babel.
 
 Detailed knowledge lives in `.claude/rules/` and loads only when you touch the matching files (see the index below). Keep this file short.
 

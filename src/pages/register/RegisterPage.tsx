@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
 import { useRetryWait } from "../../hooks/useRetryWait";

@@ -2,10 +2,9 @@ import path from "node:path";
 import express from "express";
 import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
-import { match as pathMatch } from "path-to-regexp";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
-import { routes } from "../routes";
+import { matchRoute } from "../matchRoute";
 import { createAuthRouter } from "./authRoutes";
 import { mockMe } from "./mockAuth";
 import { backendMeFetcher, forwardedFor, resolveSsrSession, type MeFetcher } from "./ssrSession";
@@ -64,24 +63,10 @@ export interface AppConfig {
 
 /**
  * Longest page path (raw, query not counted) the page handler routes and renders; a longer one gets 414 before
- * the session check. React Router v6 matches a run of slashes in quadratic time (GHSA-x8j4-g9rr-8j87, fixed
- * only in v7): about 0.3 s of CPU per request at Node's ~16 KB URL limit, about 4 ms at this length. Drop the
- * guard (or keep it as a plain limit) when the app moves to React Router v7.
+ * the session check. No page of ours is near it, so the cheapest answer goes out before any work on such a path.
+ * It was made for React Router v6 (slow on a run of slashes, GHSA-x8j4-g9rr-8j87); v7 no longer needs it for that.
  */
 export const MAX_PAGE_PATH_LENGTH = 2048;
-
-/**
- * Decodes the request path the way React Router does on the client, so the
- * server picks the same route (and runs its fetchData) for "/%61bout" as the
- * client renders for "/about". A malformed escape like "/%E0" is matched as-is.
- */
-function decodedPath(rawPath: string): string {
-    try {
-        return decodeURI(rawPath);
-    } catch {
-        return rawPath;
-    }
-}
 
 /**
  * Which requests the /api proxy forwards. Not the string "/api": that matches by
@@ -233,6 +218,8 @@ export function createApp(config: AppConfig): Express {
                 return res.redirect(302, resumeUrl(req.originalUrl));
             }
 
+            const matchedRoute = matchRoute(req.path);
+
             if (session.kind === "user") {
                 // Signed-in HTML (and clearing the marker cookie) must never be stored by a shared cache.
                 res.set("Cache-Control", "no-store");
@@ -244,17 +231,12 @@ export function createApp(config: AppConfig): Express {
                 store.dispatch(sessionEnded({ notice: session.notice }));
             } else if (session.kind === "guest") {
                 // Sent here by the resume route after the backend ended the session.
-                const notice = req.path === LOGIN_PATH ? loginReasonNotice(req.query.reason) : null;
+                const notice = matchedRoute?.path === LOGIN_PATH ? loginReasonNotice(req.query.reason) : null;
                 store.dispatch(notice ? sessionEnded({ notice }) : setAuthUnauthenticated());
             } else {
                 // "checking" / "expired" (non-HTML or just-resumed): depends on the visitor's cookie.
                 res.set("Cache-Control", "no-store");
             }
-
-            const path = decodedPath(req.path);
-            const matchedRoute =
-                routes.find((r) => r.path !== "*" && pathMatch(r.path)(path)) ||
-                routes.find((r) => r.path === "*");
 
             // A protected page is never rendered for a guest: redirect before
             // render. "Checking" / "expired" are not a guest: the browser decides after its refresh.

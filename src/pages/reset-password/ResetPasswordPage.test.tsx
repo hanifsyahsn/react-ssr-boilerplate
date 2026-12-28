@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import ResetPasswordPage from "./ResetPasswordPage";
 import { AuthEnums } from "../../enums/auth";
 import { INVALID_LINK, PASSWORD_RESET_NOTICE } from "../../service/session";

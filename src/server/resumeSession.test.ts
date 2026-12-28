@@ -376,6 +376,11 @@ describe("the login page's reason notice", () => {
         const res = await request(testApp()).get(url);
         expect(preloadedState(res.text).data.authNotice).toBeNull();
     });
+
+    it("shows the reason also when the login page's address is spelled differently", async () => {
+        const res = await request(testApp()).get("/AUTH/login//?reason=account_inactive");
+        expect(preloadedState(res.text).data.authNotice).toMatch(/no longer active/);
+    });
 });
 
 describe("AD-37: resume never redirects to another site", () => {

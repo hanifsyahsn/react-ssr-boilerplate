@@ -25,6 +25,7 @@ const SecretData: PageComponent = () => <p>secret data page</p>;
 SecretData.fetchData = async (store) => {
     store.dispatch(fetchAbout({ about: { salary: "confidential" } }));
 };
+const OneTime: PageComponent = () => <p>one-time page</p>;
 const Fallback: PageComponent = () => <p>fallback</p>;
 
 // Records that the server ran fetchData, so tests can tell which route matched.
@@ -39,6 +40,7 @@ export const routes: AppRoute[] = [
     { path: "/broken-data", component: BrokenData },
     { path: "/secret", component: Secret, protected: true },
     { path: "/secret-data", component: SecretData, protected: true },
+    { path: "/one-time", component: OneTime, noStore: true },
     { path: "/café", component: Cafe },
     { path: "*", component: Fallback },
 ];

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import VerifyEmailPage, { ALREADY_VERIFIED, SIGN_IN_INSTEAD } from "./VerifyEmailPage";
 import { INVALID_LINK } from "../../service/session";
 import { API, TEST_VERIFY_TOKEN, apiError, server, setupMswServer } from "../../test/mswServer";

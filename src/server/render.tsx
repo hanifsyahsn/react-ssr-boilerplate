@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { StaticRouter } from "react-router-dom/server";
+import { StaticRouter } from "react-router";
 import { Provider } from "react-redux";
 import serialize from "serialize-javascript";
 import App from "../pages/App";

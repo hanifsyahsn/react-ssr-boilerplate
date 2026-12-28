@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { AuthEnums } from "../../enums/auth";
 import { useOneTimeToken } from "../../hooks/useOneTimeToken";
 import { useRetryWait } from "../../hooks/useRetryWait";

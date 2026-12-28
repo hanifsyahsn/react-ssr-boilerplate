@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.32 · 2026-12-29 · enhance · AD-37
+
+- **React Router v7** instead of v6. Nothing changes for users, and pages and routes are written as before; only the import is now `react-router`. No framework mode.
+- **The four accepted security advisories are gone:** they existed only in v6. The list of exceptions is empty, and a test fails the audit if anyone goes back.
+- **Our own guards stay:** the check on where a sign-in may lead (the server's redirects never pass the router) and the limit on a page's path length. A path of 15,000 slashes, slow in v6, takes v7 7 ms.
+- The script grew by 6 KB compressed.
+- **Fix, older than this version: a page address with several slashes at the end** (`/account/password//`). The server didn't recognise it, while the browser did: a guest got an empty page instead of the login page, and a page with a one-time link lost its "never store". Server and browser now use the same matching.
+- Tests: every existing test passes as it was, except the one about the exceptions list, which now asserts the opposite. New: the server's rules for a page hold for every spelling of its address; Logout on a protected page doesn't lead back to it. The browser tests pass in Chromium and WebKit.
+- Review round 1 (AD-23, Neon high): two findings. The slashes above: right, fixed. A Logout that would lead back to the protected page: didn't happen in any of our tries (jsdom, Chromium, WebKit), declined, tests added. Round 2 (Neon high, only the fix): no a/b/c; one of two backlog lines added to the tests.
+
 ## 1.0.31 · 2026-12-29 · enhance · AD-43
 
 - **Twelve packages moved to their newest version within the same major**, among them TypeScript 7.1, webpack 5.114, Redux Toolkit 2.17, axios 1.23 and Biome 2.6.12. Nothing changes for users. The new majors come one by one in later versions.

@@ -42,6 +42,15 @@ test.describe("sign-in", () => {
         await page.goto("/account/devices");
         await expect(loginPage(page)).toBeVisible();
     });
+
+    test("logout on a page that needs a sign-in doesn't lead the next one back there", async ({ page }) => {
+        await open(page, "/auth/login");
+        await signIn(page);
+        await open(page, "/account/devices");
+        await page.getByRole("button", { name: "Logout" }).click();
+        await expect(loginPage(page)).toBeVisible();
+        await expect(page).toHaveURL("/auth/login");
+    });
 });
 
 test.describe("a page that needs a sign-in", () => {

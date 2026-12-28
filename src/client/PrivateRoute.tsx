@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useSelector } from "react-redux";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router";
 import { AuthEnums } from "../enums/auth";
 import { loginUrl } from "../service/loginNext";
 import type { RootState } from "../store";

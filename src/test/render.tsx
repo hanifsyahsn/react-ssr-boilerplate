@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { render } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { Provider } from "react-redux";
 import { createStore, type AppStore, type DataState } from "../store";
 import { AuthEnums } from "../enums/auth";

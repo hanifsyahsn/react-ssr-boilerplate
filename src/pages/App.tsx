@@ -1,4 +1,4 @@
-import { Routes, Route, Link, useNavigate } from "react-router-dom";
+import { Routes, Route, Link, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { routes } from "../routes";
 import PrivateRoute from "../client/PrivateRoute";

@@ -1,7 +1,7 @@
 import { hydrateRoot } from "react-dom/client";
 import App from "../pages/App";
 import { RuntimeConfigProvider, browserRuntimeConfig } from "../config/runtimeConfig";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter } from "react-router";
 import { Provider } from "react-redux";
 import { checkSessionThunk, createStore, type PreloadedRootState } from "../store/index";
 import { setStore } from "../store/storeRef";

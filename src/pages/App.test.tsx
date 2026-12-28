@@ -61,6 +61,14 @@ describe("App navigation bar", () => {
         );
     });
 
+    it("starts fresh after Logout on a protected page: login doesn't lead back to it", async () => {
+        const { location, search } = renderWithProviders(<App />, { store: makeStore(authenticated), route: "/account/password" });
+        await userEvent.setup().click(screen.getByRole("button", { name: "Logout" }));
+        expect(await screen.findByRole("heading", { name: "Login" })).toBeInTheDocument();
+        expect(location()).toBe("/auth/login");
+        expect(search()).toBe("");
+    });
+
     it("logs the user out and sends them to the login page when Logout is clicked", async () => {
         const { store, location } = renderWithProviders(<App />, { store: makeStore(authenticated) });
 

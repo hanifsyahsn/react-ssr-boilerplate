@@ -1,6 +1,7 @@
 /**
- * AD-37: values that look like a path but can take the browser to another site. React Router v6 passes such a value
- * on as it is (fixed only in v7), so `safeNext` has to turn every one into "/" before it reaches a navigation or redirect.
+ * AD-37: values that look like a path but can take the browser to another site. `safeNext` has to turn
+ * every one into "/" before it reaches a navigation or redirect: the server's own redirects never pass the router, and
+ * React Router v6 let them through.
  */
 export const OFF_SITE_PATHS: [what: string, value: string][] = [
     ["a backslash host", "/\\evil.example"],

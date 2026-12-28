@@ -198,6 +198,26 @@ describe("SSR page contract", () => {
         expect(res.text).toContain("fallback");
     });
 
+    // Whatever spelling React Router accepts for a page, the server's rules for that page have to hold.
+    it.each(["/secret/", "/secret//", "/secret///", "/SECRET", "/%73ecret//"])("sends a guest to login from a protected page spelled %s", async (path) => {
+        const res = await request(testApp()).get(path);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch(/^\/auth\/login\?next=/);
+        expect(res.text).not.toContain("secret page");
+    });
+
+    it.each(["/one-time//?token=t", "/ONE-TIME?token=t"])("never lets a one-time link page be stored when it is spelled %s", async (path) => {
+        const res = await request(testApp()).get(path);
+        expect(res.text).toContain("one-time page");
+        expect(res.headers["cache-control"]).toBe("no-store");
+    });
+
+    it("loads a page's data also with extra slashes at the end", async () => {
+        const res = await request(testApp()).get("/caf%C3%A9//");
+        expect(res.text).toContain("cafe page");
+        expect(preloadedState(res.text).data.about).toEqual({ matched: "café" });
+    });
+
     it("falls back to the * route when nothing else matches", async () => {
         const res = await request(testApp()).get("/zzz");
         expect(res.status).toBe(200);
@@ -205,8 +225,7 @@ describe("SSR page contract", () => {
     });
 });
 
-// React Router v6 matches a run of slashes in quadratic time (GHSA-x8j4-g9rr-8j87, fixed only in v7), so the page
-// handler refuses an over-long path before any session check or route matching (1.0.11).
+// The page handler refuses an over-long path before any session check or route matching (1.0.11).
 describe("SSR page path length guard", () => {
     const pathOfLength = (length: number) => `/${"x".repeat(length - 1)}`;
 

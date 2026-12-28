@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router";
 import RegisterPage from "./RegisterPage";
 import LoginPage from "../login/LoginPage";
 import { API, apiError, fieldError, registerAccepted, server, setupMswServer } from "../../test/mswServer";
