@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.30 · 2026-12-29 · feature · AD-43
+
+- **An error in a visitor's browser now shows up in the server's log:** what broke, on which page, in which version and browser. Before, nobody knew unless a user said so. It also hears a script that breaks before the page starts working.
+- **Nothing about who the visitor is**, and no outside service: it goes to this app's own server, which also removes email addresses, URL queries and long tokens from the texts.
+- **It can't flood the log:** 10 reports per page load, 60 lines a minute, nothing from browser extensions.
+- **One id per request** (`X-Request-ID`), on every answer, in our log lines and at the backend, so one search finds a request in both logs.
+- **Changed for whoever reads the logs:** in production each line is one JSON object, in the backend's shape. `grep '\[ssr\]'` and the like still work.
+- Tests: 44 new ones, seen to fail with 32 deliberate breaks, and two in real browsers that read the server's log. No existing test had to change. One browser test did five accessibility scans and came close to its time limit; it is two tests now.
+- Review round 1 (AD-23, Neon high): one finding, right and fixed: a URL query with a bracket or a quote in it was only partly removed from the log. Four of its six backlog lines fixed too. Round 2 (Neon high, only those fixes): no a/b/c; one of its three backlog lines added to the tests, the other two go into the next version.
+
 ## 1.0.29 · 2026-12-28 · enhance · AD-10
 
 - **The first visit downloads much less:** the script goes from 467 KB to 110 KB, the stylesheet from 25 KB to 4.5 KB. Until now the app sent both uncompressed, unless the server in front of it did it.

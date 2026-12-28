@@ -2,6 +2,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { createApp } from "./app";
 import { computeBuildId, resolveLiveReloadMode } from "./liveReload";
+import { logAsJson } from "./log";
 import { createShutdown } from "./shutdown";
 import { readClientAssets } from "./clientAssets";
 import { resolveStartupEnv } from "./startupEnv";
@@ -22,6 +23,10 @@ if (errors.length > 0) {
     for (const message of errors) console.error(`[server] refusing to start: ${message}`);
     process.exit(1);
 }
+
+// AD-43: from here on one JSON object per line, for a log collector. The start-up lines above and below stay plain
+// text: they are for whoever runs deploy.sh.
+logAsJson(!isDev);
 
 const { mode: liveReloadMode, warning } = resolveLiveReloadMode(process.env.LIVE_RELOAD, isDev);
 if (warning) console.warn(warning);

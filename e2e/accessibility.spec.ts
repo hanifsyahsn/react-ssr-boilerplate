@@ -28,7 +28,7 @@ test("a dead verification link has none, once its answer is there", async ({ pag
     expect(await barriers(page)).toEqual([]);
 });
 
-test("the code step, an error and the account pages have none either", async ({ page }) => {
+test("a sign-in error and the code step have none either", async ({ page }) => {
     await open(page, "/auth/login");
     await submitPassword(page, "not-the-password");
     await expect(page.getByRole("alert")).toBeVisible();
@@ -37,8 +37,10 @@ test("the code step, an error and the account pages have none either", async ({ 
     await submitPassword(page);
     await expect(page.getByLabel("Sign-in code")).toBeVisible();
     expect(await barriers(page), "code step").toEqual([]);
+});
 
-    await page.getByRole("button", { name: "Use a different account" }).click();
+test("the account pages have none either", async ({ page }) => {
+    await open(page, "/auth/login");
     await signIn(page);
     await open(page, "/account/devices");
     await expect(page.getByRole("list", { name: "Signed-in devices" })).toBeVisible();

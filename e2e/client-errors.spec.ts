@@ -1,0 +1,38 @@
+import type { Page } from "@playwright/test";
+import { expect, open, test } from "./fixtures";
+
+// AD-43: the whole way, from an error in a real browser to the line in the server's log.
+
+/** The `[client]` lines of the server's log that hold `text`, once there is one. */
+async function loggedErrors(output: () => string, text: string): Promise<Record<string, string>[]> {
+    const lines = () => output().split("\n").filter((line) => line.includes("[client]") && line.includes(text));
+    await expect.poll(() => lines().length).toBeGreaterThan(0);
+    return lines().map((line) => JSON.parse(line));
+}
+
+const throwLater = (page: Page, message: string) =>
+    page.evaluate((text) => {
+        setTimeout(() => {
+            throw new Error(text);
+        });
+    }, message);
+
+test("an error in the page ends up in the server's log once, without the page's query", async ({ page, server, problems }) => {
+    await open(page, "/auth/login?next=/account/devices");
+    await throwLater(page, "e2e uncaught");
+    const lines = await loggedErrors(server.output, "e2e uncaught");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ level: "ERROR", msg: "[client] error", kind: "error", err: "Error: e2e uncaught", page: "/auth/login" });
+    expect(lines[0]?.request_id).toBeTruthy();
+    expect(lines[0]?.browser).toContain("Mozilla");
+    // The error was on purpose: the guard in the fixture must have seen it, and nothing else.
+    expect(problems.splice(0)).toEqual(["script error: e2e uncaught"]);
+});
+
+test("a bundle that breaks before React runs is reported too", async ({ page, server, problems }) => {
+    await page.route("**/_app/*.js", (route) => route.fulfill({ contentType: "text/javascript", body: 'throw new Error("e2e broken bundle");' }));
+    await page.goto("/");
+    const lines = await loggedErrors(server.output, "e2e broken bundle");
+    expect(lines[0]).toMatchObject({ kind: "error", err: "Error: e2e broken bundle", page: "/" });
+    expect(problems.splice(0)).toEqual(["script error: e2e broken bundle"]);
+});

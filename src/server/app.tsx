@@ -28,7 +28,10 @@ import { htmlDocument, renderAppHtml } from "./render";
 import { runtimeConfigFrom } from "../config/runtimeConfig";
 import { errorPageHtml } from "./errorPage";
 import { createNonce, registerCspReport, setPagePolicy } from "./csp";
+import { registerClientErrors } from "./clientErrors";
 import { registerHealthz } from "./healthz";
+import { log } from "./log";
+import { registerRequestId, requestIdOf } from "./requestId";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
@@ -112,11 +115,17 @@ export function createApp(config: AppConfig): Express {
     // AD-27: before every route, so every answer (4xx / 5xx included) carries them.
     registerSecurityHeaders(app);
 
+    // AD-43: one id per request, before anything that logs or calls the backend.
+    registerRequestId(app);
+
     // AD-18: liveness first, so no static file, session check or redirect can change its answer.
     registerHealthz(app);
 
     // AD-40: where browsers report what the page policy (setPagePolicy below) blocked, or would have.
     registerCspReport(app);
+
+    // AD-43: where the page's inline script reports an error in the visitor's browser.
+    registerClientErrors(app);
 
     if (config.liveReloadMode !== "off") {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);
@@ -192,7 +201,12 @@ export function createApp(config: AppConfig): Express {
             ? async () => mockMe(req.cookies?.[ACCESS_COOKIE])
             : backendMeFetcher(
                   config.apiBaseUrl,
-                  { cookie: req.headers.cookie, forwardedFor: forwardedFor(req), userAgent: req.get("user-agent") },
+                  {
+                      cookie: req.headers.cookie,
+                      forwardedFor: forwardedFor(req),
+                      userAgent: req.get("user-agent"),
+                      requestId: requestIdOf(req),
+                  },
                   config.ssrMeTimeoutMs
               );
 
@@ -293,7 +307,7 @@ export function createApp(config: AppConfig): Express {
         } catch (err) {
             // AD-28: method + path (never the query: it can carry tokens or `next`) and the
             // error go to the server log; the visitor gets the fixed 500 page, never the stack.
-            console.error(`[ssr] 500 ${req.method} ${req.path}`, err);
+            log("ERROR", `[ssr] 500 ${req.method} ${req.path}`, { request_id: requestIdOf(req) }, err);
             setPagePolicy(res, nonce, config.cspReportOnly === true);
             res.status(500).set("Cache-Control", "no-store").type("html").send(errorPageHtml(nonce));
         }

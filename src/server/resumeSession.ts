@@ -10,6 +10,8 @@ import {
 import { LOGIN_PATH, loginUrl, safeNext } from "../service/loginNext";
 import { clearSession, isTrustedRefreshToken, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
+import { log } from "./log";
+import { requestIdOf } from "./requestId";
 import type { JsonApiErrorResponse } from "../types/jsonApi";
 
 /**
@@ -65,6 +67,8 @@ export function backendRefresher(apiBaseUrl: string, timeoutMs = SSR_ME_TIMEOUT_
         if (xff) headers["X-Forwarded-For"] = xff;
         const userAgent = req.get("user-agent");
         if (userAgent) headers["User-Agent"] = userAgent;
+        const requestId = requestIdOf(req);
+        if (requestId) headers["X-Request-ID"] = requestId;
 
         const upstream = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/auth/refresh`, {
             method: "POST",
@@ -130,7 +134,7 @@ export function createResumeHandler(refresh: Refresher): RequestHandler {
         try {
             result = await refresh(req, res);
         } catch (err) {
-            console.error("[resume] refresh failed:", err);
+            log("ERROR", "[resume] refresh failed", { request_id: requestIdOf(req) }, err);
             return res.redirect(302, next);
         }
 

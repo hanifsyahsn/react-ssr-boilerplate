@@ -14,6 +14,7 @@ paths:
 - **On the production build, checked first** (`checkBuild.ts`): no build, a development build or another version's build stops the run. A missing `NODE_ENV=production` once made a "production" check run on a development build.
 - **One server per worker, mock backend** (`fixtures.ts`): the mock holds one account and one pending login, so parallel tests on one server would break each other. Every env key is set there, so a developer's `.env` changes nothing, and `API_BASE_URL` points at a closed port. A new env key the server reads goes there too.
 - **Every test also fails on** a script error (React reports a hydration mismatch as one), a console error or warning, something the page policy blocks, and a request to another site. Only the browser's own line about a 4xx answer is let through. Import `test` from `./fixtures`, never from `@playwright/test`, or this guard is off.
+- A test that causes an error on purpose takes it out of the `problems` fixture (`problems.splice(0)`) and checks it was the only one. `server.output()` is what the server printed.
 - `open(page, url)` waits until React listens. Without it a test clicks server HTML that doesn't react yet.
 - Page width is measured on `body.scrollWidth`: the root has `overflow-x: hidden`, so `documentElement.scrollWidth` never grows and a check on it can't fail.
 - No retries: a test that passes only on the second try hides a problem.

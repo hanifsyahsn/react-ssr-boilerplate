@@ -73,6 +73,8 @@ export interface ForwardedRequest {
     /** The X-Forwarded-For chain to send, from `forwardedFor(req)`. */
     forwardedFor?: string;
     userAgent?: string;
+    /** This request's id (AD-43): the backend keeps it, so both logs carry the same one. */
+    requestId?: string;
 }
 
 /**
@@ -102,6 +104,7 @@ export function backendMeFetcher(apiBaseUrl: string, req: ForwardedRequest, time
         if (req.cookie) headers.Cookie = req.cookie;
         if (req.forwardedFor) headers["X-Forwarded-For"] = req.forwardedFor;
         if (req.userAgent) headers["User-Agent"] = req.userAgent;
+        if (req.requestId) headers["X-Request-ID"] = req.requestId;
 
         const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/me`, {
             headers,

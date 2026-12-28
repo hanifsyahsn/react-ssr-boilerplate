@@ -101,6 +101,16 @@ describe("server start (AD-39)", () => {
         expect(warnings).not.toContain("CSP_REPORT_ONLY");
     });
 
+    it.each([
+        ["one JSON object per line in production", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, /^\{.*"msg":"\[x\] failed".*\}$/],
+        ["plain text in development", { NODE_ENV: "development", MOCK_AUTH: "true" }, /^\[x\] failed$/],
+    ])("logs %s (AD-43)", async (_case, env, line) => {
+        await startServer(env);
+        const { log } = await import("./log"); // the copy the server just set up
+        log("ERROR", "[x] failed");
+        expect(vi.mocked(console.error).mock.lastCall?.[0]).toMatch(line);
+    });
+
     it("listens in production against the real backend with only API_BASE_URL set", async () => {
         const { exit } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
         expect(exit).not.toHaveBeenCalled();

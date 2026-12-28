@@ -2,6 +2,13 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ErrorScreen } from "./ErrorScreen";
 
+declare global {
+    interface Window {
+        /** AD-43: set by the page's inline script (src/server/clientErrors.ts), missing where it did not run (tests). */
+        __reportError?: (error: unknown) => void;
+    }
+}
+
 interface BoundaryProps {
     children: ReactNode;
     /** Changes on every navigation; a crashed screen is dropped when it does. */
@@ -26,7 +33,8 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
     }
 
     componentDidCatch(error: unknown, info: ErrorInfo) {
-        // The one place to report a client crash (send it to an error tracker here).
+        // React keeps an error it catches here to itself, so the page's own `error` listener never hears it.
+        window.__reportError?.(error);
         console.error("[ui] render error", error, info.componentStack);
     }
 

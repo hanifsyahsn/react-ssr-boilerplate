@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response } from "express";
 import { ABOUT_URL } from "../pages/about/About";
+import { log, perMinute } from "./log";
+import { requestIdOf } from "./requestId";
 
 // AD-40: the script policy of every HTML page. The browser blocks what breaks it and posts each violation to
 // CSP_REPORT_PATH, which logs one line. CSP_REPORT_ONLY=true reports without blocking.
@@ -73,28 +75,20 @@ const isFromExtension = (value: unknown) => typeof value === "string" && /^[a-z-
  * proxy with its own body parser. A body that is not a report gets an empty 4xx and no log line.
  */
 export function registerCspReport(app: Express): void {
-    let windowStart = 0;
-    let logged = 0;
+    const mayLog = perMinute(MAX_REPORTS_LOGGED_PER_MINUTE, () =>
+        log("WARN", "[csp] too many reports, the rest of this minute is not logged")
+    );
 
-    const logReport = (report: Record<string, unknown>) => {
-        const now = Date.now();
-        if (now - windowStart >= 60_000) {
-            windowStart = now;
-            logged = 0;
-        }
-        logged += 1;
-        if (logged > MAX_REPORTS_LOGGED_PER_MINUTE) {
-            if (logged === MAX_REPORTS_LOGGED_PER_MINUTE + 1) console.warn("[csp] too many reports, the rest of this minute is not logged");
-            return;
-        }
-        const line = {
+    const logReport = (req: Request, report: Record<string, unknown>) => {
+        if (!mayLog()) return;
+        log("WARN", "[csp] violation", {
+            request_id: requestIdOf(req),
             directive: forLog(report["effective-directive"]) ?? forLog(report["violated-directive"]),
             blocked: forLog(report["blocked-uri"]),
             page: forLog(report["document-uri"]),
             source: forLog(report["source-file"]),
             line: typeof report["line-number"] === "number" ? report["line-number"] : undefined,
-        };
-        console.warn(`[csp] violation ${JSON.stringify(line)}`);
+        });
     };
 
     const refuse: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -112,7 +106,7 @@ export function registerCspReport(app: Express): void {
                 return;
             }
             const fields = report as Record<string, unknown>;
-            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"])) logReport(fields);
+            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"])) logReport(req, fields);
             res.status(204).end();
         },
         refuse

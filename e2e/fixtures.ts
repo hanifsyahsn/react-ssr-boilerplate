@@ -28,7 +28,13 @@ function serverEnv(port: number): NodeJS.ProcessEnv {
     };
 }
 
-async function startServer(): Promise<{ url: string; stop: () => Promise<void> }> {
+interface RunningServer {
+    url: string;
+    /** Everything the server has printed so far. */
+    output: () => string;
+}
+
+async function startServer(): Promise<RunningServer & { stop: () => Promise<void> }> {
     const port = await freePort();
     const url = `http://localhost:${port}`;
     const output: string[] = [];
@@ -45,7 +51,7 @@ async function startServer(): Promise<{ url: string; stop: () => Promise<void> }
             (res) => res.ok,
             () => false
         );
-        if (up) return { url, stop };
+        if (up) return { url, output: () => output.join(""), stop };
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
     await stop();
@@ -81,23 +87,23 @@ async function watch(page: Page, origin: string): Promise<string[]> {
     return problems;
 }
 
-export const test = base.extend<{ problems: string[] }, { server: string }>({
+export const test = base.extend<{ problems: string[] }, { server: RunningServer }>({
     server: [
         // biome-ignore lint/correctness/noEmptyPattern: Playwright reads what a fixture needs from this pattern
         async ({}, use) => {
-            const { url, stop } = await startServer();
+            const { stop, ...server } = await startServer();
             try {
-                await use(url);
+                await use(server);
             } finally {
                 await stop();
             }
         },
         { scope: "worker" },
     ],
-    baseURL: async ({ server }, use) => use(server),
+    baseURL: async ({ server }, use) => use(server.url),
     problems: [
         async ({ page, server }, use) => {
-            const problems = await watch(page, server);
+            const problems = await watch(page, server.url);
             await use(problems);
             expect(problems, "problems on the page").toEqual([]);
         },

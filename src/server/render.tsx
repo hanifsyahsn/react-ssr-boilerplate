@@ -9,6 +9,7 @@ import { LiftLoader } from "../components/loading/LiftLoader";
 import type { AppStore } from "../store";
 import type { RouteContext } from "../types/routing";
 import type { ClientAssets } from "./clientAssets";
+import { CLIENT_ERROR_SCRIPT } from "./clientErrors";
 import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_ID, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
 /** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
@@ -74,8 +75,9 @@ export function htmlDocument({
         <link rel="stylesheet" href="${assets.css}" />
 
         <!-- AD-11: taps before React listens are remembered (and native submits blocked);
-             a page naming a bundle an earlier deploy had reloads once -->
-        <script nonce="${nonce}">${BUNDLE_RETRY_SCRIPT}${EARLY_INPUT_SCRIPT}</script>
+             a page naming a bundle an earlier deploy had reloads once.
+             AD-43: errors are reported to this app's own server log -->
+        <script nonce="${nonce}">${CLIENT_ERROR_SCRIPT}${BUNDLE_RETRY_SCRIPT}${EARLY_INPUT_SCRIPT}</script>
         <!-- Deferred: downloads while the page parses, runs after it (so after the state below).
              fetchpriority high: Chrome fetches defer scripts at low priority, behind images. -->
         <script nonce="${nonce}" id="${BUNDLE_SCRIPT_ID}" defer fetchpriority="high" src="${assets.js}"></script>

@@ -82,6 +82,16 @@ describe("Top-level error boundary (AD-28)", () => {
         );
     });
 
+    it("hands the error to the page's reporter, which sends it to the server log (AD-43)", () => {
+        silenceErrors();
+        const report = vi.fn();
+        vi.stubGlobal("__reportError", report);
+        renderAt("/boom");
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(report).toHaveBeenCalledWith(expect.objectContaining({ message: "secret detail: db password is hunter2" }));
+        vi.unstubAllGlobals();
+    });
+
     it("reloads the page when Reload is clicked", async () => {
         silenceErrors();
         const reload = vi.fn();
