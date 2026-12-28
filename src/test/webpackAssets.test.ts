@@ -9,13 +9,14 @@ const { clientAssetsManifest } = require("../../webpack.assets.js") as {
 };
 
 describe("client-assets.json from the emitted files", () => {
-    it("names the hashed bundle and stylesheet under /_app/, ignoring source maps and license files", () => {
+    it("names the hashed bundle and stylesheet under /_app/, ignoring source maps, license files and fonts", () => {
         const files = [
             "_app/bundle.43be75b9.js",
             "_app/bundle.43be75b9.js.map",
             "_app/bundle.43be75b9.js.LICENSE.txt",
             "_app/styles.2b779ec5.css",
             "_app/styles.2b779ec5.css.map",
+            "_app/jetbrains-mono-latin-wght-normal.6724bbc0.woff2",
         ];
         expect(clientAssetsManifest(files)).toEqual({ js: "/_app/bundle.43be75b9.js", css: "/_app/styles.2b779ec5.css" });
     });

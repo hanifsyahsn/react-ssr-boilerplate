@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.27 · 2026-12-28 · enhance · AD-35
+
+- **Codes are shown in JetBrains Mono** (owner's decision), so they look the same on Windows, Mac and phones; until now each device used its own monospace font. Today that is the sign-in code field. Other text stays in the system font.
+- **Every character of a code shows as typed:** this font joins `->` or `--` into one sign by default; that is switched off for codes.
+- **The font is our own file** (40 KB), not from Google Fonts: no request to another site, no change to the page policy. A browser downloads it only on a page that shows a code, then keeps it for a year.
+- For derived repos this stays the **default, not a must**: a repo may choose its own fonts.
+- Tests: two existing ones changed because what they guard did: "keeps Tailwind's default monospace stack" now expects JetBrains Mono first, and "downloads no font" now expects only our own files. New: the files match their recorded SHA-256, a code never downloads the file for other letters, no joined signs, hashed names under `/_app/`. Seen to fail with eight deliberate breaks. Checked in Edge on the production build: the code field really uses the font, home and the password step download none, no CSP report.
+- Docs: web push (AD-41) was never tried on Android, in Safari or with a click on a real notification. That is now a written condition before an app releases push to its users, and a point to discuss when a new repo is created.
+- Review round 1 (AD-23, Neon medium): no a/b/c. Its two backlog lines fixed, both in tests (a font file never ends up in the manifest, the range check also reads lowercase). No production code changed after it.
+
 ## 1.0.26 · 2026-12-28 · fix
 
 - **The "You can try again in N s." wait can't get stuck any more** (sign up, verify email, forgot / reset / change password). If the page hung right after a "too many attempts" answer for longer than the wait itself, the countdown never started and the button stayed off until a reload.

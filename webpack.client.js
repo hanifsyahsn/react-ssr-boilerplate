@@ -36,6 +36,12 @@ module.exports = {
                     "postcss-loader",
                 ],
             },
+            {
+                // Fonts named in the CSS (AD-35): hashed names next to the bundle, so cached for a year like it
+                test: /\.woff2$/,
+                type: "asset/resource",
+                generator: { filename: "_app/[name].[contenthash:8][ext]" },
+            },
         ],
     },
     plugins: [

@@ -11,6 +11,7 @@ paths:
 # Build
 
 - `webpack.client.js`: browser bundle `dist/client/_app/bundle.<hash>.js` + extracted CSS `_app/styles.<hash>.css` (MiniCssExtractPlugin, PostCSS with Tailwind v4; plugin order and AD-14 in `css-older-browsers.md`), `clean: true`. **AD-10:** the names carry a content hash, so a page only ever loads the files it was built with (a cached old `bundle.js` next to new HTML failed to hydrate: dead buttons until a refresh). `ClientAssetsManifestPlugin` (`webpack.assets.js`) writes their URL paths to `dist/client-assets.json` (outside `dist/client`, so it isn't served) and fails the build unless there is exactly one `_app/*.js` and one `_app/*.css`: code splitting needs a manifest change first. The server reads it at startup (`src/server/clientAssets.ts`, `readClientAssets`) and refuses to start without it.
+- Fonts named in the CSS (`.woff2`) → `_app/<name>.<hash>.woff2` (AD-35, `fonts.md`): cached like the bundle, not in the manifest.
 - Second client entry `sw` → `dist/client/sw.js` (AD-41, `web-push.md`): a fixed name at the root, outside `_app/`, so not in the manifest.
 - `webpack.server.js`: Node bundle `dist/server/server.js` (`target: "node"`, deps externalized with `webpack-node-externals`, CSS imports dropped with `ignore-loader`).
 - Both put `__APP_VERSION__` (the `package.json` version) in with `DefinePlugin`: AD-13, `versioning.md`.

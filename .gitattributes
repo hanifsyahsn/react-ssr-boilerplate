@@ -3,3 +3,5 @@
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 docker-compose*.yml text eol=lf
+# Font files are checked by SHA-256 (src/test/fonts.test.ts): never touch their line endings
+src/assets/fonts/** -text

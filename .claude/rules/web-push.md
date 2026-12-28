@@ -41,6 +41,10 @@ Built by the backends of the first apps, **not yet in the Go backend boilerplate
 ## Not covered
 
 - **iPhone / iPad:** web push exists there only for an app added to the Home Screen, which needs a manifest and icons: a separate piece (owner, 2026-12-27). Until then the card doesn't show there.
+- **Not tested yet, must be before an app releases push to its users** (owner, 2026-12-28: postponed; bring it up when a new repo is created or a repo takes AD-41 over). On that app's HTTPS address with its real backend:
+  - **Android Chrome** and **Safari on a Mac** (16.1+, macOS 13+): turn it on, a push arrives, **clicking the real notification** opens its page (never done yet, on a computer neither), a logout stops it. Android 13+ also asks permission for Chrome itself; some brands' battery savers delay or hide pushes.
+  - Backend: the VAPID `subject` is a real `mailto:` or `https:` address (Apple's push service is said to refuse others, `localhost` included; not checked), and the server can reach `web.push.apple.com`.
+  - Many iPhone users? Then the manifest and icons above come first.
 - A session that runs out with no tab open: only the backend can stop it until the next visit.
 - Notification categories, a test-push button and app badges are each app's own work.
 - **The first subscription in a browser profile can take long** (7 to 40 s seen in fresh Edge and Chrome profiles, 64 s on a busy machine, 2026-12-27; `subscribe()` has no timeout): the card says "Enabling…", the switch "Turning on…". A sign-out meanwhile waits its turn, then drops it.
