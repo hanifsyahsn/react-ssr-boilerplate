@@ -10,6 +10,10 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.37 · 2026-12-29 · enhance
+
+- **A README:** what this is, how to run it without a backend, the commands, where things are, how to start an app from it. Its steps were followed from a fresh clone, install included.
+
 ## 1.0.36 · 2026-12-29 · feature · AD-41
 
 - **The browser tab has an icon**, and so has the app on a phone's home screen. They are neutral placeholders: each app puts its own in `public/`.

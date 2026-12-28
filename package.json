@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "main": "index.js",
   "scripts": {
     "devx": "cross-env NODE_ENV=development nodemon --watch src --exec \"npm run build && node dist/server/server.js\"",
@@ -22,7 +22,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Hand-rolled React SSR boilerplate: Express, React 19, React Router 7, Redux Toolkit",
   "dependencies": {
     "@reduxjs/toolkit": "^2.17.0",
     "autoprefixer": "^10.7.1",
