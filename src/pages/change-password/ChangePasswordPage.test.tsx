@@ -158,7 +158,7 @@ describe("Change password page", () => {
 
             await act(() => vi.advanceTimersByTimeAsync(2000));
 
-            expect(button).toBeEnabled();
+            await waitFor(() => expect(button).toBeEnabled());
         } finally {
             vi.useRealTimers();
         }

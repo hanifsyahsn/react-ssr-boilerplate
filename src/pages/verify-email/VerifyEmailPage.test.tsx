@@ -157,7 +157,7 @@ describe("Verify email page", () => {
 
             await act(() => vi.advanceTimersByTimeAsync(2000));
 
-            expect(button).toBeEnabled();
+            await waitFor(() => expect(button).toBeEnabled());
             expect(calls).toBe(1);
         } finally {
             vi.useRealTimers();

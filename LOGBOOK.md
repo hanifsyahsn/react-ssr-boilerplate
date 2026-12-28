@@ -10,6 +10,12 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.26 · 2026-12-28 · fix
+
+- **The "You can try again in N s." wait can't get stuck any more** (sign up, verify email, forgot / reset / change password). If the page hung right after a "too many attempts" answer for longer than the wait itself, the countdown never started and the button stayed off until a reload.
+- Tests: the countdown has its own (each second, three lengths of hanging, a second wait), two seen to fail on the old code. The five page tests of the wait now give the button a moment to come back instead of expecting it at once: one of them failed a single time in a full run on a busy machine. That failure couldn't be repeated, so the cause is likely but not proven. Checked in Edge with a page that really hangs for 5 s: the button comes back now, and stayed off with the old code.
+- Review round 1 (AD-23, Neon high): no a/b/c. Of its three backlog lines, two fixed (the test of a short hang also checks that the wait isn't cut short, one docs line), one declined (a test that counts renders: nothing a user sees). No production code changed after it.
+
 ## 1.0.25 · 2026-12-28 · feature · AD-41
 
 - **Push notifications:** a signed-in user can get notifications on a device while the app is closed. A card at the bottom right asks once (*Enable* / *Not now*, until tomorrow / *Don't ask again*), and the devices page has a switch to turn them on or off. The browser's own permission question comes only after a click.

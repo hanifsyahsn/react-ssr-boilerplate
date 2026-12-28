@@ -87,7 +87,7 @@ describe("Forgot password page", () => {
 
             await act(() => vi.advanceTimersByTimeAsync(3000));
 
-            expect(button).toBeEnabled();
+            await waitFor(() => expect(button).toBeEnabled());
             expect(screen.queryByText(/You can try again/)).not.toBeInTheDocument();
         } finally {
             vi.useRealTimers();

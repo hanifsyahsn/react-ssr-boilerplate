@@ -9,7 +9,12 @@ export function useRetryWait(): { waitSeconds: number; startWait: (seconds?: num
     const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
-        if (until <= Date.now()) return;
+        const started = Date.now();
+        if (until <= started) {
+            // A stalled page can get here after the wait is over: without this it would show the wait for good.
+            if (until > 0) setNow(started);
+            return;
+        }
         const timer = window.setInterval(() => {
             const current = Date.now();
             setNow(current);
