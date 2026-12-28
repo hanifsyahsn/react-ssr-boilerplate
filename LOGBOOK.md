@@ -10,6 +10,15 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.38 · 2026-12-29 · enhance · AD-38
+
+- **New major versions of ten packages:** Babel 8, webpack-cli 8, Vitest 5, MSW 3, jsdom 31, jest-dom 8, dotenv 18, path-to-regexp 9, postcss-custom-media 12, postcss-import 17. Nothing changes for users.
+- **The oldest browsers are now written down** (iOS 14.5, Chrome 85). Babel 8 would otherwise follow whatever is common today, and an update could lock an older phone out without anyone noticing. Our own script is also less than half as big as before (87 KB became 32 KB, or 16 to 10 KB as it is sent), since those browsers need no rewriting to older code.
+- **The guard that keeps tests off the real network** has a test of its own: its setting was renamed in MSW 3, and with the old name it did nothing.
+- **Left out: http-proxy-middleware 4.** Two security tests failed with it: a call that isn't on the list of allowed ones reached the backend, and the visitor's address was no longer passed on completely. Version 3 stays; it has no known security problem.
+- Tests: 7 new; no existing test had to change. Both new rules were broken once to see their test fail.
+- Review round 1 (AD-23, Neon medium, together with 1.0.36 and 1.0.37): nothing found here.
+
 ## 1.0.37 · 2026-12-29 · enhance
 
 - **A README:** what this is, how to run it without a backend, the commands, where things are, how to start an app from it. Its steps were followed from a fresh clone, install included.

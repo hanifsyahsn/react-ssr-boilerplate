@@ -12,7 +12,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on eve
 - Check that a new test can fail: break the code it guards once and see it go red.
 - Tests live next to the code as `*.test.ts(x)`. Default environment is jsdom; server tests start with `// @vitest-environment node`.
 - One test may take 15 s (`testTimeout`): the full parallel run on a busy machine is several times slower than the test alone. Not a target: a test that is slow by itself needs fixing, not a longer limit.
-- Tests must never hit the real network: client HTTP goes through MSW (unhandled requests fail), `fetch` callers (e.g. `About.fetchData`) get `vi.stubGlobal("fetch", ...)`.
+- Tests must never hit the real network: client HTTP goes through MSW (unhandled requests fail, itself tested in `networkGuard.test.ts`), `fetch` callers (e.g. `About.fetchData`) get `vi.stubGlobal("fetch", ...)`.
 
 - What only a real browser shows (hydration of the built bundle, focus, layout, contrast) is tested in `e2e/` (AD-42, `e2e.md`).
 

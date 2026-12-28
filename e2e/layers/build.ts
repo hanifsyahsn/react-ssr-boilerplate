@@ -4,6 +4,8 @@ import webpack, { type Configuration } from "webpack";
 
 /** Builds page.tsx with the app's own webpack rules (Babel, PostCSS), into one script and one stylesheet. */
 export async function buildLayersPage(folder: string): Promise<{ js: string; css: string }> {
+    // Babel picks the development or the production JSX by it, like `npm run test:e2e` does for the app.
+    process.env.NODE_ENV = "production";
     const { module: rules, resolve } = require("../../webpack.client.js") as Configuration;
     const MiniCssExtractPlugin = require("mini-css-extract-plugin");
     const config: Configuration = {
