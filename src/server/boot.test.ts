@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_ID, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_FADE_AFTER_S, LOADER_HTML } from "./boot";
+import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_CLASS, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_FADE_AFTER_S, LOADER_HTML } from "./boot";
+import { APP_VERSION } from "../version";
 
 // AD-11: the inline parts of the HTML shell, run the way a browser runs them.
 
@@ -88,55 +89,90 @@ describe("bundle that fails to load (a page naming a bundle the current deploy d
             },
         };
     }
-    /** Runs the inline script on a page of its own, then fails the load of `src` the way a browser does (no bubbling). */
-    function fire(src: string, sessionStorage: unknown, location: { reload: () => void }, id = BUNDLE_SCRIPT_ID) {
+    /** Runs the inline script on a page of its own; `fail` fails the load of a script the way a browser does (no bubbling). */
+    function openPage(sessionStorage: unknown, pathname = "/auth/login") {
         const page = document.implementation.createHTMLDocument();
-        new Function("document", "sessionStorage", "location", BUNDLE_RETRY_SCRIPT)(page, sessionStorage, location);
-        const script = page.createElement("script");
-        script.id = id;
-        script.src = src;
-        page.head.appendChild(script);
-        script.dispatchEvent(new Event("error"));
+        const events = new EventTarget();
+        const win = {} as { __reloadOnce: () => boolean };
+        const location = { reload: vi.fn(), pathname };
+        const { addEventListener, removeEventListener } = EventTarget.prototype;
+        new Function("document", "sessionStorage", "location", "window", "addEventListener", "removeEventListener", BUNDLE_RETRY_SCRIPT)(
+            page,
+            sessionStorage,
+            location,
+            win,
+            addEventListener.bind(events),
+            removeEventListener.bind(events)
+        );
+        const fail = (src = "https://app.test/_app/bundle.0ld0ld00.js", className = BUNDLE_SCRIPT_CLASS) => {
+            const script = page.createElement("script");
+            script.className = className;
+            script.src = src;
+            page.head.appendChild(script);
+            script.dispatchEvent(new Event("error"));
+        };
+        return { fail, events, reload: location.reload, reloadOnce: () => win.__reloadOnce() };
     }
 
     it("reloads the page once to get the current HTML", () => {
         const store = storage();
-        const location = { reload: vi.fn() };
-        fire("https://app.test/_app/bundle.0ld0ld00.js", store, location);
-        expect(location.reload).toHaveBeenCalledTimes(1);
-        expect(store.data).toEqual({ "bundle-retry:https://app.test/_app/bundle.0ld0ld00.js": "1" });
+        const { fail, reload } = openPage(store);
+        fail();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(store.data).toEqual({ [`reload-once:${APP_VERSION}:/auth/login`]: "1" });
     });
 
-    it("does not reload again for the same bundle, so a bundle that is really missing can't loop", () => {
-        const store = storage({ "bundle-retry:https://app.test/_app/bundle.0ld0ld00.js": "1" });
-        const location = { reload: vi.fn() };
-        fire("https://app.test/_app/bundle.0ld0ld00.js", store, location);
-        expect(location.reload).not.toHaveBeenCalled();
+    it("reloads once however many of the page's files are missing, and never again after that", () => {
+        const store = storage();
+        const first = openPage(store);
+        for (const name of ["vendor", "bundle", "page-login"]) first.fail(`https://app.test/_app/${name}.0ld0ld00.js`);
+        expect(first.reload).toHaveBeenCalledTimes(1);
+        const second = openPage(store);
+        for (const name of ["page-login", "bundle", "vendor"]) second.fail(`https://app.test/_app/${name}.0ld0ld00.js`);
+        expect(second.reloadOnce()).toBe(false);
+        expect(second.reload).not.toHaveBeenCalled();
     });
 
-    it("still gets one reload for a different missing bundle (a later deploy)", () => {
-        const store = storage({ "bundle-retry:https://app.test/_app/bundle.0ld0ld00.js": "1" });
-        const location = { reload: vi.fn() };
-        fire("https://app.test/_app/bundle.n3wer000.js", store, location);
-        expect(location.reload).toHaveBeenCalledTimes(1);
+    it("still gets one reload on another page, and in another version (a later deploy)", () => {
+        const store = storage({ [`reload-once:${APP_VERSION}:/auth/login`]: "1", "reload-once:0.0.1:/": "1" });
+        const { fail, reload } = openPage(store, "/");
+        fail();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the visitor alone who is already on the way to another page: the browser dropped the file for that", () => {
+        const store = storage();
+        const { fail, events, reload } = openPage(store);
+        events.dispatchEvent(new Event("beforeunload"));
+        fail();
+        expect(reload).not.toHaveBeenCalled();
+        expect(store.data).toEqual({});
+    });
+
+    it("stops listening for that once the page is loaded, so the browser can keep the page for the back button", () => {
+        const { fail, events, reload } = openPage(storage());
+        events.dispatchEvent(new Event("load"));
+        events.dispatchEvent(new Event("beforeunload"));
+        fail();
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it("does nothing (and throws nothing) when sessionStorage is blocked, rather than risk a reload loop", () => {
-        const blocked = {
+        const { fail, reload, reloadOnce } = openPage({
             getItem: () => {
                 throw new Error("SecurityError");
             },
-        };
-        const location = { reload: vi.fn() };
-        expect(() => fire("https://app.test/_app/bundle.0ld0ld00.js", blocked, location)).not.toThrow();
-        expect(location.reload).not.toHaveBeenCalled();
+        });
+        expect(() => fail()).not.toThrow();
+        expect(reloadOnce()).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
     });
 
     it("does not reload when something other than the bundle fails to load", () => {
         const store = storage();
-        const location = { reload: vi.fn() };
-        fire("https://app.test/other.js", store, location, "other");
-        expect(location.reload).not.toHaveBeenCalled();
+        const { fail, reload } = openPage(store);
+        fail("https://app.test/other.js", "other");
+        expect(reload).not.toHaveBeenCalled();
         expect(store.data).toEqual({});
     });
 });

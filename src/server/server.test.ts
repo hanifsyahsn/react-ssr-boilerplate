@@ -8,7 +8,7 @@ const { createApp, listen, loadDotenv } = vi.hoisted(() => {
     return { listen, createApp: vi.fn(() => ({ listen })), loadDotenv: vi.fn() };
 });
 vi.mock("./app", () => ({ createApp }));
-vi.mock("./clientAssets", () => ({ readClientAssets: () => ({ js: "/_app/bundle.x.js", css: "/_app/styles.x.css" }) }));
+vi.mock("./clientAssets", () => ({ readClientAssets: () => ({ js: ["/_app/bundle.x.js"], css: "/_app/styles.x.css", pages: {} }) }));
 vi.mock("dotenv", () => ({ default: { config: loadDotenv } })); // never this machine's .env
 
 class Exit extends Error {}

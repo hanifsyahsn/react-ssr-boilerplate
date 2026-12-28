@@ -42,6 +42,10 @@ function stubTodoApi(body: unknown = { title: "SSR todo" }) {
     return fetchMock;
 }
 
+/** Paths of the page's bundle scripts, in order; each deferred, first in line for the network and with a nonce. */
+const bundleTags = (html: string) =>
+    [...html.matchAll(/<script nonce="[^"]+" class="client-bundle" defer fetchpriority="high" src="([^"]+)"><\/script>/g)].map(([, src]) => src);
+
 describe("SSR: page rendering", () => {
     it("server-renders the matched page inside #root with a 200", async () => {
         const res = await request(testApp()).get("/");
@@ -55,9 +59,7 @@ describe("SSR: page rendering", () => {
     it("names this build's hashed stylesheet and bundle (deferred, high priority) and covers the page with the loader", async () => {
         const res = await request(testApp()).get("/");
         expect(res.text).toContain(`<link rel="stylesheet" href="${TEST_CLIENT_ASSETS.css}" />`);
-        expect(res.text).toMatch(
-            new RegExp(`<script nonce="[^"]+" id="client-bundle" defer fetchpriority="high" src="${TEST_CLIENT_ASSETS.js}"></script>`)
-        );
+        expect(bundleTags(res.text)).toEqual([...TEST_CLIENT_ASSETS.js, "/_app/page-home.test1234.js"]);
         expect(res.text).toContain('<div id="server-loader" role="status" aria-live="polite">');
         expect(res.text).not.toContain("/bundle.js");
     });
@@ -66,7 +68,15 @@ describe("SSR: page rendering", () => {
         const res = await request(testApp()).get("/");
         const listener = res.text.indexOf(BUNDLE_RETRY_SCRIPT);
         expect(listener).toBeGreaterThan(0);
-        expect(listener).toBeLessThan(res.text.indexOf(`src="${TEST_CLIENT_ASSETS.js}"`));
+        expect(listener).toBeLessThan(res.text.indexOf(`src="${TEST_CLIENT_ASSETS.js[0]}"`));
+    });
+
+    it("names the files of the page asked for, and of no other page, so they load next to the bundle", async () => {
+        const login = await request(testApp()).get("/auth/login");
+        expect(bundleTags(login.text)).toEqual([...TEST_CLIENT_ASSETS.js, "/_app/shared.test1234.js", "/_app/page-login.test1234.js"]);
+        // Not in this build's list: the page still works, the bundle asks for the file itself.
+        const other = await request(testApp()).get("/auth/register");
+        expect(bundleTags(other.text)).toEqual(TEST_CLIENT_ASSETS.js);
     });
 
     it("runs the preloaded state before the bundle: the bundle is deferred, the state script is inline", async () => {
@@ -233,7 +243,7 @@ describe("SSR: auth against the real backend contract (MOCK_AUTH off)", () => {
 describe("static files and caching (AD-10)", () => {
     it("serves the hashed bundle and stylesheet cached for a year, immutable", async () => {
         const app = testApp();
-        const js = await request(app).get(TEST_CLIENT_ASSETS.js);
+        const js = await request(app).get("/_app/bundle.test1234.js");
         const css = await request(app).get(TEST_CLIENT_ASSETS.css);
 
         expect(js.status).toBe(200);

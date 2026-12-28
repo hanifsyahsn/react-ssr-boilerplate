@@ -1,3 +1,5 @@
+import { APP_VERSION } from "../version";
+
 // AD-11: what the HTML shell does before the client bundle runs. Inline, plain CSS
 // and ES5 on purpose: it must work before (and without) the bundle and stylesheet.
 
@@ -85,17 +87,26 @@ export const EARLY_INPUT_SCRIPT =
     'document.addEventListener("click",function(e){if(window.__reactListening){window.__earlyTap=undefined;return}var b=e.target&&e.target.closest&&e.target.closest("#root button");if(b)window.__earlyTap=b},true);' +
     'document.addEventListener("submit",function(e){if(!window.__reactListening)e.preventDefault()},true);';
 
-/** Id of the bundle's <script>, by which BUNDLE_RETRY_SCRIPT knows it. */
-export const BUNDLE_SCRIPT_ID = "client-bundle";
+/** Class of every bundle <script> in the HTML, by which BUNDLE_RETRY_SCRIPT knows them. */
+export const BUNDLE_SCRIPT_CLASS = "client-bundle";
 
 /**
- * Runs before the bundle's <script> is parsed and hears it fail to load. A listener, not an
+ * Runs before the first bundle <script> is parsed and hears one fail to load. A listener, not an
  * `onerror=` attribute: a CSP nonce never covers an event-handler attribute (AD-40). Load errors
  * don't bubble, so it listens in the capture phase. A page restored from an old copy (a tab the browser
  * reopened, a back/forward visit) can name a bundle an earlier deploy had and the current
  * one no longer serves: nothing would run and every button stays dead. Reload once to get
- * the current HTML; the per-URL flag keeps a bundle that is really missing from looping.
+ * the current HTML.
+ *
+ * `__reloadOnce` is the only place that reloads for a missing file, also for a page's own file later on
+ * (`src/pages/lazyPage.tsx`): once per address and version however many files fail, so nothing loops. False = this
+ * address had its reload already, or the browser blocks storage and a loop couldn't be ruled out.
+ * A script the browser itself drops because the visitor is leaving also counts as failed: a reload then would
+ * cancel where they are going.
  */
 export const BUNDLE_RETRY_SCRIPT =
-    `document.addEventListener("error",function(e){var s=e.target;if(!s||s.id!=="${BUNDLE_SCRIPT_ID}")return;` +
-    'try{var k="bundle-retry:"+s.src;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");location.reload()}}catch(_){}},true);';
+    "(function(){var left=false,leave=function(){left=true};" +
+    'addEventListener("beforeunload",leave);addEventListener("load",function(){removeEventListener("beforeunload",leave)});' +
+    `window.__reloadOnce=function(){try{var k="reload-once:${APP_VERSION}:"+location.pathname;` +
+    'if(sessionStorage.getItem(k))return false;sessionStorage.setItem(k,"1");location.reload();return true}catch(_){return false}};' +
+    `document.addEventListener("error",function(e){var s=e.target;if(s&&s.className==="${BUNDLE_SCRIPT_CLASS}"&&!left)window.__reloadOnce()},true)})();`;

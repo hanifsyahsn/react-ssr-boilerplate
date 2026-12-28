@@ -10,6 +10,18 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.33 · 2026-12-29 · enhance · AD-10
+
+- **Every page is a file of its own.** A visit loads only the code of the page asked for, so a repo with heavy pages no longer makes every visitor download all of them. Here, with small pages, the first visit gains little (117 KB becomes 114 KB on Home).
+- **After a deploy a returning visitor loads about 16 KB instead of 117 KB:** the packages are a separate file, which stays in the browser's cache when only our own code changed.
+- **No waiting between pages:** the pointer or the focus on a link already loads its page, and the old page stays usable until the new one is there.
+- **A tab left open during a deploy** asks for files that are gone. Going to such a page now loads the site once in its new version.
+- **A missing file reloads the page at most once**, however many are missing, and no longer when the visitor is already on the way to another page: that reload cancelled where they were going.
+- Buttons still work from the first moment: the page's own code is there before React starts.
+- **For developers:** a new page gets a `lazyPage` line in `src/routes.ts`, and a test that renders `App` loads the pages first (`loadAllPages`).
+- Tests: loading once, ahead, and after a deploy, offline and without storage; the build's file list; 8 more in each of the two real browsers. 24 existing tests now load the pages first, and four assert the new script tags; what they check is unchanged. Every page looks the same as before, compared by screenshot at two widths.
+- Review (AD-23, Neon high), all findings right and fixed. Round 1, three: a page that failed was never tried again, up to four reloads in a row, a reload though the visitor had gone elsewhere. Our own WebKit run found one more of that kind: a reload while leaving. Round 2 (only the fixes), two: the back button to a failed page, a double click. Round 3 (only those), one: an error flashed when a link was clicked again while the reload was under way. Round 4 (only that): no a/b/c; of two backlog lines, one added to the tests, one declined (a clock set back within those seconds).
+
 ## 1.0.32 · 2026-12-29 · enhance · AD-37
 
 - **React Router v7** instead of v6. Nothing changes for users, and pages and routes are written as before; only the import is now `react-router`. No framework mode.

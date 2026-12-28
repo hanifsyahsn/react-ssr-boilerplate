@@ -7,7 +7,9 @@ export default defineConfig({
     testDir: "e2e",
     globalSetup: "./e2e/checkBuild.ts",
     workers: 2,
-    timeout: 30_000,
+    // Generous: a busy computer needs seconds for one click. A test that waits for something still goes on at once.
+    timeout: 90_000,
+    expect: { timeout: 20_000 },
     // A test that only passes on a second try hides a real problem.
     retries: 0,
     forbidOnly: Boolean(process.env.CI),

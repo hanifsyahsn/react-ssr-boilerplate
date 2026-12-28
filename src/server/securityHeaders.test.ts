@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, testApp } from "../test/testApp";
+import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 import { SECURITY_HEADERS } from "./securityHeaders";
 import { MAX_PAGE_PATH_LENGTH } from "./app";
 
@@ -73,7 +73,7 @@ describe("security headers (AD-27)", () => {
     });
 
     it.each([
-        ["the hashed bundle", TEST_CLIENT_ASSETS.js, 200, undefined],
+        ["the hashed bundle", "/_app/bundle.test1234.js", 200, undefined],
         ["a missing hashed file (plain 404)", "/_app/bundle.gone.js", 404, undefined],
         ["the liveness probe", "/healthz", 200, undefined],
         ["the resume redirect (302)", "/api/auth/resume?next=/", 302, EXPIRED_ACCESS],

@@ -1,0 +1,132 @@
+import type { Page } from "@playwright/test";
+import { ERROR_TITLE } from "../src/components/error-screen/errorText";
+import { expect, hydrated, open, test } from "./fixtures";
+
+// Each page's code is a file of its own (src/routes.ts, src/pages/lazyPage.tsx).
+
+/** Names of the page files loaded so far, without their hash. */
+function pageFiles(page: Page): string[] {
+    const files: string[] = [];
+    page.on("request", (request) => {
+        const name = /\/_app\/(page-[\w-]+)\.[0-9a-f]{8}\.js$/.exec(request.url())?.[1];
+        if (name) files.push(name);
+    });
+    return files;
+}
+
+test("a visit loads only the code of the page asked for; another page's code comes with the way there", async ({ page }) => {
+    const files = pageFiles(page);
+    await open(page, "/");
+    expect(files).toEqual(["page-home"]);
+    await page.getByRole("link", { name: "Login" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
+    expect(files).toEqual(["page-home", "page-login"]);
+});
+
+test("the pointer over a link already loads that page", async ({ page }) => {
+    const files = pageFiles(page);
+    await open(page, "/");
+    await page.getByRole("link", { name: "Login" }).hover();
+    await expect.poll(() => files).toEqual(["page-home", "page-login"]);
+    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+});
+
+test("the old page stays, and works, until a slow next page is there", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route("**/_app/page-login.*.js", async (route) => {
+        await held;
+        await route.continue();
+    });
+    await open(page, "/no-such-page");
+    await page.getByRole("link", { name: "Login" }).click();
+    await expect(page).toHaveURL("/auth/login");
+    await expect(page.getByRole("heading", { level: 1, name: "404 - Page Not Found" })).toBeVisible();
+    release();
+    await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
+});
+
+test.describe("a tab left open while a new version was deployed", () => {
+    /** The login page's file is gone, as after a deploy, for the first `failures` requests. */
+    async function losePageFile(page: Page, failures = Number.POSITIVE_INFINITY) {
+        let failed = 0;
+        await page.route("**/_app/page-login.*.js", async (route) => {
+            if (failed++ < failures) await route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
+            else await route.continue();
+        });
+    }
+
+    /** Pages loaded from the server from now on. */
+    function pageLoads(page: Page): string[] {
+        const loads: string[] = [];
+        page.on("request", (request) => {
+            if (request.isNavigationRequest()) loads.push(new URL(request.url()).pathname);
+        });
+        return loads;
+    }
+
+    /** What the browser itself says about the refused file; anything else still fails the test. */
+    const refusedFile = /page-login|Loading chunk|MIME type|Failed to load resource/;
+
+    test("gets the page asked for from the server, once, when its file is gone", async ({ page, problems }) => {
+        await open(page, "/");
+        await losePageFile(page, 2); // the pointer on the link asks first, the click a second time
+        const loads = pageLoads(page);
+        const loaded = page.waitForEvent("load");
+        await page.getByRole("link", { name: "Login" }).click();
+        await loaded;
+        await hydrated(page);
+        await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
+        await page.getByLabel("Email").fill("someone@example.com");
+        expect(loads).toEqual(["/auth/login"]);
+        expect(problems.splice(0).filter((problem) => !refusedFile.test(problem))).toEqual([]);
+    });
+
+    test("shows the error screen after one reload when the file stays gone, and the rest of the site still works", async ({ page, problems }) => {
+        await open(page, "/");
+        await losePageFile(page);
+        const loads = pageLoads(page);
+        await page.getByRole("link", { name: "Login" }).click();
+        await expect(page.getByText(ERROR_TITLE)).toBeVisible();
+        await page.getByRole("link", { name: "Home" }).click();
+        await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+        expect(loads).toEqual(["/auth/login"]);
+        expect(problems.splice(0).filter((problem) => !refusedFile.test(problem))).toEqual([]);
+    });
+
+    test("a visitor who leaves while a page's file is on its way gets where they are going", async ({ page }) => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await page.route("**/_app/page-login.*.js", async (route) => {
+            await held;
+            await route.continue().catch(() => {}); // dropped meanwhile
+        });
+        await open(page, "/");
+        const loads = pageLoads(page);
+        const asked = page.waitForRequest(/page-login/);
+        await page.getByRole("link", { name: "Login" }).click();
+        await asked;
+        await page.goto("/auth/register");
+        release();
+        await hydrated(page);
+        await page.waitForTimeout(300);
+        await expect(page.getByLabel("Email")).toBeVisible();
+        expect(loads).toEqual(["/auth/register"]);
+    });
+
+    test("stays where it is when only the pointer touched the link", async ({ page, problems }) => {
+        await open(page, "/auth/register");
+        await losePageFile(page);
+        await page.getByLabel("Email").fill("someone@example.com");
+        const refused = page.waitForResponse(/page-login/);
+        await page.getByRole("link", { name: "Login" }).first().hover();
+        await refused;
+        await page.waitForTimeout(300);
+        await expect(page.getByLabel("Email")).toHaveValue("someone@example.com");
+        problems.splice(0);
+    });
+});

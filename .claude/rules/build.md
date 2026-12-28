@@ -38,6 +38,15 @@ paths:
 - **Overdue:** check the reason against the code again, then move the date. **`unused` line:** npm no longer reports it, delete the entry.
 - A moderate advisory never blocks. Listing one records the verdict, and keeps CI green if its severity is raised later.
 
+## Files of the client build (since 1.0.33)
+
+- **One file per page:** `src/routes.ts` wraps every page in `lazyPage("<name>", () => import(/* webpackChunkName: "page-<name>" */ …))`; the two names must be equal (tested). Never import a page statically anywhere else in client code, or it moves into the bundle.
+- **`vendor`** holds the packages, apart from our own code (`bundle`): a deploy that changes only our code leaves it in the browser's cache, so a returning visitor loads about 16 KB instead of 117 KB. Code that several pages share gets a numbered file of its own.
+- **One stylesheet for all pages** (cache group `styles`): a page's own would come after its server HTML and show it unstyled first. The manifest plugin fails the build on a second one.
+- `dist/client-assets.json`: `{ js: [vendor, bundle], css, pages: { <name>: [files] } }`. The server puts the scripts of the page asked for into its HTML, next to the bundle.
+- The server build stays one file (`LimitChunkCountPlugin`).
+- Reasons, loading and what happens after a deploy: `ssr-server.md`, "Pages as files of their own".
+
 ## Dependency updates
 
 - Same-major updates: raise each range's floor to the installed version (`^x.y.z`), then `npm audit fix` (never `--force`: it installs majors). Biome stays pinned exact (`linting.md`). A major upgrade is its own change with its own review.

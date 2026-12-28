@@ -112,7 +112,7 @@ describe("page policy (AD-40)", () => {
     it("has no live reload tag when live reload is off", async () => {
         const res = await request(testApp()).get("/");
         expect(res.text).not.toContain("/__livereload");
-        expect(codeTags(res.text)).toHaveLength(5); // loader style, early script, bundle, state, runtime config
+        expect(codeTags(res.text)).toHaveLength(7); // loader style, early script, packages, app, page, state, runtime config
     });
 
     it("keeps style attributes out of the new-version banner, which the policy would strip", () => {

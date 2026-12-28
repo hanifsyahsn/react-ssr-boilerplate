@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createStore, setAuthUnauthenticated, setAuthUser } from "../store";
 import { meResponse } from "../test/mswServer";
 import { renderAppHtml } from "../server/render";
+import { loadAllPages } from "../test/pages";
 import { AuthEnums } from "../enums/auth";
 import { TEST_USER } from "../test/render";
 import { http } from "msw";
@@ -31,7 +32,7 @@ function serverRender(url: string, session: boolean | "checking" = false) {
 
 async function bootClient() {
     await act(async () => {
-        await import("./index");
+        await (await import("./index")).started;
     });
     const { storeRef } = await import("../store/storeRef");
     return storeRef!;
@@ -44,7 +45,8 @@ describe("client entry (hydration)", () => {
         vi.resetModules();
         consoleError = vi.spyOn(console, "error");
     });
-    beforeAll(() => {
+    beforeAll(async () => {
+        await loadAllPages(); // the server's side; the client entry loads its own page
         // The HTML shell's inline <head> script; its listeners stay on the document like in a browser.
         new Function(EARLY_INPUT_SCRIPT)();
     });

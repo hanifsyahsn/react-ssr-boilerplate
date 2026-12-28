@@ -38,7 +38,7 @@ async function startServer(): Promise<RunningServer & { stop: () => Promise<void
     const port = await freePort();
     const url = `http://localhost:${port}`;
     const output: string[] = [];
-    const server: ChildProcess = spawn(process.execPath, ["dist/server/server.js"], { cwd: ROOT, env: serverEnv(port) });
+    const server: ChildProcess = spawn(process.execPath, ["--require", "./e2e/keepConnections.cjs", "dist/server/server.js"], { cwd: ROOT, env: serverEnv(port) });
     server.stdout?.on("data", (chunk) => output.push(String(chunk)));
     server.stderr?.on("data", (chunk) => output.push(String(chunk)));
     const exited = new Promise<void>((resolve) => server.once("exit", () => resolve()));
@@ -144,4 +144,6 @@ export async function signIn(page: Page): Promise<void> {
     await submitPassword(page);
     await submitCode(page);
     await expect(page.getByRole("button", { name: "Logout" })).toBeVisible();
+    // The login page stays on screen until the next page's own file is here.
+    await expect(page.getByRole("heading", { level: 1, name: "Login" })).toHaveCount(0);
 }

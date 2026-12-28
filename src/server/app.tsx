@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
 import { matchRoute } from "../matchRoute";
+import { chunkOf, loadPage } from "../pages/lazyPage";
 import { createAuthRouter } from "./authRoutes";
 import { mockMe } from "./mockAuth";
 import { backendMeFetcher, forwardedFor, resolveSsrSession, type MeFetcher } from "./ssrSession";
@@ -254,8 +255,9 @@ export function createApp(config: AppConfig): Express {
             // CHECKING (any cookie, even a forged one, gets there) it renders
             // without it; the page fetches on the client once the session is confirmed.
             const mayLoadData = !matchedRoute?.protected || session.kind === "user";
-            if (mayLoadData && matchedRoute?.component?.fetchData) {
-                await matchedRoute.component.fetchData(store);
+            const page = await loadPage(matchedRoute); // before rendering: renderToString can't wait
+            if (mayLoadData && page?.fetchData) {
+                await page.fetchData(store);
             }
 
             const appHtml = renderAppHtml(req.url, store, context, runtimeConfig);
@@ -283,6 +285,7 @@ export function createApp(config: AppConfig): Express {
                     liveReloadScript,
                     nonce,
                     assets: config.clientAssets,
+                    pageChunk: chunkOf(matchedRoute),
                     runtimeConfig,
                 })
             );

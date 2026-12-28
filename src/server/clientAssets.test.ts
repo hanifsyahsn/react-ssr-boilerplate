@@ -17,9 +17,10 @@ function manifest(content: string) {
 }
 
 describe("readClientAssets", () => {
-    it("returns the hashed bundle and stylesheet the client build wrote", () => {
-        const file = manifest('{"js":"/_app/bundle.43be75b9.js","css":"/_app/styles.2b779ec5.css"}\n');
-        expect(readClientAssets(file)).toEqual({ js: "/_app/bundle.43be75b9.js", css: "/_app/styles.2b779ec5.css" });
+    const VALID = { js: ["/_app/vendor.1.js", "/_app/bundle.2.js"], css: "/_app/styles.3.css", pages: { home: ["/_app/page-home.4.js"] } };
+
+    it("returns the scripts, the stylesheet and each page's files the client build wrote", () => {
+        expect(readClientAssets(manifest(JSON.stringify(VALID)))).toEqual(VALID);
     });
 
     it("refuses to start without a build, saying how to fix it", () => {
@@ -31,19 +32,28 @@ describe("readClientAssets", () => {
     });
 
     it.each([
-        ["no stylesheet", '{"js":"/_app/bundle.1.js"}'],
-        ["a path outside /_app/ (not cached as immutable)", '{"js":"/bundle.js","css":"/_app/styles.1.css"}'],
-        ["a name that could break out of the HTML attribute", '{"js":"/_app/b.js\\" onload=\\"x.js","css":"/_app/s.css"}'],
-        ["a path in a folder below /_app/", '{"js":"/_app/../x/b.js","css":"/_app/s.css"}'],
-        ["a stylesheet where the bundle belongs", '{"js":"/_app/s.css","css":"/_app/s.css"}'],
-        ["a non-string name", '{"js":1,"css":"/_app/styles.1.css"}'],
-        ["null", "null"],
-    ])("refuses a manifest with %s", (_name, content) => {
-        expect(() => readClientAssets(manifest(content))).toThrow(/must be \{"js": "\/_app\/\.\.\."/);
+        ["no stylesheet", { css: undefined }],
+        ["no script", { js: [] }],
+        ["one name where the list of scripts belongs (a build from before 1.0.33)", { js: "/_app/bundle.1.js" }],
+        ["a path outside /_app/ (not cached as immutable)", { js: ["/bundle.js"] }],
+        ["a name that could break out of the HTML attribute", { js: ['/_app/b.js" onload="x.js'] }],
+        ["a path in a folder below /_app/", { js: ["/_app/../x/b.js"] }],
+        ["a stylesheet where a script belongs", { js: ["/_app/s.css"] }],
+        ["a non-string name", { js: [1] }],
+        ["no pages", { pages: undefined }],
+        ["pages that are null", { pages: null }],
+        ["pages without names", { pages: [] }],
+        ["a page with a name that could break out", { pages: { home: ['/_app/p.js"x.js'] } }],
+        ["a page without a file", { pages: { home: [] } }],
+    ])("refuses a manifest with %s", (_name, change) => {
+        expect(() => readClientAssets(manifest(JSON.stringify({ ...VALID, ...change })))).toThrow(/must be \{"js": \["\/_app\/\.\.\."\]/);
     });
 
-    it("keeps only the two names, nothing else from the file", () => {
-        const file = manifest('{"js":"/_app/b.js","css":"/_app/s.css","extra":"x"}');
-        expect(readClientAssets(file)).toEqual({ js: "/_app/b.js", css: "/_app/s.css" });
+    it("refuses null", () => {
+        expect(() => readClientAssets(manifest("null"))).toThrow(/must be/);
+    });
+
+    it("keeps only the names, nothing else from the file", () => {
+        expect(readClientAssets(manifest(JSON.stringify({ ...VALID, extra: "x" })))).toEqual(VALID);
     });
 });

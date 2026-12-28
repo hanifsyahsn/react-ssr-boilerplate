@@ -1,16 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import pkg from "../../package.json";
 import { AuthEnums } from "../enums/auth";
 import { sessionEnded } from "../store";
+import { loadAllPages } from "../test/pages";
 import { authenticated, makeStore, renderWithProviders } from "../test/render";
 import { TEST_LOGIN_CODE, setupMswServer } from "../test/mswServer";
 import type { RouteContext } from "../types/routing";
 
 // Integration: the real route table rendered through App (nav + routing + auth).
 setupMswServer();
+beforeAll(loadAllPages);
 
 // About fetches on mount; keep it from hitting the network in routing tests.
 function stubAboutFetch() {

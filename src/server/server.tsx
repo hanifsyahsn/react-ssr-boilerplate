@@ -50,7 +50,8 @@ const app = createApp({
     clientAssets,
     liveReloadMode,
     buildId: computeBuildId([
-        path.join(clientDir, clientAssets.js),
+        // The bundle names every page's hashed file, so it changes whenever one of them does.
+        ...clientAssets.js.map((file) => path.join(clientDir, file)),
         path.join(clientDir, clientAssets.css),
         path.resolve(__dirname, "../../dist/server/server.js"),
     ]),

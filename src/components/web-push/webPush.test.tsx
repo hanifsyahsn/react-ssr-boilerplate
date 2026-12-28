@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -7,6 +7,7 @@ import { PUSH_BLOCKED } from "./PushSetting";
 import { PUSH_FAILED, choiceKey, localDay } from "../../service/webPush";
 import { sessionEnded, setAuthUnauthenticated, setAuthUser } from "../../store";
 import { setStore } from "../../store/storeRef";
+import { loadAllPages } from "../../test/pages";
 import { fakePush, fakeStorage, removeFakePush, type FakePushOptions } from "../../test/fakePush";
 import {
     API,
@@ -30,6 +31,7 @@ const OTHER_USER = { ...TEST_USER, id: "2", name: "Other User" };
 let saved: Record<string, string>[];
 let deleted: string[];
 
+beforeAll(loadAllPages);
 beforeEach(() => {
     fakeStorage();
     saved = [];

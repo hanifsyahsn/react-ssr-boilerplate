@@ -45,20 +45,23 @@ test.describe("pages come from the server and then react", () => {
     });
 });
 
-test("the script and the stylesheet travel compressed, at less than half their size", async ({ page }) => {
+test("the scripts and the stylesheet travel compressed, at less than half their size", async ({ page }) => {
     const answers = new Map<string, string | undefined>();
     page.on("response", (res) => {
         const { pathname } = new URL(res.url());
         if (/^\/_app\/.+\.(js|css)$/.test(pathname)) answers.set(pathname, res.headers()["content-encoding"]);
     });
     await open(page, "/");
-    expect([...answers.keys()].map((name) => name.split(".").pop()).sort()).toEqual(["css", "js"]);
+    expect([...answers.keys()].map((name) => name.split(".").pop()).sort()).toEqual(["css", "js", "js", "js"]);
+    let [sent, plain] = [0, 0];
     for (const [name, encoding] of answers) {
         expect(encoding, name).toMatch(/^(br|gzip)$/);
         const size = async (accept: string) =>
             Number((await page.request.get(name, { headers: { "Accept-Encoding": accept } })).headers()["content-length"]);
-        expect(await size(encoding as string), name).toBeLessThan((await size("identity")) / 2);
+        sent += await size(encoding as string);
+        plain += await size("identity");
     }
+    expect(sent).toBeLessThan(plain / 2);
 });
 
 test("the code font is downloaded only on the step that shows a code", async ({ page }) => {

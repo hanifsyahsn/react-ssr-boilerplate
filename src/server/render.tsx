@@ -10,7 +10,7 @@ import type { AppStore } from "../store";
 import type { RouteContext } from "../types/routing";
 import type { ClientAssets } from "./clientAssets";
 import { CLIENT_ERROR_SCRIPT } from "./clientErrors";
-import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_ID, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
+import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_CLASS, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
 /** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
 export function renderAppHtml(
@@ -48,6 +48,8 @@ interface HtmlDocumentOptions {
     nonce: string;
     /** Hashed bundle and stylesheet (AD-10), from dist/client-assets.json. */
     assets: ClientAssets;
+    /** The page's own file (`chunkOf(route)`): named in the HTML, so it loads next to the bundle, not after it. */
+    pageChunk?: string;
     /** AD-29: the browser-visible runtime config this page was rendered with (public: never a secret). */
     runtimeConfig?: RuntimeConfig;
 }
@@ -59,8 +61,12 @@ export function htmlDocument({
     liveReloadScript,
     nonce,
     assets,
+    pageChunk,
     runtimeConfig = DEFAULT_RUNTIME_CONFIG,
 }: HtmlDocumentOptions): string {
+    const scripts = [...assets.js, ...((pageChunk && assets.pages[pageChunk]) || [])]
+        .map((src) => `<script nonce="${nonce}" class="${BUNDLE_SCRIPT_CLASS}" defer fetchpriority="high" src="${src}"></script>`)
+        .join("\n        ");
     return `<!DOCTYPE html>
 <html lang="en">
     <head>
@@ -80,7 +86,7 @@ export function htmlDocument({
         <script nonce="${nonce}">${CLIENT_ERROR_SCRIPT}${BUNDLE_RETRY_SCRIPT}${EARLY_INPUT_SCRIPT}</script>
         <!-- Deferred: downloads while the page parses, runs after it (so after the state below).
              fetchpriority high: Chrome fetches defer scripts at low priority, behind images. -->
-        <script nonce="${nonce}" id="${BUNDLE_SCRIPT_ID}" defer fetchpriority="high" src="${assets.js}"></script>
+        ${scripts}
     </head>
     <body>
         ${LOADER_HTML}

@@ -10,6 +10,12 @@ async function loggedErrors(output: () => string, text: string): Promise<Record<
     return lines().map((line) => JSON.parse(line));
 }
 
+/**
+ * Playwright's WebKit now and then sends a beacon without its body (1 in 50) while requests go through the test, as
+ * the guard against other sites in fixtures.ts makes them do. Real browsers have nothing in between.
+ */
+const sendDirectly = (page: Page) => page.unrouteAll();
+
 const throwLater = (page: Page, message: string) =>
     page.evaluate((text) => {
         setTimeout(() => {
@@ -19,6 +25,7 @@ const throwLater = (page: Page, message: string) =>
 
 test("an error in the page ends up in the server's log once, without the page's query", async ({ page, server, problems }) => {
     await open(page, "/auth/login?next=/account/devices");
+    await sendDirectly(page);
     await throwLater(page, "e2e uncaught");
     const lines = await loggedErrors(server.output, "e2e uncaught");
     expect(lines).toHaveLength(1);
@@ -30,7 +37,7 @@ test("an error in the page ends up in the server's log once, without the page's 
 });
 
 test("a bundle that breaks before React runs is reported too", async ({ page, server, problems }) => {
-    await page.route("**/_app/*.js", (route) => route.fulfill({ contentType: "text/javascript", body: 'throw new Error("e2e broken bundle");' }));
+    await page.route("**/_app/bundle.*.js", (route) => route.fulfill({ contentType: "text/javascript", body: 'throw new Error("e2e broken bundle");' }));
     await page.goto("/");
     const lines = await loggedErrors(server.output, "e2e broken bundle");
     expect(lines[0]).toMatchObject({ kind: "error", err: "Error: e2e broken bundle", page: "/" });
