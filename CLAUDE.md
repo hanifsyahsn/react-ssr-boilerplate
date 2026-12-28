@@ -13,6 +13,7 @@ npm run test:coverage # tests + coverage (coverage/index.html); fails below the 
 npm run lint          # Biome linter; warnings fail (lint:fix applies safe fixes)
 npm run check         # lint + typecheck + test:coverage, which is what CI runs (plus build)
 npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
+npm run test:e2e      # production build + tests in Chromium and WebKit (AD-42); own CI job, not in check
 npm run audit:prod    # dependency audit (AD-38): own CI workflow, also weekly; needs the network, so not in check
 npm run dev           # rebuild client+server on change (nodemon) and run dist/server/server.js
 npm run build         # webpack client + server bundles into dist/
@@ -34,6 +35,7 @@ npm start             # production server (run build first)
 |---|---|---|
 | `knowledge-as-rules.md` | always | how to store project knowledge without wasting context |
 | `testing.md` | `src/**`, `vitest.config.mts` | test policy, stack, helpers, layers |
+| `e2e.md` | `e2e/**`, `playwright.config.ts`, CI workflow | AD-42: tests in real browsers on the production build, accessibility checks |
 | `ssr-server.md` | `src/server/**`, `src/routes.ts`, `src/client/index.tsx`, `src/pages/App.tsx`, `src/types/routing.ts`, `src/config/**` | request flow, routing, redirects, live reload, hydration, AD-29 runtime config, AD-40 page CSP |
 | `client-state-api.md` | `src/store/**`, `src/service/**`, `src/client/**`, `src/pages/**`, `src/enums/**` | Redux state, auth, API client, data fetching pattern |
 | `build.md` | `webpack.*.js`, `babel.config.js`, `postcss.config.js`, `tsconfig.json`, `package.json`, `scripts/**`, CI workflows | bundle split and toolchain, AD-36 Node version, AD-38 dependency audit |

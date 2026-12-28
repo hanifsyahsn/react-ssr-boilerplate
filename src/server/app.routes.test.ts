@@ -22,6 +22,13 @@ describe("SSR page contract", () => {
         expect(res.text.replace(/<!-- -->/g, "")).toContain(`<footer>Version ${pkg.version}</footer>`);
     });
 
+    it("names the page's language on a page and on the 500 page, so a screen reader pronounces it right (WCAG 3.1.1)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const answers = await Promise.all(["/", "/crash"].map((path) => request(testApp()).get(path)));
+        expect(answers.map((res) => res.status)).toEqual([200, 500]);
+        for (const res of answers) expect(res.text).toMatch(/^<!DOCTYPE html>\s*<html lang="en">/);
+    });
+
     it("answers with a temporary 302 to context.url when a page sets it during render", async () => {
         const res = await request(testApp()).get("/moved");
         expect(res.status).toBe(302);

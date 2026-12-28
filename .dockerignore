@@ -20,6 +20,11 @@ build/
 coverage/
 *.tsbuildinfo
 
+# E2E tests (AD-42) and their output
+e2e/
+playwright.config.ts
+test-results/
+
 # Docker and deploy files, and their server-side backups
 Dockerfile*
 docker-compose*.yml

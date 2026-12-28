@@ -14,6 +14,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on eve
 - One test may take 15 s (`testTimeout`): the full parallel run on a busy machine is several times slower than the test alone. Not a target: a test that is slow by itself needs fixing, not a longer limit.
 - Tests must never hit the real network: client HTTP goes through MSW (unhandled requests fail), `fetch` callers (e.g. `About.fetchData`) get `vi.stubGlobal("fetch", ...)`.
 
+- What only a real browser shows (hydration of the built bundle, focus, layout, contrast) is tested in `e2e/` (AD-42, `e2e.md`).
+
 **Stack:** Vitest, React Testing Library + `user-event` + jest-dom, MSW, supertest.
 
 **Helpers (`src/test/`):**

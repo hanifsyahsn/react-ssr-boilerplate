@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.28 · 2026-12-28 · feature · AD-42
+
+- **Tests in real browsers:** `npm run test:e2e` builds for production and runs the main flows in Chromium (Chrome, Edge) and WebKit (Safari): pages and hydration, the two-step sign-in, reload, logout, an expired token, a guest sent to login and back, the password field, phone width, the code font. Its own CI job.
+- **Every such test also fails** on a script or console error, a hydration mismatch, something the page policy blocks, or a request to another site.
+- **Accessibility is checked by machine** (axe, WCAG 2.1 A and AA) on every page. The first run found real problems, now fixed: pages didn't name their language (`<html lang="en">`; an app in another language changes it), hint texts and error messages were too pale, and the Home title was dark on dark on a wide screen. **Visible change:** those texts are darker.
+- Not covered: Safari on a real phone, the on-screen keyboard, web push, the real backend.
+- Tests: 64 (32 per browser), seen to fail on deliberate breaks, among them the old classic JSX runtime that left every page dead ("React is not defined"). One new fast test: every page names its language.
+- Review round 1 (AD-23, Neon medium): three findings, all right and all in the tests, which measured or checked before the page was ready; fixed, with its four backlog lines. Round 2 (Neon medium, only those fixes): no a/b/c.
+- After round 2 one more test fix, found by a deliberate break and missed by both rounds: the phone-width tests could never fail, because the page hides what is too wide instead of scrolling. They now measure what is cut off. No production code changed after round 1.
+
 ## 1.0.27 · 2026-12-28 · enhance · AD-35
 
 - **Codes are shown in JetBrains Mono** (owner's decision), so they look the same on Windows, Mac and phones; until now each device used its own monospace font. Today that is the sign-in code field. Other text stays in the system font.

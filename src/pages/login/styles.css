@@ -11,7 +11,7 @@
 
 .login-hint {
     font-size: var(--fs-sm);
-    color: var(--gray-600);
+    color: var(--gray-700);
 }
 
 .login-field {
@@ -37,7 +37,7 @@
 }
 
 .login-info {
-    color: var(--gray-600);
+    color: var(--gray-700);
     font-size: var(--fs-sm);
 }
 

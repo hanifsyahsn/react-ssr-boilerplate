@@ -21,6 +21,9 @@ out/
 
 coverage/
 
+# E2E traces (AD-42)
+test-results/
+
 *.tmp
 
 

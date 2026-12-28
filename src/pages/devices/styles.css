@@ -41,7 +41,7 @@
 
 .device-current {
     font-size: var(--fs-sm);
-    color: var(--gray-600);
+    color: var(--gray-700);
 }
 
 /* An IPv6 address or a long date must wrap at phone width instead of widening the page. */

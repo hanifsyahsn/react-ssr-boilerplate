@@ -35,7 +35,7 @@
     /* Semantic */
     --success: #04be66;
     --warning: #fa9c16;
-    --danger: #e63946;
+    --danger: #c92a3a; /* also small text: at least 4.5:1 on white (WCAG AA) */
     --info: #2196f3;
 
     /* Gradients */
