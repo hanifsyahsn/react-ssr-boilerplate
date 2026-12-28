@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.35 · 2026-12-29 · feature · AD-33
+
+- **Two shared hooks for data loaded in the browser.** `useApi` keeps the old data on screen while it loads again, drops an answer that arrives too late, and never shows one record under the name of another. `usePolling` asks again at an interval, but not while the tab is hidden, and never on top of a request that is still running.
+- Nothing in the boilerplate uses them yet; its pages work as before.
+- Tests: 25, and each of 16 rules was broken once to see its test fail.
+- Review round 1 (AD-23, Neon medium, together with 1.0.34): two findings here, right and fixed: after a logout the next user could briefly see what the one before had loaded, and polling could stop for good when the computer's clock was set back. Round 2 (only the fixes): nothing found.
+
 ## 1.0.34 · 2026-12-29 · feature · AD-34
 
 - **A shared dialog, confirm dialog and menu**, in a plain style each app can change. They all close by one rule: Esc closes the top one and puts the focus back where it was, a tap outside only closes and never presses what is underneath, and going to another page closes them.

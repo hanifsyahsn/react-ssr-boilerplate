@@ -5,6 +5,7 @@ paths:
   - "src/client/**"
   - "src/pages/**"
   - "src/enums/**"
+  - "src/hooks/**"
 ---
 # Client state, auth and API
 
@@ -31,5 +32,9 @@ paths:
 - Errors: `toApiError(err, fallback)` → `JsonApiError` (`status`, `code` of the first error, `errors`, `requestId` from `X-Request-ID`, `retryAfterSeconds` from a whole-seconds `Retry-After`; `message` = first `detail`, else `title`, else the fallback, else `DEFAULT_ERROR_MESSAGE`; a 5xx message ends with `(ref: <id>)`, a 4xx explains itself), `NetworkError` ("Can't reach the server..."), `TimeoutError` (only when a caller sets an axios `timeout`; the shared `api` has none). A cancelled request and any other Error come back unchanged. Forms: `fieldErrors()` (first message per attribute, a nested pointer under its top attribute) under the inputs, `pointerErrors()` (first message per whole path, `rows/2/due_date`, `~1` / `~0` undone) for forms with repeated rows, `otherMessages()` (no attribute pointer) in the alert.
 
 **Data fetching pattern:** a page needing server data defines static `fetchData(store)` (see `About.tsx`), run by the server before render, and also fetches in `useEffect` for client-side navigations. Both paths dispatch the same actions. `/api` belongs to the backend: demo data from elsewhere is fetched from its own URL, not through `/api`. Exception: data shown in the visitor's time zone (the device list's dates) is loaded only in the browser, after hydration, with a loading line in the SSR HTML: the server doesn't know the time zone, so rendering it there would mismatch on hydration.
+
+**Data hooks (AD-33, optional, since 1.0.35):** for data loaded only in the browser; nothing in the boilerplate uses them yet.
+- `useApi(key, load, { keepData })` (`src/hooks/useApi.ts`) → `{ data, error, loading, reload }`. The old data stays during a reload and next to its error, so show a skeleton only when `data` is undefined, never on `loading` alone. A late answer is dropped. Another `key` starts without data (no record under another's name), except with `keepData`, for pages and filters of one list. Data of the signed-in user: key `null` after logout, which forgets it. `error` is what the service threw: its `message` is ready to show (AD-16).
+- `usePolling(callback, ms | null)` (`src/hooks/usePolling.ts`): not while the tab is hidden, at once when it is visible again and a call was due, never a second call on top of a slow one. `usePolling(reload, 30_000)`.
 
 **Loading overlay:** `Loading` provides `useLoading()` (`undefined` outside the provider, so callers use `loadingCtx?.setLoading`).
