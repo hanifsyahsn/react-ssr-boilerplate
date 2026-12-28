@@ -1,0 +1,127 @@
+@import '../../styles/variables.css';
+
+/* Plain on purpose: each app gives its layers its own look. Above the push card (z-index 30). */
+.dialog-frame {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.layer-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+/* A long content scrolls inside, between the title and the buttons. */
+.dialog {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 480px;
+    max-height: 100%;
+    border-radius: 12px;
+    background: var(--white);
+    outline: none;
+}
+
+.dialog-title {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 16px 16px 8px;
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--deep-teal);
+    overflow-wrap: break-word;
+}
+
+.dialog-body {
+    min-height: 0;
+    padding: 0 16px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: break-word;
+}
+
+.dialog-footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--gray-300);
+}
+
+.dialog-footer button[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.dialog-confirm,
+.dialog-error {
+    color: var(--danger);
+}
+
+.dialog-error {
+    margin: 8px 0 0;
+}
+
+.menu {
+    position: relative;
+    display: inline-block;
+}
+
+.menu-panel {
+    position: absolute;
+    top: 100%;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    max-width: calc(100vw - 32px);
+    max-height: 60vh;
+    margin-top: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--gray-300);
+    border-radius: 8px;
+    background: var(--white);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+}
+
+.menu-panel-left {
+    left: 0;
+}
+
+.menu-panel-right {
+    right: 0;
+}
+
+/* 44px high: a finger's size. */
+.menu-panel > a,
+.menu-panel > button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 6px;
+    text-align: left;
+    color: var(--deep-teal);
+}
+
+.menu-panel > a:hover,
+.menu-panel > button:hover {
+    background: var(--gray-100);
+}

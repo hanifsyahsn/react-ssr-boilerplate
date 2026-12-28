@@ -10,6 +10,15 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.34 · 2026-12-29 · feature · AD-34
+
+- **A shared dialog, confirm dialog and menu**, in a plain style each app can change. They all close by one rule: Esc closes the top one and puts the focus back where it was, a tap outside only closes and never presses what is underneath, and going to another page closes them.
+- While a dialog is open the page behind doesn't scroll; while a menu is open it still does.
+- A confirm dialog starts on Cancel, and while the action runs nothing closes it or starts it twice.
+- The boilerplate itself has no dialog or menu yet, so its pages look the same as before.
+- Tests: 28 for the rules and 7 in Chromium and WebKit at phone width, accessibility scan included. Each of 29 rules was broken once to see its test fail. Not yet seen on a real iPhone.
+- Review round 1 (AD-23, Neon medium, together with 1.0.35): one finding here, fixed: on an iPhone a tap on plain text sends no click, so the menu would have stayed open. Four backlog lines fixed too, one declined. Round 2 (only the fixes): no a/b/c; one line to the backlog, one declined.
+
 ## 1.0.33 · 2026-12-29 · enhance · AD-10
 
 - **Every page is a file of its own.** A visit loads only the code of the page asked for, so a repo with heavy pages no longer makes every visitor download all of them. Here, with small pages, the first visit gains little (117 KB becomes 114 KB on Home).
