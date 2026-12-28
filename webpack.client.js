@@ -4,6 +4,7 @@ const MiniCssExtractPlugin  = require("mini-css-extract-plugin");
 const { DefinePlugin } = require("webpack");
 const { version } = require("./package.json");
 const { ClientAssetsManifestPlugin } = require("./webpack.assets");
+const { PrecompressPlugin } = require("./webpack.precompress");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -52,6 +53,8 @@ module.exports = {
             filename: "_app/styles.[contenthash:8].css",
         }),
         new ClientAssetsManifestPlugin(path.resolve(__dirname, "dist/client-assets.json")),
+        // Production only: a development rebuild has to be quick
+        ...(isDev ? [] : [new PrecompressPlugin()]),
     ],
     resolve: {
         extensions: [".ts", ".tsx", ".js", ".jsx"],

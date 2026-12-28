@@ -32,6 +32,7 @@ import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
+import { servePrecompressed } from "./precompressed";
 import { SERVICE_WORKER_PATH } from "../serviceWorker/pushWorker";
 import type { RouteContext } from "../types/routing";
 
@@ -126,8 +127,11 @@ export function createApp(config: AppConfig): Express {
     // page: the HTML shell then reloads once for the current HTML (boot.ts).
     app.use(
         CLIENT_ASSETS_PREFIX,
+        servePrecompressed(path.join(config.clientDir, CLIENT_ASSETS_PREFIX)),
         express.static(path.join(config.clientDir, CLIENT_ASSETS_PREFIX), { immutable: true, maxAge: "1y", index: false }),
         (_req: Request, res: Response) => {
+            // Set when a compressed copy was promised and has gone since the server started
+            res.removeHeader("Content-Encoding");
             res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
         }
     );

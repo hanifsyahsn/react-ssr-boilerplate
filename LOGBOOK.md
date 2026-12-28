@@ -10,6 +10,15 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.29 · 2026-12-28 · enhance · AD-10
+
+- **The first visit downloads much less:** the script goes from 467 KB to 110 KB, the stylesheet from 25 KB to 4.5 KB. Until now the app sent both uncompressed, unless the server in front of it did it.
+- **Compressed once, at build time** (Brotli and gzip), so it costs nothing per request. Each browser gets what it accepts, anything else the plain file.
+- **Pages are not compressed, on purpose:** they mix the visitor's own data with text from the URL, and the size of a compressed answer can give that data away (BREACH).
+- No new dependency and no server setting.
+- Tests: which copy goes to which browser, headers and cache, a build without copies, a page and the service worker staying plain; seen to fail with nine deliberate breaks. In Chromium and WebKit the files arrive compressed.
+- Review round 1 (AD-23, Neon high): no a/b/c. Of its five backlog lines, three added to the tests; two declined (a guard for a file type the build never compresses, a header on a request that is refused anyway). No production code changed after it.
+
 ## 1.0.28 · 2026-12-28 · feature · AD-42
 
 - **Tests in real browsers:** `npm run test:e2e` builds for production and runs the main flows in Chromium (Chrome, Edge) and WebKit (Safari): pages and hydration, the two-step sign-in, reload, logout, an expired token, a guest sent to login and back, the password field, phone width, the code font. Its own CI job.
