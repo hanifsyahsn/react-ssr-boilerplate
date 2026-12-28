@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.36 · 2026-12-29 · feature · AD-41
+
+- **The browser tab has an icon**, and so has the app on a phone's home screen. They are neutral placeholders: each app puts its own in `public/`.
+- **The app can be installed** (web app manifest): it then opens in its own window. That is also the first condition for push notifications on an iPhone, which still need a check on a real one.
+- Before, every first visit asked for `/favicon.ico` and the server rendered a whole "not found" page for it.
+- Tests: the files, their real sizes, how they are served, and in Chromium and WebKit that the browser gets every one of them. Each of 9 rules was broken once to see its test fail.
+- Review round 1 (AD-23, Neon medium, together with 1.0.37 and 1.0.38): no a/b/c. Three backlog lines, done: a hidden file in `public/` is never published, a folder there fails the build by its name, and an `index.html` there can't replace the home page. Round 2 (only those): nothing found.
+
 ## 1.0.35 · 2026-12-29 · feature · AD-33
 
 - **Two shared hooks for data loaded in the browser.** `useApi` keeps the old data on screen while it loads again, drops an answer that arrives too late, and never shows one record under the name of another. `usePolling` asks again at an interval, but not while the tab is hidden, and never on top of a request that is still running.

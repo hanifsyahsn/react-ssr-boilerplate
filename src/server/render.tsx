@@ -75,6 +75,12 @@ export function htmlDocument({
 
         <title>${status === 404 ? "404 Not Found" : "SSR Boilerplate"}</title>
 
+        <!-- From public/. The .ico is for browsers that don't take the SVG (older Safari). -->
+        <link rel="icon" href="/favicon.ico" sizes="32x32" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+
         <style nonce="${nonce}">
             ${LOADER_CSS}
         </style>

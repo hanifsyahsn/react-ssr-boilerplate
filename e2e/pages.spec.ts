@@ -112,3 +112,25 @@ test.describe("at phone width", () => {
         expect(await fits(page), "change password").toBe(true);
     });
 });
+
+test("the browser gets the icons and the manifest the page names", async ({ page }) => {
+    await open(page, "/");
+    const links = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((all) =>
+        all.map((link) => (link as HTMLLinkElement).href)
+    );
+    expect(links).toHaveLength(4);
+    const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+    for (const url of [...links, ...manifest.icons.map((icon: { src: string }) => icon.src)]) {
+        const res = await page.request.get(url);
+        expect(res.status(), url).toBe(200);
+        expect(res.headers()["content-type"], url).not.toContain("html");
+    }
+    // The page policy (AD-40) lets the browser itself load them: an icon as an image, the manifest by a fetch.
+    const loads = await page.evaluate(async () => {
+        const image = new Image();
+        image.src = "/favicon.svg";
+        await image.decode();
+        return [image.naturalWidth > 0, (await fetch("/manifest.webmanifest")).ok];
+    });
+    expect(loads).toEqual([true, true]);
+});

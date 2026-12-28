@@ -141,7 +141,8 @@ export function createApp(config: AppConfig): Express {
             }
         });
     });
-    app.use(express.static(config.clientDir));
+    // No `index`: an index.html among the files must not take the place of the home page.
+    app.use(express.static(config.clientDir, { index: false }));
 
     // No body parser at app level: the /api proxy must forward request bodies
     // untouched (a parsed body is a consumed stream). The mock parses per route.

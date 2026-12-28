@@ -579,7 +579,11 @@ describe("SSR: fonts (fonts.md)", () => {
         const res = await request(testApp()).get("/auth/login");
 
         expect(res.text).not.toMatch(/fonts\.googleapis|fonts\.gstatic|Roboto/);
-        expect(res.text.match(/<link[^>]*>/g)).toEqual([expect.stringMatching(/^<link rel="stylesheet" href="\/_app\/[^"]+\.css" \/>$/)]);
+        const links = res.text.match(/<link[^>]*>/g) ?? [];
+        expect(links.filter((link) => link.includes("stylesheet"))).toEqual([
+            expect.stringMatching(/^<link rel="stylesheet" href="\/_app\/[^"]+\.css" \/>$/),
+        ]);
+        for (const link of links) expect(link).toMatch(/ href="\/[^/]/); // icons and the manifest too: this site only
     });
 });
 

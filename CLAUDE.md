@@ -53,4 +53,5 @@ npm start             # production server (run build first)
 | `fonts.md` | `src/**/*.{css,tsx}`, `src/server/render.tsx`, `src/assets/**`, `webpack.*.js` | AD-35 (optional default): UI text in a system stack (`--font-sans`), codes in JetBrains Mono (`font-mono`), self-hosted + hashed + SHA-checked, never from a font CDN |
 | `css-older-browsers.md` | `src/**/*.css`, `postcss.config.js` | AD-14 (boilerplate since 1.0.12): PostCSS flattens nesting + media ranges; newer units (`dvh`, `cqi`...) need a hand-written fallback; tests check every stylesheet |
 | `new-repo.md` | `package.json`, `LOGBOOK.md`, `.gitignore`, `CLAUDE.md`, rules | checklist for creating a new repo from the boilerplate: questions, copy, renames, dropping the About page, docs / rules, env, verify |
+| `icons.md` | `public/**`, `webpack.public.js`, `src/server/render.tsx` | favicon, app icons, web app manifest: placeholders to replace, sizes, what installing changes |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |

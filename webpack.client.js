@@ -5,6 +5,7 @@ const { DefinePlugin } = require("webpack");
 const { version } = require("./package.json");
 const { ClientAssetsManifestPlugin } = require("./webpack.assets");
 const { PrecompressPlugin } = require("./webpack.precompress");
+const { PublicFilesPlugin } = require("./webpack.public");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -65,6 +66,7 @@ module.exports = {
         new MiniCssExtractPlugin({
             filename: "_app/styles.[contenthash:8].css",
         }),
+        new PublicFilesPlugin(path.resolve(__dirname, "public")),
         new ClientAssetsManifestPlugin(path.resolve(__dirname, "dist/client-assets.json")),
         // Production only: a development rebuild has to be quick
         ...(isDev ? [] : [new PrecompressPlugin()]),
