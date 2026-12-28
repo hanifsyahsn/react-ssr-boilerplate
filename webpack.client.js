@@ -9,11 +9,15 @@ const isDev = process.env.NODE_ENV !== "production";
 
 module.exports = {
     mode: isDev ? "development" : "production",
-    entry: "./src/client/index.tsx",
+    entry: {
+        main: "./src/client/index.tsx",
+        // AD-41: the push service worker, its own file with a fixed name at the root (its URL is its scope)
+        sw: "./src/serviceWorker/sw.ts",
+    },
     output: {
         path: path.resolve(__dirname, "dist/client"),
         // AD-10: hashed names under /_app/, cached for a year by the server (see webpack.assets.js)
-        filename: "_app/bundle.[contenthash:8].js",
+        filename: ({ chunk }) => (chunk.name === "sw" ? "sw.js" : "_app/bundle.[contenthash:8].js"),
         clean: true,
         publicPath: "/",
     },

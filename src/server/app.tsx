@@ -32,6 +32,7 @@ import { registerHealthz } from "./healthz";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
+import { SERVICE_WORKER_PATH } from "../serviceWorker/pushWorker";
 import type { RouteContext } from "../types/routing";
 
 export interface AppConfig {
@@ -130,6 +131,17 @@ export function createApp(config: AppConfig): Express {
             res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
         }
     );
+
+    // AD-41: a fixed name (browsers look for updates at the same URL), so never from a cache without asking.
+    // A build without it is a plain 404, never the SSR page.
+    app.get(SERVICE_WORKER_PATH, (_req: Request, res: Response) => {
+        res.set("Cache-Control", "no-cache");
+        res.sendFile(path.basename(SERVICE_WORKER_PATH), { root: config.clientDir, cacheControl: false }, (err) => {
+            if (err && !res.headersSent) {
+                res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
+            }
+        });
+    });
     app.use(express.static(config.clientDir));
 
     // No body parser at app level: the /api proxy must forward request bodies

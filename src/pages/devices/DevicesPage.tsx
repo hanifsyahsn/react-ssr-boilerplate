@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLoading } from "../../components/loading";
+import { PushSetting } from "../../components/web-push";
 import { listDeviceSessions, signOutDevice } from "../../service/authApi";
 import { deviceName } from "../../service/deviceName";
 import { DEFAULT_ERROR_MESSAGE, JsonApiError } from "../../service/jsonApi";
@@ -163,6 +164,7 @@ function DevicesPage() {
                     {others.length === 0 && <p className="login-hint">{NO_OTHER_DEVICES}</p>}
                 </>
             )}
+            <PushSetting />
         </div>
     );
 }

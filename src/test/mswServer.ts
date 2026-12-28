@@ -167,6 +167,18 @@ export const devicesResponse = (devices: TestDevice[] = TEST_DEVICES) =>
         links: { self: "/api/me/sessions" },
     });
 
+/** The 200 of `GET /api/app-config`; null = the backend doesn't send web push. */
+export const appConfigResponse = (publicKey: string | null = null) =>
+    HttpResponse.json({
+        jsonapi: { version: "1.1" },
+        data: { type: "app-configs", id: "current", attributes: { web_push_public_key: publicKey } },
+        links: { self: "/api/app-config" },
+    });
+
+/** The 201 of `POST /api/me/push-subscriptions`. */
+export const pushSubscriptionResponse = (id: string, endpoint: string) =>
+    HttpResponse.json({ data: { type: "push-subscriptions", id, attributes: { endpoint } } }, { status: 201 });
+
 export const defaultHandlers = [
     http.post(`${API}/auth/login`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { email?: string; password?: string } } };
@@ -212,6 +224,7 @@ export const defaultHandlers = [
     }),
     http.get(`${API}/me/sessions`, () => devicesResponse()),
     http.delete(`${API}/me/sessions/:id`, () => new HttpResponse(null, { status: 204 })),
+    http.get(`${API}/app-config`, () => appConfigResponse()),
     http.post(`${API}/auth/password-resets`, async ({ request }) => {
         const body = (await request.json()) as { data?: { attributes?: { token?: string } } };
         if (body.data?.attributes?.token !== TEST_RESET_TOKEN) return invalidResetToken();

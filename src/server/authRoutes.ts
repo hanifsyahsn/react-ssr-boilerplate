@@ -8,6 +8,8 @@ import {
     WRONG_CURRENT_PASSWORD,
     WRONG_CURRENT_WINDOW_MS,
     MOCK_CURRENT_SESSION_ID,
+    MOCK_PUSH_PUBLIC_KEY,
+    PUSH_SUBSCRIPTION_NOT_FOUND,
     SESSION_NOT_FOUND,
     accessTokenIssuedAt,
     demoDevices,
@@ -55,6 +57,8 @@ export const MOCK_LATENCY_MS = 400;
  * window ends: simpler than the backend, which then allows one more try every 3 min),
  * GET /me/sessions (this browser, from the request, plus two demo devices), DELETE /me/sessions/:id (a demo device
  * goes away until the server restarts; this browser's id is a logout; a password change or reset removes the demo ones).
+ * GET /app-config (the web push key), POST /me/push-subscriptions, DELETE /me/push-subscriptions/:id (AD-41: kept until
+ * a logout or a restart; nothing is ever sent).
  * Bodies are parsed per route, never router-wide, so a request this router
  * doesn't handle reaches the /api proxy with its body untouched.
  * `now` is the clock (tests pass their own to reach expiry and resend times).
@@ -86,6 +90,9 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
     let wrongCurrent = { count: 0, windowEndsAt: 0 };
     // The other signed-in devices of the device list (this browser is added per request).
     let otherDevices = demoDevices();
+    // Web push subscriptions (endpoint -> id): the same endpoint again keeps its id.
+    const pushSubscriptions = new Map<string, string>();
+    let lastPushId = 0;
     const fieldProblem = (field: string, detail: string) => ({
         status: "422",
         code: "unprocessable_entity",
@@ -426,6 +433,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         const { id } = req.params;
         if (id === MOCK_CURRENT_SESSION_ID) {
             clearSession(res); // signing out this session is a logout
+            pushSubscriptions.clear();
             res.sendStatus(204);
             return;
         }
@@ -437,8 +445,76 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         res.sendStatus(204);
     });
 
+    authRouter.get("/app-config", async (req, res) => {
+        await delay();
+        const me = mockMe(req.cookies?.[ACCESS_COOKIE], now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        res.status(200).json({
+            jsonapi: { version: "1.1" },
+            data: { type: "app-configs", id: "current", attributes: { web_push_public_key: MOCK_PUSH_PUBLIC_KEY } },
+            links: { self: "/api/app-config" },
+        });
+    });
+
+    authRouter.post("/me/push-subscriptions", json, async (req, res) => {
+        await delay();
+        const me = mockMe(req.cookies?.[ACCESS_COOKIE], now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        const { endpoint, p256dh, auth } = req.body?.data?.attributes ?? {};
+        const problems = [];
+        if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) {
+            problems.push(fieldProblem("endpoint", "Invalid push subscription endpoint."));
+        }
+        if (typeof p256dh !== "string" || !p256dh) problems.push(fieldProblem("p256dh", "P256DH key is required."));
+        if (typeof auth !== "string" || !auth) problems.push(fieldProblem("auth", "Auth secret is required."));
+        if (problems.length > 0) {
+            res.status(422).json({ errors: problems });
+            return;
+        }
+        const id = pushSubscriptions.get(endpoint) ?? String(++lastPushId);
+        pushSubscriptions.set(endpoint, id);
+        res.status(201)
+            .location(`/api/me/push-subscriptions/${id}`)
+            .json({
+                jsonapi: { version: "1.1" },
+                data: {
+                    type: "push-subscriptions",
+                    id,
+                    attributes: {
+                        endpoint,
+                        user_agent: req.get("user-agent") ?? "",
+                        last_used_at: null,
+                        created_at: new Date(now()).toISOString(),
+                    },
+                },
+            });
+    });
+
+    authRouter.delete("/me/push-subscriptions/:id", async (req, res) => {
+        await delay();
+        const me = mockMe(req.cookies?.[ACCESS_COOKIE], now());
+        if (me.status !== 200) {
+            res.status(me.status).json(me.body);
+            return;
+        }
+        const stored = [...pushSubscriptions].find(([, id]) => id === req.params.id);
+        if (!stored) {
+            res.status(404).json(apiError(404, "not_found", "Not Found", PUSH_SUBSCRIPTION_NOT_FOUND));
+            return;
+        }
+        pushSubscriptions.delete(stored[0]);
+        res.sendStatus(204);
+    });
+
     authRouter.post("/auth/logout", async (_req, res) => {
         await delay();
+        pushSubscriptions.clear();
         clearSession(res);
         res.sendStatus(204);
     });

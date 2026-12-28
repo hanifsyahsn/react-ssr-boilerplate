@@ -37,6 +37,8 @@ export function contentSecurityPolicy(nonce: string): string {
         `style-src 'self' 'nonce-${nonce}'`,
         "img-src 'self' data:",
         ["connect-src 'self'", ...CONNECT_ORIGINS].join(" "),
+        // The push service worker (AD-41). Named, or browsers fall back to script-src, where a URL carries no nonce.
+        "worker-src 'self'",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'self'",

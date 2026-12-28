@@ -10,6 +10,17 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.25 · 2026-12-28 · feature · AD-41
+
+- **Push notifications:** a signed-in user can get notifications on a device while the app is closed. A card at the bottom right asks once (*Enable* / *Not now*, until tomorrow / *Don't ask again*), and the devices page has a switch to turn them on or off. The browser's own permission question comes only after a click.
+- **They stop when the user signs out here,** also when the session ends or the logout call fails, so the next person on a shared computer never sees them. Each user's choice is kept per browser.
+- **Shows nothing until the backend offers web push** (three endpoints, contract in `web-push.md`); the Go backend boilerplate doesn't yet. The mock answers all three but never sends a push. A backend without them gets one 404 per page load of a signed-in user.
+- New: the service worker `/sw.js` (shows a push, opens its page on a click, caches nothing), three entries in the `/api` allowlist, `worker-src 'self'` in the page CSP.
+- **Not yet on iPhone / iPad:** they need an installed app (manifest and icons), a separate piece.
+- Tests: each agreed rule has one, seen to fail with 23 deliberate breaks. Three existing tests changed because what they list did: the exact page policy, the allowed and the refused `/api` calls. Checked in Edge and Chrome on Windows with the policy enforced and real pushes through each browser's own push service, up to a push after sign-out that never shows. A click on a real notification and Android aren't checked yet.
+- Review round 1 (AD-23, Neon high): five findings, all right and fixed. The first user's push survived someone else signing in without a sign-out while the backend failed; a subscription that took long was saved for whoever was signed in by then; the switch ignored a change in another tab; an unanswered permission question locked the next user's card; the "is on" message came back at a later sign-in. Its three backlog lines are fixed too (a test for the 15 s limit, the devices page address with a slash at the end, the mock forgetting subscriptions when this device is signed out from the list).
+- Review round 2 (AD-23, Neon high, only those fixes): no a/b/c. Of its three backlog lines, two fixed (tests for the same user signing out and in again meanwhile, one docs line); one parked: a sign-out during a page load's own check can cost one needless request, nothing is saved or shown. No production code changed after it.
+
 ## 1.0.24 · 2026-12-27 · enhance · AD-40
 
 - **The script policy (CSP) of every page is now enforced:** the browser refuses scripts and styles the server didn't write, inline handlers and calls to unknown sites, and still reports each one as a `[csp] violation …` log line. Before, it only reported.

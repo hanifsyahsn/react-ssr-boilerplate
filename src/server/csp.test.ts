@@ -21,6 +21,7 @@ const policyWith = (nonce: string | undefined) => [
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data:",
     "connect-src 'self' https://jsonplaceholder.typicode.com", // the About demo page's data
+    "worker-src 'self'", // the push service worker (AD-41)
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

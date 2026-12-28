@@ -17,7 +17,7 @@ export interface ApiRoute {
     path: string;
 }
 
-/** The backend endpoints the FE calls today (src/service/authApi.ts). */
+/** The backend endpoints the FE calls today (src/service/authApi.ts, pushApi.ts). */
 export const API_ALLOWLIST: readonly ApiRoute[] = [
     { method: "GET", path: "/api/me" },
     { method: "POST", path: "/api/auth/login" },
@@ -32,6 +32,9 @@ export const API_ALLOWLIST: readonly ApiRoute[] = [
     { method: "POST", path: "/api/auth/password-changes" },
     { method: "GET", path: "/api/me/sessions" },
     { method: "DELETE", path: "/api/me/sessions/:id" },
+    { method: "GET", path: "/api/app-config" },
+    { method: "POST", path: "/api/me/push-subscriptions" },
+    { method: "DELETE", path: "/api/me/push-subscriptions/:id" },
 ];
 
 // An encoded slash or backslash inside a segment (`/api/notes/1%2Fadmin`) may be

@@ -172,6 +172,15 @@ export function mockMe(accessToken?: string, now = Date.now()): { status: number
     return { status: 200, body: userDocument(DUMMY_USER) };
 }
 
+/**
+ * The mock's web push key (AD-41): a real P-256 public key, so browsers accept it. Its private half was thrown away:
+ * the mock stores subscriptions but never sends a push.
+ */
+export const MOCK_PUSH_PUBLIC_KEY =
+    "BGg-39n_FpLyVAYiCWYQj4cYiZb8ooTP_gVWXe2CUPWtFjoEETHauJdC7Nlkais0MX2kQbiSaLo9bLGJ0yk9Y1s";
+/** Deleting a push subscription that isn't stored (unknown, already deleted). */
+export const PUSH_SUBSCRIPTION_NOT_FOUND = "Push subscription not found.";
+
 /** The id the mock gives this browser's own session in the device list. */
 export const MOCK_CURRENT_SESSION_ID = "00000000-0000-4000-8000-000000000001";
 

@@ -1,0 +1,54 @@
+@import '../../styles/variables.css';
+
+.push-card {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    width: 360px;
+    max-width: calc(100% - 32px); /* a phone keeps the same margin on both sides */
+    padding: 16px;
+    border: 1px solid var(--gray-300);
+    border-radius: 12px;
+    background: var(--white);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+}
+
+.push-text {
+    font-size: var(--fs-sm);
+    color: var(--gray-700);
+}
+
+.push-card p,
+.push-setting p {
+    margin: 0;
+}
+
+.push-card .push-text {
+    margin-top: 4px;
+}
+
+.push-title {
+    font-weight: 600;
+}
+
+
+.push-error {
+    font-size: var(--fs-sm);
+    color: var(--danger);
+    overflow-wrap: anywhere;
+}
+
+.push-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 12px;
+}
+
+.push-setting {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}

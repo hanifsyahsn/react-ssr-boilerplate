@@ -349,7 +349,8 @@ describe("/api proxy", () => {
             ["POST", "/api/auth/register"],
             ["POST", "/api/auth/email-verifications"],
             ["POST", "/api/auth/password-changes"],
-        ])("forwards %s %s, which the auth pages call", async (method, path) => {
+            ["POST", "/api/me/push-subscriptions"],
+        ])("forwards %s %s, which the auth pages and web push call", async (method, path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app).post(path);
             expect(res.body).toMatchObject({ method, path });
@@ -358,7 +359,9 @@ describe("/api proxy", () => {
         it.each([
             ["GET", "/api/me/sessions"],
             ["DELETE", "/api/me/sessions/6a1f0c9e-3b52-4d8e-9a10-5c2e7f4b8d31"],
-        ])("forwards %s %s, which the devices page calls", async (method, path) => {
+            ["GET", "/api/app-config"],
+            ["DELETE", "/api/me/push-subscriptions/9"],
+        ])("forwards %s %s, which the devices page and web push call", async (method, path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app)[method.toLowerCase() as "get" | "delete"](path);
             expect(res.body).toMatchObject({ method, path });
@@ -369,7 +372,10 @@ describe("/api proxy", () => {
             ["GET", "/api/me/sessions/6a1f0c9e-3b52-4d8e-9a10-5c2e7f4b8d31"],
             ["DELETE", "/api/me/sessions/a%2Fb"],
             ["DELETE", "/api/me/sessions/a/b"],
-        ])("refuses %s %s, which the devices page never sends", async (method, path) => {
+            ["GET", "/api/me/push-subscriptions"],
+            ["DELETE", "/api/me/push-subscriptions"],
+            ["DELETE", "/api/me/push-subscriptions/a%2Fb"],
+        ])("refuses %s %s, which the app never sends", async (method, path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
             const res = await request(app)[method.toLowerCase() as "get" | "delete"](path);
             expect(res.status).toBe(404);
