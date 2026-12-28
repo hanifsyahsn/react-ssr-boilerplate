@@ -4,7 +4,12 @@ import { expect, open, signIn, submitPassword, test } from "./fixtures";
 
 /** WCAG 2.1 A and AA rules a machine can check: names of controls, contrast, language, landmarks... */
 async function barriers(page: Page): Promise<string[]> {
-    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    // Legacy mode only leaves out frames of other sites, which no page has. The normal mode opens an extra tab for every
+    // scan, up to 8 s in WebKit.
+    const { violations } = await new AxeBuilder({ page })
+        .setLegacyMode()
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
     return violations.flatMap(({ id, help, nodes }) => nodes.map((node) => `${id}: ${help} -> ${node.target.join(" ")}`));
 }
 

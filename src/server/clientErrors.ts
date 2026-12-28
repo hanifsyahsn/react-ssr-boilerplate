@@ -40,8 +40,8 @@ window.__reportError=function(e){send("render",e)}})();`;
  */
 export function redact(value: unknown, maxLength: number): string | undefined {
     if (typeof value !== "string" || value === "") return undefined;
+    // Cut last: a cut first could leave half a token, too short to be recognised. MAX_BODY bounds the text.
     return value
-        .slice(0, maxLength * 2)
         .replace(/[?#]\S+/g, "?[query]") // up to the next space: a query may hold ) and ' as they are
         .replace(/[\w.+%-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+/g, "[email]")
         .replace(/[\w-]{32,}/g, "[long value]")
@@ -76,7 +76,7 @@ export function registerClientErrors(app: Express): void {
                     request_id: requestIdOf(req),
                     kind: redact(report.kind, 20),
                     err: [redact(report.name, 50), message].filter(Boolean).join(": "),
-                    page: redact(String(report.page).split(/[?#]/)[0], 200),
+                    page: typeof report.page === "string" ? redact(report.page.split(/[?#]/)[0], 200) : undefined,
                     version: redact(report.version, 30),
                     browser: redact(req.get("user-agent"), 300),
                     stack: redact(report.stack, 4000),

@@ -91,6 +91,22 @@ describe("POST /client-errors (AD-43)", () => {
         }
     );
 
+    it("leaves no half of a token where a long text is cut", async () => {
+        const token = "Zk3".repeat(15);
+        const app = testApp();
+        // The first long value shrinks the text, so what stood near the cut moves into view.
+        const page = (length: number) => `/${"b".repeat(300)}/${"a/".repeat(length)}${token}`;
+        for (let length = 30; length < 55; length++) await post(app, { ...REPORT, page: page(length) });
+        expect(logged()).toHaveLength(25);
+        expect(JSON.stringify(logged())).not.toContain("Zk3");
+    });
+
+    it.each([["no page", undefined], ["a page that isn't text", { toString: null }]])("logs a report with %s without one", async (_case, page) => {
+        expect((await post(testApp(), { ...REPORT, page })).status).toBe(204);
+        expect(logged()).toHaveLength(1);
+        expect(logged()[0]).not.toHaveProperty("page");
+    });
+
     it("keeps a forged report on one line of its own, whatever it contains", async () => {
         await post(testApp(), { ...REPORT, message: `x\n{"level":"ERROR","msg":"[ssr] 500"}\u001b[31m`, stack: "y ".repeat(9000) });
         expect(error).toHaveBeenCalledTimes(1);

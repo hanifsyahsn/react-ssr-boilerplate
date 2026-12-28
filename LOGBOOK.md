@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.31 · 2026-12-29 · enhance · AD-43
+
+- **Twelve packages moved to their newest version within the same major**, among them TypeScript 7.1, webpack 5.114, Redux Toolkit 2.17, axios 1.23 and Biome 2.6.12. Nothing changes for users. The new majors come one by one in later versions.
+- **Browser error reports:** a very long text is cut after the private parts are taken out, not before, so no half of a token can stay behind; a report without a page no longer logs the word "undefined".
+- Tests: three new ones for those two. No existing test had to change. The accessibility scans in real browsers no longer open an extra tab each, which made one of them run into its time limit on a busy computer; they still find a pale text, a nameless button and a missing page language.
+- Review round 1 (AD-23, Neon medium): nothing found. After it only the browser test changed.
+
 ## 1.0.30 · 2026-12-29 · feature · AD-43
 
 - **An error in a visitor's browser now shows up in the server's log:** what broke, on which page, in which version and browser. Before, nobody knew unless a user said so. It also hears a script that breaks before the page starts working.
