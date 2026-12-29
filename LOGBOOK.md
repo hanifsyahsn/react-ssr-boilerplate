@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.51 · 2026-12-30 · enhance
+
+**An open tab no longer holds a connection to the server all day**
+
+- The banner "A new version is available." stays. In production the page now asks for the version every 5 minutes and when the visitor comes back to the tab, instead of keeping a stream open; a hidden tab asks nothing.
+- The server stops at once at a deploy: before, it waited 5 s for the streams of open tabs.
+- **For every derived repo:** a tab opened before the update still hears of the first deploy with this version. An nginx rule for `/__livereload` (buffering off) is no longer needed, and does no harm.
+- Development hasn't changed: a save shows at once, through the stream.
+- Tests: 11 more; each of 13 rules was broken once to see its test fail. A tab left open over a restart with a new build, on the real production build in Chromium, showed the banner; so did a stream opened the old way. Five old tests that described the stream in production now describe the question.
+- Review (AD-23, Neon medium): round 1 had 1 finding, fixed (after "Later" the banner came back at a rollback); round 2: nothing found.
+
+---
+
 ## 1.0.50 · 2026-12-29 · enhance
 
 **Links and headings look like links and headings**

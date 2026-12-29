@@ -4,10 +4,11 @@ import type { Express, Request, Response } from "express";
 
 // Live reload / new-version notice. The build id is a hash of the built
 // bundles, so it changes on every rebuild or deploy but is identical across
-// instances running the same build. When the server restarts, the browser's
-// EventSource reconnects and sees a different id. LIVE_RELOAD picks what
-// happens then: "auto" reloads, "prompt" shows a banner, "off" disables it.
-// Defaults to "auto" in development and "prompt" in production.
+// instances running the same build. In development the page keeps a stream open
+// and hears of a new build at once; in production it asks now and then, so that
+// open tabs hold no connections. LIVE_RELOAD picks what happens at a new build:
+// "auto" reloads, "prompt" shows a banner, "off" disables it. Defaults to
+// "auto" in development and "prompt" in production.
 export const LIVE_RELOAD_MODES = ["auto", "prompt", "off"] as const;
 export type LiveReloadMode = (typeof LIVE_RELOAD_MODES)[number];
 
@@ -42,6 +43,53 @@ export function computeBuildId(files: string[]): string {
     return hash.digest("hex").slice(0, 12);
 }
 
+const ENDPOINT = "/__livereload";
+
+/** Development: a stream, open as long as the page is. */
+const LISTEN = `
+            var es, retry;
+            function connect() {
+                es = new EventSource("${ENDPOINT}");
+                es.onmessage = function (e) { heard(e.data); };
+                es.onerror = function () {
+                    if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, 1000);
+                };
+            }
+            connect();
+
+            // A page kept for the back button would hold its connection open. Over HTTP/1.1 the browser allows
+            // 6 per host, so a few such pages stall the next page load. Coming back connects again.
+            window.addEventListener("pagehide", function () {
+                clearTimeout(retry);
+                es.close();
+            });
+            window.addEventListener("pageshow", function (e) {
+                if (e.persisted) connect();
+            });`;
+
+/** Production: one short question every 5 minutes and when the visitor comes back to the tab, never from a hidden one. */
+const ASK = `
+            var asked = Date.now();
+            function ask() {
+                if (document.visibilityState === "hidden") return;
+                asked = Date.now();
+                fetch("${ENDPOINT}", { cache: "no-store" })
+                    .then(function (res) { return res.ok ? res.text() : ""; })
+                    .then(function (text) {
+                        var id = /^data: (\\S+)$/m.exec(text);
+                        if (id) heard(id[1]);
+                    })
+                    .catch(function () {}); // offline, or the server is just starting again: the next answer tells
+            }
+            function back() {
+                if (Date.now() - asked >= 60000) ask();
+            }
+            setInterval(ask, 300000);
+            document.addEventListener("visibilitychange", back);
+            window.addEventListener("pageshow", function (e) {
+                if (e.persisted) back();
+            });`;
+
 /**
  * Code of the inline script in the HTML shell; empty when live reload is off. It styles the banner through
  * `element.style`: a `style="…"` attribute in `innerHTML` violates the page's CSP (AD-40).
@@ -54,7 +102,7 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, bui
         (function () {
             var mode = ${JSON.stringify(mode)};
             var buildId = ${JSON.stringify(buildId)};
-            var es, retry;
+            var told; // the last new version the visitor was told about
 
             function showPrompt() {
                 if (document.getElementById("__livereload-prompt")) return;
@@ -76,36 +124,29 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, bui
                 document.body.appendChild(bar);
             }
 
-            function connect() {
-                es = new EventSource("/__livereload");
-                es.onmessage = function (e) {
-                    if (buildId !== e.data) {
-                        if (mode === "auto") return location.reload();
-                        showPrompt();
-                    }
-                    buildId = e.data;
-                };
-                es.onerror = function () {
-                    if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, ${isDev ? 1000 : 10000});
-                };
+            function heard(id) {
+                // The page's own version again (a rollback, an instance not updated yet) is no news.
+                if (id === buildId || id === told) return;
+                told = id;
+                if (mode === "auto") location.reload();
+                else showPrompt();
             }
-            connect();
-
-            // A page kept for the back button would hold its connection open. Over HTTP/1.1 the browser allows
-            // 6 per host, so a few such pages stall the next page load. Coming back connects again.
-            window.addEventListener("pagehide", function () {
-                clearTimeout(retry);
-                es.close();
-            });
-            window.addEventListener("pageshow", function (e) {
-                if (e.persisted) connect();
-            });
+${isDev ? LISTEN : ASK}
         })();
     `;
 }
 
 export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev: boolean): void {
-    app.get("/__livereload", (req: Request, res: Response) => {
+    if (!isDev) {
+        app.get(ENDPOINT, (_req: Request, res: Response) => {
+            res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+            // Written like the stream: a tab opened before 1.0.51 still listens for one. It hears of the new version
+            // from this, and then comes back only once an hour.
+            res.send(`retry: 3600000\ndata: ${buildId}\n\n`);
+        });
+        return;
+    }
+    app.get(ENDPOINT, (req: Request, res: Response) => {
         res.set({
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
@@ -113,9 +154,7 @@ export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev:
             "X-Accel-Buffering": "no", // keep nginx from buffering the stream
         });
         res.flushHeaders();
-        // Reconnect fast in dev; back off in prod so a deploy doesn't get
-        // hammered by every open tab at once.
-        res.write(`retry: ${isDev ? 500 : 5000}\ndata: ${buildId}\n\n`);
+        res.write(`retry: 500\ndata: ${buildId}\n\n`);
         const ping = setInterval(() => res.write(": ping\n\n"), 30000);
         req.on("close", () => clearInterval(ping));
     });

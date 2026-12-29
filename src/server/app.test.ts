@@ -555,6 +555,20 @@ describe("live reload wiring", () => {
         expect(res.body).toBe("retry: 500\ndata: abc123\n\n");
     });
 
+    it("in production answers at once and holds no connection; a tab from an older version still understands it", async () => {
+        const app = testApp({ liveReloadMode: "prompt", buildId: "abc123", isDev: false });
+        const page = await request(app).get("/");
+        expect(page.text).not.toContain("EventSource");
+        expect(page.text).toContain('fetch("/__livereload"');
+
+        const res = await request(app).get("/__livereload"); // comes back only because the answer ends
+        expect(res.status).toBe(200);
+        expect(res.headers["cache-control"]).toBe("no-store");
+        // An older tab opened a stream: it needs this type and shape, and then waits an hour, not 5 s, to connect again.
+        expect(res.headers["content-type"]).toMatch(/^text\/event-stream/);
+        expect(res.text).toBe("retry: 3600000\ndata: abc123\n\n");
+    });
+
     it("injects no script and has no endpoint when LIVE_RELOAD is off", async () => {
         const app = testApp({ liveReloadMode: "off" });
         const page = await request(app).get("/");

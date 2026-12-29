@@ -79,8 +79,8 @@ class FakeEventSource {
     }
 }
 
-function runScript(mode: LiveReloadMode, isDev = true) {
-    const body = liveReloadClientScript(mode, isDev, "build-1"); // the page comes from build-1
+function runScript(mode: LiveReloadMode) {
+    const body = liveReloadClientScript(mode, true, "build-1"); // the page comes from build-1
     const reload = vi.fn();
     const setTimeoutFake = vi.fn(() => 7);
     const clearTimeoutFake = vi.fn();
@@ -101,7 +101,7 @@ function runScript(mode: LiveReloadMode, isDev = true) {
 
 const banner = () => document.getElementById("__livereload-prompt");
 
-describe("live reload client script", () => {
+describe("live reload client script in development: a stream", () => {
     afterEach(() => banner()?.remove());
 
     it("is empty when live reload is off", () => {
@@ -179,15 +179,12 @@ describe("live reload client script", () => {
         expect(reload).not.toHaveBeenCalled();
     });
 
-    it.each([
-        [true, 1000],
-        [false, 10000],
-    ])("reconnects after the connection is closed (dev=%s waits %ims)", (isDev, wait) => {
-        const { setTimeoutFake, latest } = runScript("auto", isDev);
+    it("connects again a second after the connection is closed", () => {
+        const { setTimeoutFake, latest } = runScript("auto");
         const es = latest();
         es.readyState = FakeEventSource.CLOSED;
         es.onerror!();
-        expect(setTimeoutFake).toHaveBeenCalledWith(expect.any(Function), wait);
+        expect(setTimeoutFake).toHaveBeenCalledWith(expect.any(Function), 1000);
 
         (setTimeoutFake.mock.calls as unknown as [() => void][])[0][0]();
         expect(FakeEventSource.instances).toHaveLength(2);
@@ -232,11 +229,154 @@ describe("live reload client script", () => {
     });
 });
 
-describe("/__livereload endpoint", () => {
-    function connect(isDev: boolean) {
+describe("live reload client script in production: a question now and then", () => {
+    const MINUTE = 60_000;
+    let visibility: DocumentVisibilityState;
+    let stop = () => {};
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        visibility = "visible";
+        vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    });
+    afterEach(() => {
+        stop();
+        banner()?.remove();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function runInProduction(mode: LiveReloadMode = "prompt") {
+        const server = { build: "build-1", answer: () => Promise.resolve(new Response(`retry: 1\ndata: ${server.build}\n\n`)) };
+        const ask = vi.fn((_url: string, _init: RequestInit) => server.answer());
+        const reload = vi.fn();
+        const page = new EventTarget();
+        const listen = vi.spyOn(document, "addEventListener");
+        FakeEventSource.instances = [];
+        new Function("window", "location", "EventSource", "fetch", liveReloadClientScript(mode, false, "build-1"))(
+            page,
+            { reload },
+            FakeEventSource,
+            ask
+        );
+        const listeners = listen.mock.calls.map(([type, listener]) => [type, listener] as const);
+        stop = () => {
+            for (const [type, listener] of listeners) document.removeEventListener(type, listener);
+        };
+        const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+        const show = async (state: DocumentVisibilityState) => {
+            visibility = state;
+            document.dispatchEvent(new Event("visibilitychange"));
+            await pass(0);
+        };
+        const backButton = async () => {
+            page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+            await pass(0);
+        };
+        return { server, ask, reload, pass, show, backButton };
+    }
+
+    it("holds no connection open and asks nothing when the page has just loaded", async () => {
+        const { ask, pass } = runInProduction();
+        await pass(4 * MINUTE);
+        expect(FakeEventSource.instances).toHaveLength(0);
+        expect(ask).not.toHaveBeenCalled();
+    });
+
+    it("asks every 5 minutes, past every cache, and shows the banner once a new version is there", async () => {
+        const { server, ask, pass } = runInProduction();
+        await pass(5 * MINUTE);
+        expect(ask).toHaveBeenCalledExactlyOnceWith("/__livereload", { cache: "no-store" });
+        expect(banner()).toBeNull();
+        server.build = "build-2";
+        await pass(5 * MINUTE);
+        expect(ask).toHaveBeenCalledTimes(2);
+        expect(banner()).toHaveTextContent("A new version is available.");
+    });
+
+    it("asks at once when the visitor comes back to the tab, and never while it is hidden", async () => {
+        const { server, ask, pass, show } = runInProduction();
+        await show("hidden");
+        server.build = "build-2";
+        await pass(60 * MINUTE);
+        expect(ask).not.toHaveBeenCalled();
+        await show("visible");
+        expect(ask).toHaveBeenCalledOnce();
+        expect(banner()).not.toBeNull();
+    });
+
+    it("asks at most once a minute, however often the visitor changes tabs", async () => {
+        const { ask, pass, show } = runInProduction();
+        await pass(MINUTE);
+        for (let i = 0; i < 10; i++) {
+            await show("hidden");
+            await show("visible");
+        }
+        expect(ask).toHaveBeenCalledOnce();
+    });
+
+    it("asks when the back button brings the page back", async () => {
+        const { server, pass, backButton } = runInProduction();
+        await pass(MINUTE);
+        server.build = "build-2";
+        await backButton();
+        expect(banner()).not.toBeNull();
+    });
+
+    it("says nothing about a version the visitor put off with Later, only about the next one", async () => {
+        const { server, pass } = runInProduction();
+        server.build = "build-2";
+        await pass(5 * MINUTE);
+        (banner()!.querySelector('[data-act="dismiss"]') as HTMLElement).click();
+        await pass(5 * MINUTE);
+        expect(banner()).toBeNull();
+        server.build = "build-3";
+        await pass(5 * MINUTE);
+        expect(banner()).not.toBeNull();
+    });
+
+    it("says nothing when the version this page has comes back, nor again about the one put off (rollback, two instances)", async () => {
+        const { server, pass } = runInProduction();
+        server.build = "build-2";
+        await pass(5 * MINUTE);
+        (banner()!.querySelector('[data-act="dismiss"]') as HTMLElement).click();
+        for (const build of ["build-1", "build-2", "build-1"]) {
+            server.build = build;
+            await pass(5 * MINUTE);
+            expect(banner(), build).toBeNull();
+        }
+    });
+
+    it("auto mode: reloads the page", async () => {
+        const { server, reload, pass } = runInProduction("auto");
+        server.build = "build-2";
+        await pass(5 * MINUTE);
+        expect(reload).toHaveBeenCalledOnce();
+        expect(banner()).toBeNull();
+    });
+
+    it.each([
+        ["offline", () => Promise.reject(new TypeError("Failed to fetch"))],
+        ["nginx's page while the server starts again", () => Promise.resolve(new Response("data: build-9", { status: 502 }))],
+        ["something else entirely", () => Promise.resolve(new Response("<h1>Welcome</h1>"))],
+    ])("takes no answer for a new version (%s) and asks again later", async (_case, answer) => {
+        const { server, pass } = runInProduction();
+        const real = server.answer;
+        server.answer = answer;
+        await pass(5 * MINUTE);
+        expect(banner()).toBeNull();
+        server.answer = real;
+        server.build = "build-2";
+        await pass(5 * MINUTE);
+        expect(banner()).not.toBeNull();
+    });
+});
+
+describe("/__livereload endpoint in development", () => {
+    function connect() {
         let handler!: (req: any, res: any) => void;
         const app = { get: (_path: string, h: typeof handler) => (handler = h) } as any;
-        registerLiveReloadEndpoint(app, "build-xyz", isDev);
+        registerLiveReloadEndpoint(app, "build-xyz", true);
 
         const req = new EventEmitter();
         const res = { set: vi.fn(), flushHeaders: vi.fn(), write: vi.fn() };
@@ -246,20 +386,19 @@ describe("/__livereload endpoint", () => {
 
     afterEach(() => vi.useRealTimers());
 
-    it("tells the browser to reconnect after 500ms in dev and 5s in production", () => {
-        expect(connect(true).res.write).toHaveBeenCalledWith("retry: 500\ndata: build-xyz\n\n");
-        expect(connect(false).res.write).toHaveBeenCalledWith("retry: 5000\ndata: build-xyz\n\n");
+    it("tells the browser to reconnect after half a second", () => {
+        expect(connect().res.write).toHaveBeenCalledWith("retry: 500\ndata: build-xyz\n\n");
     });
 
     it("disables proxy buffering so the event reaches the browser immediately", () => {
-        const { res } = connect(true);
+        const { res } = connect();
         expect(res.set).toHaveBeenCalledWith(expect.objectContaining({ "X-Accel-Buffering": "no" }));
         expect(res.flushHeaders).toHaveBeenCalled();
     });
 
     it("sends a keep-alive ping every 30 seconds until the browser disconnects", () => {
         vi.useFakeTimers();
-        const { req, res } = connect(true);
+        const { req, res } = connect();
         res.write.mockClear();
 
         vi.advanceTimersByTime(30000);
