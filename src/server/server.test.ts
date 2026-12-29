@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEV_API_BASE_URL } from "./startupEnv";
 
 // The process entry itself (AD-39): the guards only protect a server if it stops on them before it listens.
-const { createApp, listen, loadDotenv } = vi.hoisted(() => {
+const { createApp, createShutdown, listen, loadDotenv, shutdown } = vi.hoisted(() => {
     const listen = vi.fn();
-    return { listen, createApp: vi.fn(() => ({ listen })), loadDotenv: vi.fn() };
+    const shutdown = vi.fn();
+    return { listen, createApp: vi.fn(() => ({ listen })), loadDotenv: vi.fn(), shutdown, createShutdown: vi.fn((..._args: unknown[]) => shutdown) };
 });
+vi.mock("./shutdown", () => ({ createShutdown }));
 vi.mock("./app", () => ({ createApp }));
 vi.mock("./clientAssets", () => ({ readClientAssets: () => ({ js: ["/_app/bundle.x.js"], css: "/_app/styles.x.css", pages: {} }) }));
 vi.mock("dotenv", () => ({ default: { config: loadDotenv } })); // never this machine's .env
@@ -34,6 +36,8 @@ describe("server start (AD-39)", () => {
         vi.resetModules();
         createApp.mockClear();
         listen.mockClear();
+        createShutdown.mockClear().mockReturnValue(shutdown);
+        shutdown.mockClear();
         return () => vi.unstubAllEnvs();
     });
 
@@ -118,6 +122,31 @@ describe("server start (AD-39)", () => {
         (onRejection as (err: unknown) => void)(reason);
         expect(console.error).toHaveBeenLastCalledWith("[server] unhandled rejection", reason);
         expect(exit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["in development, started by npm run dev", { NODE_ENV: "development", MOCK_AUTH: "true" }, true, true],
+        ["never in development started by hand", { NODE_ENV: "development", MOCK_AUTH: "true" }, false, false],
+        ["never in production, whatever started it", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, true, false],
+    ])("stops when the process that started it closes its channel: %s", async (_case, env, connected, stops) => {
+        const before = Object.getOwnPropertyDescriptor(process, "connected");
+        Object.defineProperty(process, "connected", { value: connected, configurable: true });
+        try {
+            await startServer(env);
+        } finally {
+            if (before) Object.defineProperty(process, "connected", before);
+            else Reflect.deleteProperty(process, "connected");
+        }
+        for (const [event, listener] of vi.mocked(process.on).mock.calls) if (String(event) === "disconnect") (listener as () => void)();
+        expect(shutdown).toHaveBeenCalledTimes(stops ? 1 : 0);
+    });
+
+    it.each([
+        ["0.3 s in development, or an open tab would hold up every restart", { NODE_ENV: "development", MOCK_AUTH: "true" }, { graceMs: 300 }],
+        ["the full time in production", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, {}],
+    ])("gives open connections %s when it stops", async (_case, env, options) => {
+        await startServer(env);
+        expect(createShutdown.mock.calls.map(([, given]) => given)).toEqual([options]);
     });
 
     it("listens in production against the real backend with only API_BASE_URL set", async () => {

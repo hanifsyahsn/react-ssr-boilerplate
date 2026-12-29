@@ -80,7 +80,7 @@ class FakeEventSource {
 }
 
 function runScript(mode: LiveReloadMode, isDev = true) {
-    const body = liveReloadClientScript(mode, isDev);
+    const body = liveReloadClientScript(mode, isDev, "build-1"); // the page comes from build-1
     const reload = vi.fn();
     const setTimeoutFake = vi.fn(() => 7);
     const clearTimeoutFake = vi.fn();
@@ -105,7 +105,7 @@ describe("live reload client script", () => {
     afterEach(() => banner()?.remove());
 
     it("is empty when live reload is off", () => {
-        expect(liveReloadClientScript("off", true)).toBe("");
+        expect(liveReloadClientScript("off", true, "build-1")).toBe("");
     });
 
     it("connects to /__livereload on page load", () => {
@@ -113,7 +113,7 @@ describe("live reload client script", () => {
         expect(latest().url).toBe("/__livereload");
     });
 
-    it("does nothing on the first build id or when the same build id is sent again", () => {
+    it("does nothing while the server says the build this page comes from", () => {
         const { reload, latest } = runScript("auto");
         latest().emit("build-1");
         latest().emit("build-1");
@@ -136,6 +136,13 @@ describe("live reload client script", () => {
         expect(reload).not.toHaveBeenCalled();
         expect(banner()).toHaveAttribute("role", "alert");
         expect(banner()).toHaveTextContent("A new version is available.");
+    });
+
+    it.each([["auto", 1, false], ["prompt", 0, true]] as const)("%s mode: notices a new version that arrived before the page's first message", (mode, reloads, hasBanner) => {
+        const { reload, latest } = runScript(mode);
+        latest().emit("build-2");
+        expect(reload).toHaveBeenCalledTimes(reloads);
+        expect(banner() !== null).toBe(hasBanner);
     });
 
     it("prompt mode: shows only one banner for several new builds", () => {

@@ -103,7 +103,7 @@ export function createApp(config: AppConfig): Express {
     // AD-29: the browser-visible values, the same for every page this app renders.
     const runtimeConfig = runtimeConfigFrom(config);
     const app = express();
-    const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev);
+    const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev, config.buildId);
 
     // AD-27: before every route, so every answer (4xx / 5xx included) carries them.
     registerSecurityHeaders(app);

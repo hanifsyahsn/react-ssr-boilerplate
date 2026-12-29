@@ -537,6 +537,7 @@ describe("live reload wiring", () => {
         const page = await request(app).get("/");
         expect(page.text).toContain('new EventSource("/__livereload")');
         expect(page.text).toContain('var mode = "prompt"');
+        expect(page.text).toContain('var buildId = "abc123"'); // the same as the endpoint says below
 
         const res = await request(app)
             .get("/__livereload")

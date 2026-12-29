@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.47 · 2026-12-29 · enhance
+
+**`npm run dev` rebuilds a saved file in about a second instead of 11 to 20**
+
+- webpack stays on and rebuilds only what the save touched, for the browser and the server; before, every save ran two full builds. The change is in the open tab after three to four seconds, the server's restart and the refresh included. How the production build is made hasn't changed.
+- The server starts again only when something came out different. With an error in the code, the last version that worked keeps running and the terminal says what is wrong.
+- After a change to a webpack, Babel or PostCSS config, to `package.json` or to an installed package, start `npm run dev` again.
+- A mistake our own build plugins find (a folder in `public/`, a page with a stylesheet of its own) is shown like any other error in the code. `npm run build` still fails on it.
+- **Also in production:** a page now carries the build it comes from, so a tab notices a new version that was deployed while the page was loading. Before, it could miss that and never show the "new version" notice.
+- `nodemon` is gone, and with it the one advisory we had accepted for a development tool.
+- Tests: 22 more, with the real webpack; each of 25 rules was broken once to see its test fail. Every stylesheet was compared between the watched and the full build, and the loop was tried in a real browser.
+- Review (AD-23, Neon medium): round 1 had 2 findings, both fixed (an error from a build plugin ended the watching; a page's files were cleaned away while the server's code had an error); rounds 2 and 3: nothing found.
+
+---
+
 ## 1.0.46 · 2026-12-29 · fix
 
 **A visitor who leaves is no longer pulled back by the automatic reload** (AD-10)

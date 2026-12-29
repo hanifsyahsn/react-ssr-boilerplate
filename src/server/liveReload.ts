@@ -45,13 +45,16 @@ export function computeBuildId(files: string[]): string {
 /**
  * Code of the inline script in the HTML shell; empty when live reload is off. It styles the banner through
  * `element.style`: a `style="…"` attribute in `innerHTML` violates the page's CSP (AD-40).
+ * `buildId` is the build this page comes from. Taking the server's first message for it instead would miss a new version
+ * that arrived between the page and that message.
  */
-export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): string {
+export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, buildId: string): string {
     if (mode === "off") return "";
     return `
         (function () {
             var mode = ${JSON.stringify(mode)};
-            var buildId, es, retry;
+            var buildId = ${JSON.stringify(buildId)};
+            var es, retry;
 
             function showPrompt() {
                 if (document.getElementById("__livereload-prompt")) return;
@@ -75,7 +78,7 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean): st
             function connect() {
                 es = new EventSource("/__livereload");
                 es.onmessage = function (e) {
-                    if (buildId && buildId !== e.data) {
+                    if (buildId !== e.data) {
                         if (mode === "auto") return location.reload();
                         showPrompt();
                     }

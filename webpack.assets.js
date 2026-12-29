@@ -36,12 +36,18 @@ class ClientAssetsManifestPlugin {
     }
 
     apply(compiler) {
-        // afterEmit is async: an error thrown here fails the build (a done hook would only log it).
+        // In afterEmit: the build still fails on an error added here (after a done hook it wouldn't). Added, not thrown: a
+        // thrown one ends webpack's watch mode (scripts/dev.js) instead of waiting for the next save.
         compiler.hooks.afterEmit.tap("ClientAssetsManifestPlugin", (compilation) => {
             if (compilation.errors.length > 0) return;
             const groups = Object.fromEntries([...compilation.namedChunkGroups].map(([name, group]) => [name, group.getFiles()]));
-            fs.mkdirSync(path.dirname(this.file), { recursive: true });
-            fs.writeFileSync(this.file, `${JSON.stringify(clientAssetsManifest(groups))}\n`);
+            try {
+                const manifest = JSON.stringify(clientAssetsManifest(groups));
+                fs.mkdirSync(path.dirname(this.file), { recursive: true });
+                fs.writeFileSync(this.file, `${manifest}\n`);
+            } catch (error) {
+                compilation.errors.push(error);
+            }
         });
     }
 }

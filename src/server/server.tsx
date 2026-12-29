@@ -71,6 +71,10 @@ const server = app.listen(PORT, () => {
 });
 
 // AD-15 / AD-18: deploy.sh stops the container with SIGTERM (30 s, then SIGKILL).
-const shutdown = createShutdown(server);
+// In development an open tab's live reload stream must not hold up every restart.
+const shutdown = createShutdown(server, isDev ? { graceMs: 300 } : {});
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+// scripts/dev.js stops the server by closing its channel. A signal ends it at once on Windows, also in the middle of
+// answering a tab that is refreshing, which then stays blank.
+if (isDev && process.connected) process.on("disconnect", () => shutdown("npm run dev"));

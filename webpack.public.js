@@ -18,7 +18,11 @@ class PublicFilesPlugin {
                     const { name } = entry;
                     // Everything here is public. Hidden files are the computer's own, or a secret put here by mistake.
                     if (name.startsWith(".")) continue;
-                    if (!entry.isFile()) throw new Error(`public/${name}: only files belong in public/, no folders`);
+                    if (!entry.isFile()) {
+                        // Added, not thrown: that would end webpack's watch mode (scripts/dev.js).
+                        compilation.errors.push(new Error(`public/${name}: only files belong in public/, no folders`));
+                        continue;
+                    }
                     compilation.emitAsset(name, new sources.RawSource(fs.readFileSync(path.join(this.folder, name))));
                 }
             });
