@@ -16,7 +16,7 @@ beforeAll(loadAllPages);
 
 // About fetches on mount; keep it from hitting the network in routing tests.
 function stubAboutFetch() {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ title: "todo" }) })));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: "todo" }) })));
 }
 
 describe("App navigation bar", () => {

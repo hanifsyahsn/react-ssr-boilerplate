@@ -14,12 +14,12 @@ export const TEST_USER: User = { id: "1", email: "demo@example.com", name: "Demo
 export function makeStore(data: Partial<DataState> = {}): AppStore {
     return createStore({
         data: {
-            items: [],
-            about: {},
+            pageData: {},
+            pageDataOf: null,
+            missingPage: null,
             auth: { user: null, status: AuthEnums.UNAUTHENTICATED },
             authNotice: null,
             loginChallenge: null,
-            error: null,
             ...data,
         },
     });

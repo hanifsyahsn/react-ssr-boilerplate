@@ -1,7 +1,9 @@
 import { type MouseEvent, useEffect, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { NavigationType, useLocation, useNavigationType } from "react-router";
-import { matchRoute } from "../../matchRoute";
+import { matchRoute, pageAddress } from "../../matchRoute";
 import { pageTitle } from "../../pageTitle";
+import { type AppDispatch, type RootState, pageLeft } from "../../store";
 
 /** Id of the `<main>` around every page. */
 export const MAIN_ID = "main";
@@ -25,17 +27,24 @@ export function SkipLink() {
  * Does on a page change inside the app what the browser does when it loads a page: the tab gets the page's title, the
  * new page starts at the top, and the focus goes to its heading, so a screen reader says where the user is and the next
  * Tab continues from there. Without it the focus stays on a link of the page before, or on nothing.
- * Only another path counts; a new query is the same page. Runs when the new page is on screen (`lazyPage`).
+ * Only another path counts; a new query is the same page. Runs when the new page is on screen (`lazyPage`), and again
+ * when that turns out not to exist and becomes "Page not found" (`usePageData`).
  */
 export function PageChange() {
-    const { pathname, hash } = useLocation();
+    const location = useLocation();
+    const { pathname, hash } = location;
+    const address = pageAddress(location);
     const navigationType = useNavigationType();
-    const shownOn = useRef(pathname);
+    const isMissing = useSelector((state: RootState) => state.data.missingPage === address);
+    const dispatch = useDispatch<AppDispatch>();
+    const shown = useRef({ address, pathname, isMissing });
 
     useEffect(() => {
-        if (shownOn.current === pathname) return;
-        shownOn.current = pathname;
-        document.title = pageTitle(matchRoute(pathname));
+        const before = shown.current;
+        shown.current = { address, pathname, isMissing };
+        if (before.address !== address) dispatch(pageLeft());
+        if (before.pathname === pathname && before.isMissing === isMissing) return;
+        document.title = pageTitle(matchRoute(pathname), isMissing ? 404 : 200);
         // Back and forward: the browser puts the page back where it was.
         if (navigationType !== NavigationType.Pop && !hash) window.scrollTo(0, 0);
         const main = document.getElementById(MAIN_ID);
@@ -46,7 +55,7 @@ export function PageChange() {
         const heading = main.querySelector("h1");
         if (heading) heading.tabIndex = -1; // can take the focus, but the Tab key doesn't stop there
         (heading ?? main).focus({ preventScroll: true });
-    }, [pathname, hash, navigationType]);
+    }, [address, pathname, isMissing, hash, navigationType, dispatch]);
 
     return null;
 }

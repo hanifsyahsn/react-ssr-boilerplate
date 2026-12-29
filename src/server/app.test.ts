@@ -37,7 +37,7 @@ function listenOnLoopback(app: express.Express): Promise<{ url: string; server: 
 }
 
 function stubTodoApi(body: unknown = { title: "SSR todo" }) {
-    const fetchMock = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(body) }));
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) }));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
 }
@@ -122,20 +122,13 @@ describe("SSR: data fetching", () => {
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(res.text).toContain("<p>SSR todo</p>");
-        expect(preloadedState(res.text).data.about).toEqual({ title: "SSR todo" });
+        expect(preloadedState(res.text).data.pageData).toEqual({ about: { title: "SSR todo" } });
     });
 
     it("does not call fetchData for pages that do not define one", async () => {
         const fetchMock = stubTodoApi();
         await request(testApp()).get("/");
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("still renders the page when the page's data API is down", async () => {
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("ECONNREFUSED"))));
-        const res = await request(testApp()).get("/about");
-        expect(res.status).toBe(200);
-        expect(preloadedState(res.text).data.error).toBe("ECONNREFUSED");
     });
 });
 
@@ -166,7 +159,7 @@ describe("SSR: auth and state hydration (mock session endpoints)", () => {
         const stateScript = res.text.match(/window\.__PRELOADED_STATE__ = (.*);/)![1];
 
         expect(stateScript).not.toContain("</script>");
-        expect(preloadedState(res.text).data.about.title).toBe("</script><script>alert(1)</script>");
+        expect(preloadedState(res.text).data.pageData.about.title).toBe("</script><script>alert(1)</script>");
     });
 
     it("gives each request a fresh store (no state leaks between users)", async () => {

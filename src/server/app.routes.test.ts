@@ -118,20 +118,6 @@ describe("SSR page contract", () => {
         }
     });
 
-    it("answers the same 500 error page, and logs it, when a page's fetchData throws (AD-28)", async () => {
-        const error = vi.spyOn(console, "error").mockImplementation(() => {});
-        const res = await request(testApp()).get("/broken-data");
-
-        expect(res.status).toBe(500);
-        expect(res.headers["cache-control"]).toBe("no-store");
-        expect(res.text).toContain(ERROR_TITLE);
-        expect(res.text).not.toContain("fetchData exploded");
-        expect(error).toHaveBeenCalledWith(
-            "[ssr] 500 GET /broken-data",
-            expect.objectContaining({ message: "fetchData exploded" })
-        );
-    });
-
     it("renders a protected page for a logged-in visitor", async () => {
         const res = await request(testApp()).get("/secret").set("Cookie", VALID_ACCESS);
         expect(res.status).toBe(200);
@@ -168,7 +154,7 @@ describe("SSR page contract", () => {
             .set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
         expect(res.status).toBe(200);
         expect(res.headers["cache-control"]).toBe("no-store");
-        expect(preloadedState(res.text).data.about).toEqual({});
+        expect(preloadedState(res.text).data.pageData).toEqual({});
         expect(res.text).not.toContain("confidential");
     });
 
@@ -176,20 +162,20 @@ describe("SSR page contract", () => {
         const res = await request(testApp()).get("/secret-data").set("Accept", "*/*").set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(200);
         expect(res.headers["cache-control"]).toBe("no-store");
-        expect(preloadedState(res.text).data.about).toEqual({});
+        expect(preloadedState(res.text).data.pageData).toEqual({});
         expect(res.text).not.toContain("confidential");
     });
 
     it("loads a protected page's server data for a confirmed user", async () => {
         const res = await request(testApp()).get("/secret-data").set("Cookie", VALID_ACCESS);
-        expect(preloadedState(res.text).data.about).toEqual({ salary: "confidential" });
+        expect(preloadedState(res.text).data.pageData).toEqual({ salary: "confidential" });
     });
 
     it("matches the route for a percent-encoded path, like React Router does on the client", async () => {
         const res = await request(testApp()).get("/caf%C3%A9");
         expect(res.status).toBe(200);
         expect(res.text).toContain("cafe page");
-        expect(preloadedState(res.text).data.about).toEqual({ matched: "café" }); // its fetchData ran
+        expect(preloadedState(res.text).data.pageData).toEqual({ matched: "café" }); // its fetchData ran
     });
 
     it("does not crash on a malformed percent-encoding and falls back to the * route", async () => {
@@ -215,7 +201,7 @@ describe("SSR page contract", () => {
     it("loads a page's data also with extra slashes at the end", async () => {
         const res = await request(testApp()).get("/caf%C3%A9//");
         expect(res.text).toContain("cafe page");
-        expect(preloadedState(res.text).data.about).toEqual({ matched: "café" });
+        expect(preloadedState(res.text).data.pageData).toEqual({ matched: "café" });
     });
 
     it("falls back to the * route when nothing else matches", async () => {

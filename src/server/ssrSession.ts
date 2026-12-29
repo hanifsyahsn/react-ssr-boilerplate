@@ -101,21 +101,25 @@ export function forwardedFor(req: Pick<Request, "get" | "socket">): string {
 /** How long the server waits for the backend on a page request (`/me`, resume's refresh). */
 export const SSR_ME_TIMEOUT_MS = 3000;
 
+/** Headers of a call the server makes to the backend for a visitor. No Origin, so the backend's origin check doesn't apply. */
+export function visitorHeaders(req: ForwardedRequest): Record<string, string> {
+    const headers: Record<string, string> = { Accept: JSON_API };
+    if (req.cookie) headers.Cookie = req.cookie;
+    if (req.forwardedFor) headers["X-Forwarded-For"] = req.forwardedFor;
+    if (req.userAgent) headers["User-Agent"] = req.userAgent;
+    if (req.requestId) headers["X-Request-ID"] = req.requestId;
+    return headers;
+}
+
 /**
  * `GET {apiBaseUrl}/api/me` on behalf of the visitor: forwards their cookies,
  * X-Forwarded-For chain (see `forwardedFor`; the backend honours it only from
- * its TRUSTED_PROXIES) and User-Agent. No Origin header, so the backend's origin check doesn't apply.
+ * its TRUSTED_PROXIES) and User-Agent.
  */
 export function backendMeFetcher(apiBaseUrl: string, req: ForwardedRequest, timeoutMs = SSR_ME_TIMEOUT_MS): MeFetcher {
     return async () => {
-        const headers: Record<string, string> = { Accept: JSON_API };
-        if (req.cookie) headers.Cookie = req.cookie;
-        if (req.forwardedFor) headers["X-Forwarded-For"] = req.forwardedFor;
-        if (req.userAgent) headers["User-Agent"] = req.userAgent;
-        if (req.requestId) headers["X-Request-ID"] = req.requestId;
-
         const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/me`, {
-            headers,
+            headers: visitorHeaders(req),
             signal: AbortSignal.timeout(timeoutMs),
         });
         const body: unknown = await res.json().catch(() => null);

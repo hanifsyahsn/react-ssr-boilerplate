@@ -11,7 +11,7 @@ import { MAIN_ID, PageChange } from "./index";
 
 beforeAll(loadAllPages);
 beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ title: "todo" }) })));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: "todo" }) })));
     vi.mocked(window.scrollTo).mockClear();
     document.title = "title from the server";
 });

@@ -11,9 +11,11 @@ export interface ApiState<T> {
     reload: () => Promise<void>;
 }
 
-interface UseApiOptions {
+export interface UseApiOptions<T = unknown> {
     /** Keep showing the data of the key before while the next one loads: for the pages or filters of one list. */
     keepData?: boolean;
+    /** The answer for the first key, there already (`usePageData`): shown at once, and not asked for again. */
+    initial?: { data: T };
 }
 
 interface Answer<T> {
@@ -33,9 +35,11 @@ const NOTHING = { key: null, data: undefined, error: null };
  * `load` gets a signal that ends when its answer isn't wanted any more (left the page, another key, a newer reload);
  * passing it on to axios is optional: a late answer is dropped either way.
  */
-export function useApi<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, { keepData = false }: UseApiOptions = {}): ApiState<T> {
-    const [answer, setAnswer] = useState<Answer<T>>(NOTHING);
-    const [loading, setLoading] = useState(key !== null);
+export function useApi<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, { keepData = false, initial }: UseApiOptions<T> = {}): ApiState<T> {
+    const [answer, setAnswer] = useState<Answer<T>>(initial ? { key, data: initial.data, error: null } : NOTHING);
+    const [loading, setLoading] = useState(key !== null && !initial);
+    // Until another key is shown; a ref, because React's strict mode runs the first effect twice.
+    const answeredKey = useRef(initial ? key : undefined);
     const latestLoad = useRef(load);
     const running = useRef<AbortController | null>(null);
 
@@ -65,9 +69,12 @@ export function useApi<T>(key: string | null, load: (signal: AbortSignal) => Pro
     }, [key]);
 
     useEffect(() => {
-        void reload();
+        if (answeredKey.current !== key) {
+            answeredKey.current = undefined;
+            void reload();
+        }
         return () => running.current?.abort();
-    }, [reload]);
+    }, [key, reload]);
 
     // The first render with another key comes before its request: the old answer must not show for even that one.
     if (answer.key !== key) return { data: keepData && key !== null ? answer.data : undefined, error: null, loading: key !== null, reload };

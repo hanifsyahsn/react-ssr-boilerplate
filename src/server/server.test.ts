@@ -111,6 +111,15 @@ describe("server start (AD-39)", () => {
         expect(vi.mocked(console.error).mock.lastCall?.[0]).toMatch(line);
     });
 
+    it("logs a promise nobody waited for and goes on: one page's mistake must not end every other visitor's request", async () => {
+        const { exit } = await startServer({ NODE_ENV: "development", MOCK_AUTH: "true" });
+        const [, onRejection] = vi.mocked(process.on).mock.calls.find(([event]) => String(event) === "unhandledRejection") ?? [];
+        const reason = new Error("second call failed");
+        (onRejection as (err: unknown) => void)(reason);
+        expect(console.error).toHaveBeenLastCalledWith("[server] unhandled rejection", reason);
+        expect(exit).not.toHaveBeenCalled();
+    });
+
     it("listens in production against the real backend with only API_BASE_URL set", async () => {
         const { exit } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
         expect(exit).not.toHaveBeenCalled();

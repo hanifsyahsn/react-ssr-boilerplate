@@ -10,6 +10,22 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.44 · 2026-12-29 · feature
+
+**A page about one record has it in its first HTML**
+
+- A page's `fetchData` now gets the id and the query from the address, the signed-in user, and a way to ask the backend as this visitor. Before, it got only the store, so a page such as `/notes/7` could not load its note on the server.
+- The browser no longer asks again for what the server has loaded (`usePageData`).
+- The page waits 3 seconds at most. When the backend is slow or fails, the page is shown without the data and the browser loads it, instead of the error page as before (AD-28 amended); the log says so.
+- A record that doesn't exist is a real 404 with "Page not found", also when it is opened from a link inside the app.
+- An id from the address can't lead the server to another endpoint: it reads only what the browser may read too (AD-17).
+- A mistake in one page (a promise nobody waits for) is logged and no longer ends the server for everyone.
+- `fetchData(store)` became `fetchData({ store, ... })`, and the demo fields `items`, `about` and `error` left the store: an app that ports this version changes its own pages, typecheck names them.
+- Tests: 1475 in all, 53 more than before; each of 39 rules was broken once to see its test fail. Existing tests that changed: a page whose `fetchData` throws was the 500 page and is now the page without its data; the tests of the About page and of the store follow the new place of the data.
+- Review round 1 (AD-23, Neon high): four findings, all right and fixed: "Page not found" of one query covered its neighbours on the same path, leftover data could reach another page, an address starting with `//` gave the 500 page, and a call next to a failed one stayed open. Round 2: nothing found.
+
+---
+
 ## 1.0.43 · 2026-12-29 · enhance
 
 - **Every page has its own name in the browser's tab,** in the history and in bookmarks: "Login · SSR Boilerplate". Before, all were called "SSR Boilerplate".

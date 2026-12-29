@@ -2,7 +2,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { createApp } from "./app";
 import { computeBuildId, resolveLiveReloadMode } from "./liveReload";
-import { logAsJson } from "./log";
+import { MAX_FAILURES_LOGGED_PER_MINUTE, log, logAsJson, perMinute } from "./log";
 import { createShutdown } from "./shutdown";
 import { readClientAssets } from "./clientAssets";
 import { resolveStartupEnv } from "./startupEnv";
@@ -40,6 +40,15 @@ if (cspReportOnly) {
 // AD-10: names of the hashed client files; fails at startup when the build is missing.
 const clientDir = path.resolve(__dirname, "../../dist/client");
 const clientAssets = readClientAssets(path.resolve(__dirname, "../../dist/client-assets.json"));
+
+// A promise nobody waited for (two calls of a page's `fetchData`, the second fails while the first is awaited) would end
+// the process, and with it every other visitor's request.
+const mayLogRejection = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
+    log("WARN", "[server] too many unhandled rejections, the rest of this minute is not logged")
+);
+process.on("unhandledRejection", (err) => {
+    if (mayLogRejection()) log("ERROR", "[server] unhandled rejection", {}, err);
+});
 
 const app = createApp({
     isDev,

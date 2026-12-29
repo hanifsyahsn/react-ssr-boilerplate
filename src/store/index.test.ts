@@ -3,13 +3,13 @@ import * as authApi from "../service/authApi";
 import { JsonApiError, NetworkError } from "../service/jsonApi";
 import {
     createStore,
-    fetchAbout,
-    fetchError,
     EXPIRED_SIGN_IN,
     loginChallengeCleared,
     loginChallengeReceived,
     loginThunk,
     logoutThunk,
+    pageDataKept,
+    pageMissing,
     resendLoginCodeThunk,
     verifyLoginCodeThunk,
     checkSessionThunk,
@@ -27,20 +27,20 @@ function backendError(detail: string, code: string, retryAfterSeconds?: number):
 }
 
 describe("store: initial state", () => {
-    it("starts with auth CHECKING, no user, empty data and no error", () => {
+    it("starts with auth CHECKING, no user, and no page data", () => {
         expect(createStore().getState().data).toEqual({
-            items: [],
-            about: {},
+            pageData: {},
+            pageDataOf: null,
+            missingPage: null,
             auth: { user: null, status: AuthEnums.CHECKING },
             authNotice: null,
             loginChallenge: null,
-            error: null,
         });
     });
 
     it("uses the preloaded state when given one (client hydration from the server)", () => {
-        const store = makeStore({ about: { title: "from server" }, ...authenticated });
-        expect(store.getState().data.about).toEqual({ title: "from server" });
+        const store = makeStore({ pageData: { note: "from server" }, ...authenticated });
+        expect(store.getState().data.pageData).toEqual({ note: "from server" });
         expect(store.getState().data.auth.user).toEqual(TEST_USER);
     });
 
@@ -77,16 +77,18 @@ describe("store: reducers", () => {
         expect(store.getState().data.auth.status).toBe(AuthEnums.CHECKING);
     });
 
-    it("fetchAbout replaces the about data", () => {
-        const store = makeStore({ about: { old: true } });
-        store.dispatch(fetchAbout({ about: { title: "new" } }));
-        expect(store.getState().data.about).toEqual({ title: "new" });
-    });
+    it.each([
+        ["logs out", setAuthUnauthenticated()],
+        ["loses the session", sessionEnded({ notice: null })],
+    ])("forgets what was loaded for the page when the user %s, so the next one never sees it", (_when, action) => {
+        const store = makeStore(authenticated);
+        store.dispatch(pageDataKept({ address: "/notes/7", key: "note:7", data: { title: "private" } }));
+        store.dispatch(action);
+        expect(store.getState().data).toMatchObject({ pageData: {}, pageDataOf: null });
 
-    it("fetchError records the error message", () => {
-        const store = createStore();
-        store.dispatch(fetchError({ error: "boom" }));
-        expect(store.getState().data.error).toBe("boom");
+        store.dispatch(pageMissing({ address: "/notes/8" }));
+        store.dispatch(action);
+        expect(store.getState().data.missingPage).toBeNull();
     });
 });
 

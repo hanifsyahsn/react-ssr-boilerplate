@@ -12,8 +12,12 @@ interface AuthState {
 }
 
 export interface DataState {
-    items: unknown[];
-    about: Record<string, unknown>;
+    /** Answers the server loaded for the page (`fetchData`), until the page takes them over (`usePageData`). */
+    pageData: Record<string, unknown>;
+    /** Whose answers `pageData` holds (`pageAddress`): another page with the same key must not take them. */
+    pageDataOf: string | null;
+    /** The page whose record doesn't exist (`pageAddress`): the app shows "Page not found" there. */
+    missingPage: string | null;
     auth: AuthState;
     /** Why the session ended, shown on the login page (e.g. "Your account is no longer active."). */
     authNotice: string | null;
@@ -22,7 +26,6 @@ export interface DataState {
      * null in `__PRELOADED_STATE__`, and a reload drops it (the user logs in again).
      */
     loginChallenge: LoginChallenge | null;
-    error: string | null;
 }
 
 /** Why an auth step failed: the text to show, the backend's `code` and a 429's `Retry-After` in seconds. */
@@ -33,15 +36,22 @@ export interface AuthFailure {
 }
 
 const initialState: DataState = {
-    items: [],
-    about: {},
+    pageData: {},
+    pageDataOf: null,
+    missingPage: null,
     auth: {
         user: null,
         status: AuthEnums.CHECKING,
     },
     authNotice: null,
     loginChallenge: null,
-    error: null,
+};
+
+/** What was loaded for one page and one user: gone when either is. */
+const forgetPage = (state: DataState) => {
+    state.pageData = {};
+    state.pageDataOf = null;
+    state.missingPage = null;
 };
 
 const dataSlice = createSlice({
@@ -62,12 +72,14 @@ const dataSlice = createSlice({
             state.auth.user = null;
             state.auth.status = AuthEnums.UNAUTHENTICATED;
             state.authNotice = null;
+            forgetPage(state);
         },
         /** The backend ended the session (expired, signed out elsewhere, account deactivated). */
         sessionEnded: (state, action: PayloadAction<{ notice: string | null }>) => {
             state.auth.user = null;
             state.auth.status = AuthEnums.UNAUTHENTICATED;
             state.authNotice = action.payload.notice;
+            forgetPage(state);
         },
         /** The backend emailed a code (login step 1, or a resend): show the code step with these details. */
         loginChallengeReceived: (state, action: PayloadAction<{ challenge: LoginChallenge }>) => {
@@ -78,20 +90,30 @@ const dataSlice = createSlice({
         loginChallengeCleared: (state) => {
             state.loginChallenge = null;
         },
-        fetchAbout: (state, action: PayloadAction<{ about: Record<string, unknown> }>) => {
-            state.about = action.payload.about;
+        pageDataKept: (state, action: PayloadAction<{ address: string; key: string; data: unknown }>) => {
+            state.pageDataOf = action.payload.address;
+            state.pageData[action.payload.key] = action.payload.data;
         },
-        fetchError: (state, action: PayloadAction<{ error: string }>) => {
-            state.error = action.payload.error;
+        /** The page holds the answer itself now: coming back to it later asks again. */
+        pageDataTaken: (state, action: PayloadAction<{ key: string }>) => {
+            delete state.pageData[action.payload.key];
         },
+        pageMissing: (state, action: PayloadAction<{ address: string }>) => {
+            forgetPage(state); // nobody will take what was loaded for it
+            state.missingPage = action.payload.address;
+        },
+        /** The visitor went to another page. */
+        pageLeft: forgetPage,
     },
 });
 
 export const {
-    fetchAbout,
-    fetchError,
     loginChallengeCleared,
     loginChallengeReceived,
+    pageDataKept,
+    pageDataTaken,
+    pageLeft,
+    pageMissing,
     sessionEnded,
     setAuthChecking,
     setAuthUser,

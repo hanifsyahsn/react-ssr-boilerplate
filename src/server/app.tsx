@@ -3,13 +3,14 @@ import express from "express";
 import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
-import { matchRoute } from "../matchRoute";
+import { matchPage, pageAddress } from "../matchRoute";
 import { pageTitle } from "../pageTitle";
 import { chunkOf, loadPage } from "../pages/lazyPage";
 import { createApiProxy } from "./apiProxy";
 import { createAuthRouter } from "./authRoutes";
 import { mockMe } from "./mockAuth";
-import { backendMeFetcher, forwardedFor, resolveSsrSession, type MeFetcher } from "./ssrSession";
+import { backendMeFetcher, forwardedFor, resolveSsrSession, type ForwardedRequest, type MeFetcher } from "./ssrSession";
+import { backendReader, loadPageData } from "./pageData";
 import { ACCESS_COOKIE } from "../service/session";
 import {
     LOGIN_PATH,
@@ -62,6 +63,8 @@ export interface AppConfig {
     authLatencyMs?: number;
     /** How long the server waits for the backend on a page request (`/api/me`, resume's refresh). */
     ssrMeTimeoutMs?: number;
+    /** How long a page waits for its own data (`fetchData`). */
+    pageDataTimeoutMs?: number;
     /** How long the backend may stay silent on a proxied `/api` call. */
     apiTimeoutMs?: number;
 }
@@ -187,22 +190,26 @@ export function createApp(config: AppConfig): Express {
         res.status(404).type("application/vnd.api+json").send(NOT_FORWARDED_BODY);
     });
 
+    const visitorOf = (req: Request): ForwardedRequest => ({
+        cookie: req.headers.cookie,
+        forwardedFor: forwardedFor(req),
+        userAgent: req.get("user-agent"),
+        requestId: requestIdOf(req),
+    });
+
     const meFetcherFor = (req: Request): MeFetcher =>
         config.mockAuth
             ? async () => mockMe(req.cookies?.[ACCESS_COOKIE])
-            : backendMeFetcher(
-                  config.apiBaseUrl,
-                  {
-                      cookie: req.headers.cookie,
-                      forwardedFor: forwardedFor(req),
-                      userAgent: req.get("user-agent"),
-                      requestId: requestIdOf(req),
-                  },
-                  config.ssrMeTimeoutMs
-              );
+            : backendMeFetcher(config.apiBaseUrl, visitorOf(req), config.ssrMeTimeoutMs);
+
+    // With the mock a page's data comes through this server itself, which knows what the mock answers and what it doesn't.
+    const readFrom = (req: Request) => (config.mockAuth ? `http://127.0.0.1:${req.socket.localPort}` : config.apiBaseUrl);
 
     const mayLogSessionCheck = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
         log("WARN", "[ssr] too many failed session checks, the rest of this minute is not logged")
+    );
+    const mayLogPageData = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
+        log("WARN", "[ssr] too many pages without their data, the rest of this minute is not logged")
     );
 
     app.get(/.*/, async (req: Request, res: Response) => {
@@ -230,7 +237,7 @@ export function createApp(config: AppConfig): Express {
                 return res.redirect(302, resumeUrl(req.originalUrl));
             }
 
-            const matchedRoute = matchRoute(req.path);
+            const { route: matchedRoute, params } = matchPage(req.path);
 
             if (session.kind === "user") {
                 // Signed-in HTML (and clearing the marker cookie) must never be stored by a shared cache.
@@ -268,7 +275,23 @@ export function createApp(config: AppConfig): Express {
             const mayLoadData = !matchedRoute?.protected || session.kind === "user";
             const page = await loadPage(matchedRoute); // before rendering: renderToString can't wait
             if (mayLoadData && page?.fetchData) {
-                await page.fetchData(store);
+                // Not `new URL`: it takes the path `//` for the start of a host name and throws.
+                const search = /\?.*/s.exec(req.originalUrl)?.[0] ?? "";
+                await loadPageData(page.fetchData, {
+                    request: {
+                        params,
+                        query: new URLSearchParams(search),
+                        user: session.kind === "user" ? session.user : null,
+                        store,
+                    },
+                    address: pageAddress({ pathname: req.path, search }),
+                    readerFor: (signal) => backendReader(readFrom(req), visitorOf(req), signal),
+                    timeoutMs: config.pageDataTimeoutMs,
+                    onFailure: (err) => {
+                        // The path only: the page still looks fine, the browser asks for the data itself.
+                        if (mayLogPageData()) log("ERROR", "[ssr] page data failed", { request_id: requestIdOf(req), path: req.path }, err);
+                    },
+                });
             }
 
             const appHtml = renderAppHtml(req.url, store, context, runtimeConfig);
