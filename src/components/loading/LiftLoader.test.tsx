@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useLayoutEffect, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -129,6 +129,12 @@ function Login() {
     );
 }
 
+/** Taps the button in the first moment after React's commit. */
+function TapAtOnce() {
+    useLayoutEffect(() => queueMicrotask(() => document.querySelector<HTMLButtonElement>("#root button")?.click()), []);
+    return null;
+}
+
 describe("LiftLoader", () => {
     it("keeps the loader while the tree renders and removes it once the tree has committed", () => {
         addLoader();
@@ -169,6 +175,31 @@ describe("LiftLoader", () => {
         });
 
         await waitFor(() => expect(submitted).toEqual(["demo@example.com"]));
+    });
+
+    it("sends what was typed when the tap lands right after the page is ready, before the other effects ran", async () => {
+        submitted.length = 0;
+        const ui = (
+            <>
+                <Login />
+                <TapAtOnce />
+            </>
+        );
+        const root = document.createElement("div");
+        root.id = "root";
+        root.innerHTML = renderToString(ui);
+        document.body.appendChild(root);
+        field(root, "email").value = "demo@example.com";
+        // Without act(), which would run every effect at once and hide that moment.
+        const flags = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        flags.IS_REACT_ACT_ENVIRONMENT = false;
+        try {
+            hydrateRoot(root, ui);
+            await vi.waitFor(() => expect(submitted).toHaveLength(1));
+        } finally {
+            flags.IS_REACT_ACT_ENVIRONMENT = true;
+        }
+        expect(submitted).toEqual(["demo@example.com"]);
     });
 
     it("does not replay a tap on a button that is no longer on the page", async () => {
@@ -237,6 +268,36 @@ describe("syncTypedValues (text typed before React listened)", () => {
             syncTypedValues(root);
         });
         expect(onChange.mock.calls).toEqual([["password", "pw"]]);
+    });
+
+    it("leaves the caret where the visitor is typing, and doesn't move the focus to another field", async () => {
+        const root = await serverHtmlTypedThenHydrated(<Form />, (r) => {
+            field(r, "note").value = "hello";
+            field(r, "password").value = "password123";
+            field(r, "password").focus();
+            field(r, "password").setSelectionRange(4, 6, "backward");
+        });
+        const elsewhere = vi.spyOn(field(root, "note"), "setSelectionRange");
+        await act(async () => {
+            syncTypedValues(root);
+        });
+        expect(state(root)).toBe("|password123|hello|user|false");
+        expect(field(root, "password")).toHaveFocus();
+        const { selectionStart, selectionEnd, selectionDirection } = field(root, "password");
+        expect([selectionStart, selectionEnd, selectionDirection]).toEqual([4, 6, "backward"]);
+        expect(elsewhere).not.toHaveBeenCalled();
+    });
+
+    it("hands over an email while the visitor is in that field (a browser gives no caret for it)", async () => {
+        const root = await serverHtmlTypedThenHydrated(<Form />, (r) => {
+            field(r, "email").value = "demo@example.com";
+            field(r, "email").focus();
+        });
+        await act(async () => {
+            syncTypedValues(root);
+        });
+        expect(state(root)).toBe("demo@example.com|||user|false");
+        expect(field(root, "email")).toHaveFocus();
     });
 
     it("leaves checkboxes and hidden inputs alone (not typed text)", async () => {

@@ -15,7 +15,7 @@ paths:
 - **One server per worker, mock backend** (`fixtures.ts`): the mock holds one account and one pending login, so parallel tests on one server would break each other. Every env key is set there, so a developer's `.env` changes nothing, and `API_BASE_URL` points at a closed port. A new env key the server reads goes there too.
 - **Every test also fails on** a script error (React reports a hydration mismatch as one), a console error or warning, something the page policy blocks, and a request to another site. Only the browser's own line about a 4xx answer is let through. Import `test` from `./fixtures`, never from `@playwright/test`, or this guard is off.
 - A test that causes an error on purpose takes it out of the `problems` fixture (`problems.splice(0)`) and checks it was the only one. `server.output()` is what the server printed.
-- `open(page, url)` waits until React listens. Without it a test clicks server HTML that doesn't react yet.
+- `open(page, url)` waits until React has taken over the page. Without it a test acts on server HTML, where a tap is only remembered for later (`before-react.spec.ts` tests that on purpose).
 - The server keeps idle connections for 2 minutes (`keepConnections.cjs`): Playwright's WebKit on Windows fails a POST sent while Node closes one.
 - Limits are generous (20 s per expectation): on a busy computer one click takes seconds.
 - Page width is measured on `body.scrollWidth`: the root has `overflow-x: hidden`, so `documentElement.scrollWidth` never grows and a check on it can't fail.

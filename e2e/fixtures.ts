@@ -115,11 +115,12 @@ export { expect };
 
 export const DEMO = { ...DUMMY_CREDENTIALS, code: MOCK_LOGIN_CODE };
 
-/** Waits until React listens: the server's HTML alone looks the same but reacts to nothing. */
+/** Waits until React has taken over the page (AD-11): before that a tap is only remembered, for later. */
 export async function hydrated(page: Page): Promise<void> {
     await page.waitForFunction(() => {
         const nav = document.querySelector("nav");
-        return nav !== null && Object.keys(nav).some((key) => key.startsWith("__reactFiber$"));
+        const waiting = document.getElementById("server-loader");
+        return nav !== null && waiting === null && Object.keys(nav).some((key) => key.startsWith("__reactFiber$"));
     });
 }
 

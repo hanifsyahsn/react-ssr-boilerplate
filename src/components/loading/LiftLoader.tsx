@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 declare global {
     interface Window {
@@ -66,6 +66,21 @@ function handOver(field: Field, typed: string | boolean[]): void {
 }
 
 /**
+ * Remembers the caret of the field the visitor is typing in. Writing a value moves it to the end, and React writes it
+ * once more when it renders the handed-over values, in a microtask. So call the result in a microtask after that: still
+ * before the next keystroke. A browser gives no caret for an email field, so there it stays at the end.
+ */
+function rememberCaret(): () => void {
+    const field = document.activeElement;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return () => {};
+    const { selectionStart, selectionEnd, selectionDirection } = field;
+    return () => {
+        if (selectionStart === null || document.activeElement !== field) return;
+        field.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+    };
+}
+
+/**
  * Hands every field in `root` that was changed before React listened over to React.
  * Returns how many. All typed values are read first: the first hand-over can re-render
  * the form, and that render resets every other controlled field's DOM to React's state.
@@ -74,24 +89,29 @@ export function syncTypedValues(root: ParentNode): number {
     const changed = Array.from(root.querySelectorAll<Field>("input, textarea, select"))
         .filter(typedBeforeReact)
         .map((field) => [field, field instanceof HTMLSelectElement ? Array.from(field.options, (o) => o.selected) : field.value] as const);
+    if (changed.length === 0) return 0;
+    const putCaretBack = rememberCaret();
     for (const [field, typed] of changed) handOver(field, typed);
+    queueMicrotask(putCaretBack);
     return changed.length;
 }
 
 /**
- * AD-11: lifts the server-rendered `#server-loader` once hydration has committed.
- * hydrateRoot returns before it hydrates (it runs in chunks afterwards), so lifting
- * right after the call (or on a timer) left a window where buttons took taps but did
- * nothing. Effects run only after the hydrated tree commits. Text typed before React
- * listened is handed over to React, then a button tapped in that time gets its tap
- * replayed, in the next task: React applies the handed-over values in a microtask, and a
- * replayed submit must see them. Rendered in both trees (server and client), renders nothing.
+ * AD-11: removes the server-rendered `#server-loader` (the line at the top) once hydration has
+ * committed, and finishes what the visitor did before that. hydrateRoot returns before it
+ * hydrates (it runs in chunks afterwards), so doing it right after the call (or on a timer)
+ * would be too early. Text typed before React listened is handed over in the
+ * layout effect, part of the commit itself: a tap that lands right after the commit, before
+ * the other effects have run, would else send empty fields. Then a button tapped before React
+ * gets its tap replayed, in the next task, when React has applied the handed-over values. Rendered in both trees (server and client), renders nothing.
  */
 export function LiftLoader() {
-    useEffect(() => {
-        document.getElementById("server-loader")?.remove();
+    useLayoutEffect(() => {
         const root = document.getElementById("root");
         if (root) syncTypedValues(root);
+    }, []);
+    useEffect(() => {
+        document.getElementById("server-loader")?.remove();
         const tap = window.__earlyTap;
         window.__earlyTap = undefined;
         if (tap) {

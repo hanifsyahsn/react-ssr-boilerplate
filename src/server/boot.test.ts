@@ -66,6 +66,22 @@ describe("early input, before React listens", () => {
         $("menu").click();
         expect(window.__earlyTap).toBeUndefined();
     });
+    it("drops a remembered tap once the visitor goes back to typing, so a half-corrected form is not sent", () => {
+        const $ = page();
+        $("submit").click();
+        expect(window.__earlyTap).toBe($("submit"));
+        document.querySelector("input")!.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(window.__earlyTap).toBeUndefined();
+    });
+
+    it("keeps a remembered tap when the typed values are handed over to React", () => {
+        const $ = page();
+        $("submit").click();
+        window.__reactListening = true;
+        document.querySelector("input")!.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(window.__earlyTap).toBe($("submit"));
+    });
+
     it("drops a remembered tap once the user taps again after React listens, so it is not replayed on top (no double action)", () => {
         const $ = page();
         $("menu").click(); // before React: remembered for the replay
@@ -177,27 +193,35 @@ describe("bundle that fails to load (a page naming a bundle the current deploy d
     });
 });
 
-describe("server loader markup and CSS", () => {
-    it("is an accessible status with a label for screen readers", () => {
+describe("the line at the top while the page gets ready: markup and CSS", () => {
+    it("is a progress bar with a name for screen readers, and adds no text to the page", () => {
         document.body.innerHTML = LOADER_HTML;
         const loader = document.getElementById("server-loader")!;
-        expect(loader.getAttribute("role")).toBe("status");
-        expect(loader.getAttribute("aria-live")).toBe("polite");
-        expect(loader.textContent).toContain("Loading…");
+        expect(loader).toHaveAttribute("role", "progressbar");
+        expect(loader).toHaveAccessibleName("Loading");
+        expect(loader.textContent.trim()).toBe("");
         document.body.innerHTML = "";
     });
 
-    it("fades out by itself after 10 s and then stops catching taps, in case the bundle never runs", () => {
+    it("covers nothing: a thin line at the top that lets every tap through", () => {
+        const [rule] = /#server-loader \{[^}]*\}/.exec(LOADER_CSS)!;
+        expect(rule).toContain("height: 3px;");
+        expect(rule).toContain("pointer-events: none;");
+        expect(rule).not.toMatch(/bottom:|inset:|backdrop-filter/);
+    });
+
+    it("shows only after 0.15 s (no flash on a fast load) and goes away by itself after 10 s, in case the bundle never runs", () => {
         expect(LOADER_FADE_AFTER_S).toBe(10);
-        expect(LOADER_CSS).toContain("animation: boot-loader-out 0.3s 10s forwards;");
-        expect(LOADER_CSS).toMatch(/@keyframes boot-loader-out \{ to \{ opacity: 0; visibility: hidden; \} \}/);
+        expect(LOADER_CSS).toContain("opacity: 0;\n                animation: boot-loader-in 0.2s 0.15s forwards, boot-loader-out 0.3s 10s forwards;");
+        expect(LOADER_CSS).toContain("@keyframes boot-loader-in { to { opacity: 1; } }");
+        expect(LOADER_CSS).toMatch(/@keyframes boot-loader-out \{[^@]*to \{ opacity: 0; visibility: hidden; \} \}/);
     });
 
     it("uses plain CSS only (no Tailwind classes, which older Safari drops)", () => {
         expect(LOADER_HTML).not.toMatch(/class="[^"]*\b(fixed|flex|animate-|bg-|z-\[)/);
     });
 
-    it("stops its animations for people who ask for reduced motion", () => {
+    it("stands still for people who ask for reduced motion", () => {
         expect(LOADER_CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^}]*animation: none;/);
     });
 });

@@ -3,74 +3,39 @@ import { APP_VERSION } from "../version";
 // AD-11: what the HTML shell does before the client bundle runs. Inline, plain CSS
 // and ES5 on purpose: it must work before (and without) the bundle and stylesheet.
 
-/** How long the loader may cover the page when the bundle never lifts it. */
+/** How long the line stays when the bundle never removes it. */
 export const LOADER_FADE_AFTER_S = 10;
 
 /**
- * The loader covering the page until React has hydrated it (`LiftLoader` removes it).
- * Plain CSS, not Tailwind: Tailwind's `@layer` and `oklab()` are dropped by older Safari,
- * which showed the page before it could react to taps. If the bundle never runs, the
- * loader fades out by itself after 10 s instead of locking the page.
+ * A thin moving line at the top until React has hydrated the page (`LiftLoader` removes it). It covers nothing:
+ * the server's HTML is there to read at once, and what the visitor types or taps meanwhile is kept
+ * (`EARLY_INPUT_SCRIPT`, `LiftLoader`). It shows after 0.15 s, so a fast load has no flash of it, and goes away
+ * by itself after 10 s if the bundle never runs.
+ * Plain CSS, not Tailwind: older Safari drops Tailwind's `@layer` and `oklab()`.
  */
 export const LOADER_CSS = `#server-loader {
                 position: fixed;
                 top: 0;
                 right: 0;
-                bottom: 0;
                 left: 0;
                 z-index: 999999;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: rgba(249, 250, 251, 0.75);
-                -webkit-backdrop-filter: blur(4px);
-                backdrop-filter: blur(4px);
-                animation: boot-loader-out 0.3s ${LOADER_FADE_AFTER_S}s forwards;
-            }
-            .boot-loader__rings { position: relative; width: 128px; height: 128px; }
-            .boot-loader__ring,
-            .boot-loader__glow {
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                box-sizing: border-box;
-                border-radius: 50%;
-            }
-            .boot-loader__ring { border: 3px solid #e5e7eb; animation: boot-loader-spin 3s linear infinite; }
-            .boot-loader__ring--a { border-right-color: #4b5563; border-bottom-color: #4b5563; }
-            .boot-loader__ring--b { border-top-color: #4b5563; animation-duration: 2s; animation-direction: reverse; }
-            .boot-loader__glow {
-                background: linear-gradient(to top right, rgba(156, 163, 175, 0.2), transparent, rgba(156, 163, 175, 0.1));
-                filter: blur(4px);
-                animation: boot-loader-pulse 2s ease-in-out infinite;
-            }
-            .boot-loader__label {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
+                height: 3px;
                 overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
+                pointer-events: none;
+                background: #e5e7eb;
+                opacity: 0;
+                animation: boot-loader-in 0.2s 0.15s forwards, boot-loader-out 0.3s ${LOADER_FADE_AFTER_S}s forwards;
             }
-            @keyframes boot-loader-spin { to { transform: rotate(360deg); } }
-            @keyframes boot-loader-pulse { 50% { opacity: 0.5; } }
-            @keyframes boot-loader-out { to { opacity: 0; visibility: hidden; } }
+            .boot-loader__bar { width: 40%; height: 100%; background: #4b5563; animation: boot-loader-move 1.2s ease-in-out infinite; }
+            @keyframes boot-loader-move { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+            @keyframes boot-loader-in { to { opacity: 1; } }
+            @keyframes boot-loader-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
             @media (prefers-reduced-motion: reduce) {
-                .boot-loader__ring,
-                .boot-loader__glow { animation: none; }
+                .boot-loader__bar { width: 100%; animation: none; }
             }`;
 
-export const LOADER_HTML = `<div id="server-loader" role="status" aria-live="polite">
-            <div class="boot-loader__rings">
-                <div class="boot-loader__ring boot-loader__ring--a"></div>
-                <div class="boot-loader__ring boot-loader__ring--b"></div>
-                <div class="boot-loader__glow"></div>
-            </div>
-            <span class="boot-loader__label">Loading…</span>
+export const LOADER_HTML = `<div id="server-loader" role="progressbar" aria-label="Loading">
+            <div class="boot-loader__bar"></div>
         </div>`;
 
 /**
@@ -81,10 +46,12 @@ export const LOADER_HTML = `<div id="server-loader" role="status" aria-live="pol
  * every field (the password too) would land in the URL. Implicit submission (Enter in a
  * field) is blocked too: it submits the form the same way.
  * A tap after React listens (React handles taps made while it hydrates) drops the remembered
- * one: replaying the older tap on top of it could run an action twice.
+ * one: replaying the older tap on top of it could run an action twice. So does typing after the tap:
+ * whoever taps "Log in" and then goes back to correct the password doesn't want half of it sent.
  */
 export const EARLY_INPUT_SCRIPT =
     'document.addEventListener("click",function(e){if(window.__reactListening){window.__earlyTap=undefined;return}var b=e.target&&e.target.closest&&e.target.closest("#root button");if(b)window.__earlyTap=b},true);' +
+    'document.addEventListener("input",function(){if(!window.__reactListening)window.__earlyTap=undefined},true);' +
     'document.addEventListener("submit",function(e){if(!window.__reactListening)e.preventDefault()},true);';
 
 /** Class of every bundle <script> in the HTML, by which BUNDLE_RETRY_SCRIPT knows them. */

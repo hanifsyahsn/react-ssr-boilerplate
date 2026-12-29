@@ -10,6 +10,20 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.48 · 2026-12-29 · enhance
+
+**A page can be read at once: a thin line at the top instead of a loader over the whole page**
+
+- **AD-11, for every derived repo:** the server sends a finished page, but a loader covered it until React was ready. On a 4G phone the login page was hidden for 0.7 s of its first second; now it shows after 0.3 s instead of 1.0 s.
+- What a visitor types, ticks or taps before React is ready still counts: signing in during that time works, in Chromium and WebKit. Someone who taps "Log in" and then goes back to correct a field has to tap again: the half-corrected form is not sent.
+- **The caret stays where it is** when the page gets ready while someone is typing. It used to jump to the end of the field, which the old loader mostly hid.
+- The line shows only when loading takes longer than 0.15 s, stands still for people who ask for less motion, and goes away by itself after 10 s.
+- The overlay during a request (signing in, saving) hasn't changed.
+- Tests: 6 more, and 3 in each real browser with the scripts held back; each of 13 rules was broken once to see its test fail. The real browser showed the caret bug that jsdom had missed.
+- Review (AD-23, Neon medium): round 1 had 1 finding, fixed (a tap in the instant after React was ready sent empty fields), and so were its 2 small remarks; round 2: nothing found.
+
+---
+
 ## 1.0.47 · 2026-12-29 · enhance
 
 **`npm run dev` rebuilds a saved file in about a second instead of 11 to 20**

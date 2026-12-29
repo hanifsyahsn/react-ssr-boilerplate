@@ -74,7 +74,7 @@ describe("SSR: page rendering", () => {
         const res = await request(testApp()).get("/");
         expect(res.text).toContain(`<link rel="stylesheet" href="${TEST_CLIENT_ASSETS.css}" />`);
         expect(bundleTags(res.text)).toEqual([...TEST_CLIENT_ASSETS.js, "/_app/page-home.test1234.js"]);
-        expect(res.text).toContain('<div id="server-loader" role="status" aria-live="polite">');
+        expect(res.text).toContain('<div id="server-loader" role="progressbar" aria-label="Loading">');
         expect(res.text).not.toContain("/bundle.js");
     });
 
