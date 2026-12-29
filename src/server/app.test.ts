@@ -56,6 +56,20 @@ describe("SSR: page rendering", () => {
         expect(res.text).toContain("<title>SSR Boilerplate</title>");
     });
 
+    it.each([
+        ["/auth/login", "Login · SSR Boilerplate"],
+        ["/reset-password?token=x", "Set a new password · SSR Boilerplate"],
+        ["/about/", "About · SSR Boilerplate"],
+    ])("gives %s a title of its own, so tabs, history and bookmarks can be told apart", async (url, title) => {
+        stubTodoApi();
+        expect((await request(testApp()).get(url)).text).toContain(`<title>${title}</title>`);
+    });
+
+    it("puts the page in <main> and a link to it before the navigation, which works before React runs", async () => {
+        const { text } = await request(testApp()).get("/");
+        expect(text).toMatch(/<a class="skip-link" href="#main">Skip to content<\/a><nav>.*<\/nav><main id="main" tabindex="-1">.*<h1>Home<\/h1>.*<\/main>/s);
+    });
+
     it("names this build's hashed stylesheet and bundle (deferred, high priority) and covers the page with the loader", async () => {
         const res = await request(testApp()).get("/");
         expect(res.text).toContain(`<link rel="stylesheet" href="${TEST_CLIENT_ASSETS.css}" />`);
@@ -88,7 +102,7 @@ describe("SSR: page rendering", () => {
     it("answers unknown paths with HTTP 404, a 404 title and the NotFound page", async () => {
         const res = await request(testApp()).get("/no/such/page");
         expect(res.status).toBe(404);
-        expect(res.text).toContain("<title>404 Not Found</title>");
+        expect(res.text).toContain("<title>Page not found · SSR Boilerplate</title>");
         expect(res.text).toContain("404 - Page Not Found");
     });
 
@@ -129,7 +143,7 @@ describe("SSR: auth and state hydration (mock session endpoints)", () => {
     it("marks a visitor without a session cookie as UNAUTHENTICATED", async () => {
         const res = await request(testApp()).get("/");
         expect(preloadedState(res.text).data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
-        expect(res.text).toMatch(/<a href="\/auth\/login"[^>]*>Login<\/a>/);
+        expect(res.text).toMatch(/<a [^>]*href="\/auth\/login"[^>]*>Login<\/a>/);
     });
 
     it("resolves the user from the session cookie and renders them logged in", async () => {

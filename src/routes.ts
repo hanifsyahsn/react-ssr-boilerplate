@@ -15,15 +15,15 @@ const DevicesPage = lazyPage("devices", () => import(/* webpackChunkName: "page-
 
 export const routes: AppRoute[] = [
     { path: "/", component: Home },
-    { path: "/auth/login", component: LoginPage },
-    { path: "/auth/forgot-password", component: ForgotPasswordPage },
+    { path: "/auth/login", title: "Login", component: LoginPage },
+    { path: "/auth/forgot-password", title: "Forgot password", component: ForgotPasswordPage },
     // The backend's reset email links here (APP_BASE_URL/reset-password?token=…): keep this exact path.
-    { path: "/reset-password", component: ResetPasswordPage, noStore: true },
-    { path: "/auth/register", component: RegisterPage },
+    { path: "/reset-password", title: "Set a new password", component: ResetPasswordPage, noStore: true },
+    { path: "/auth/register", title: "Create an account", component: RegisterPage },
     // The backend's verification email links here (APP_BASE_URL/verify-email?token=…): keep this exact path.
-    { path: "/verify-email", component: VerifyEmailPage, noStore: true },
-    { path: "/account/password", component: ChangePasswordPage, protected: true },
-    { path: "/account/devices", component: DevicesPage, protected: true },
-    { path: "/about", component: About },
-    { path: "*", component: NotFound },
+    { path: "/verify-email", title: "Verify your email", component: VerifyEmailPage, noStore: true },
+    { path: "/account/password", title: "Change password", component: ChangePasswordPage, protected: true },
+    { path: "/account/devices", title: "Signed-in devices", component: DevicesPage, protected: true },
+    { path: "/about", title: "About", component: About },
+    { path: "*", title: "Page not found", component: NotFound },
 ];

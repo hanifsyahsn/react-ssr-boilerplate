@@ -54,6 +54,27 @@ html, body {
     }
 }
 
+/* Out of sight until the Tab key reaches it. Moved, not hidden: a hidden link can't take the focus. */
+.skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 30; /* under a menu and a dialog (layers.md) */
+    padding: 8px 16px;
+    background: var(--white);
+    color: var(--deep-teal);
+    transform: translateY(-110%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* They get the focus from the app, never from the Tab key (`PageChange`): nothing to act on, so no ring. */
+main:focus, main h1:focus {
+    outline: none;
+}
+
 /* AD-24: PasswordInput has its own eye, so Edge shows only that one */
 input::-ms-reveal, input[type="password"]::-ms-clear {
     display: none;

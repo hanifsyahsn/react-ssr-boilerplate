@@ -53,3 +53,37 @@ test("the account pages have none either", async ({ page }) => {
     await open(page, "/account/password");
     expect(await barriers(page), "change password").toEqual([]);
 });
+
+test("the keyboard gets past the navigation: the skip link shows up and leads into the page", async ({ page, browserName }) => {
+    await open(page, "/auth/login");
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expect(skip).not.toBeInViewport();
+    // In Safari the Tab key passes over every link until the user turns that on in its settings.
+    if (browserName === "webkit") await skip.focus();
+    else await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport();
+    expect(await barriers(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Email")).toBeFocused();
+    expect(new URL(page.url()).hash).toBe("");
+});
+
+test("a page change moves title, focus and scroll position like a page load, and back returns to the place", async ({ page }) => {
+    await open(page, "/");
+    await page.evaluate(() => {
+        document.body.style.minHeight = "3000px";
+        window.scrollTo(0, 500);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
+    await page.getByRole("link", { name: "Login" }).evaluate((link: HTMLElement) => link.click());
+    await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeFocused();
+    await expect(page).toHaveTitle("Login · SSR Boilerplate");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
+    await expect(page).toHaveTitle("SSR Boilerplate");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
+});

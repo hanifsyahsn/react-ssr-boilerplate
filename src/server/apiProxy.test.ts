@@ -133,31 +133,23 @@ describe("/api while the backend has a problem", () => {
         onTestFinished(() => void backend.close());
         const apiBaseUrl = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
         const site = await listen(http.createServer(testApp({ mockAuth: false, apiBaseUrl })));
-        const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
-        onTestFinished(() => agent.destroy());
-        const chunk = "x".repeat(200_000);
-        const answer = await new Promise((resolve, reject) => {
-            const call = http.request(`${site}/api/auth/login`, { method: "POST", agent }, (res) => {
-                let body = "";
-                res.setEncoding("utf8").on("data", (text) => {
-                    body += text;
-                });
-                res.on("end", () => resolve(`${res.statusCode} ${body}`));
-                for (let i = 0; i < 20; i++) call.write(chunk);
-                call.end();
-            });
-            call.on("error", reject);
-            call.write(chunk);
+        // One raw connection, as a browser keeps it: the upload, and after it the next request.
+        const browser = net.connect(Number(new URL(site).port), "127.0.0.1");
+        onTestFinished(() => void browser.destroy());
+        const closed = vi.fn();
+        let received = "";
+        browser.on("error", closed).on("close", closed);
+        browser.setEncoding("utf8").on("data", (text) => {
+            received += text;
         });
-        expect(answer).toBe(`413 ${refusal}`);
-        const next = await new Promise((resolve, reject) => {
-            const call = http.get(`${site}/healthz`, { agent }, (res) => {
-                res.resume();
-                resolve({ status: res.statusCode, sameConnection: call.reusedSocket });
-            });
-            call.on("error", reject);
-        });
-        expect(next).toEqual({ status: 200, sameConnection: true });
+        const part = "x".repeat(200_000);
+        browser.write(`POST /api/auth/login HTTP/1.1\r\nHost: localhost\r\nContent-Length: ${21 * part.length}\r\n\r\n${part}`);
+        await vi.waitFor(() => expect(received).toMatch(/^HTTP\/1\.1 413 /));
+        await vi.waitFor(() => expect(received).toContain(refusal));
+        for (let i = 0; i < 20; i++) browser.write(part);
+        browser.write("GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        await vi.waitFor(() => expect(received).toMatch(/HTTP\/1\.1 200 /), 5000);
+        expect(closed).not.toHaveBeenCalled();
         expect(error).not.toHaveBeenCalled();
     });
 

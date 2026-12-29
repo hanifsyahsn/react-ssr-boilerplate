@@ -13,6 +13,8 @@ export interface RouteContext {
 export interface AppRoute {
     path: string;
     component: PageComponent;
+    /** Name of the page in the browser's tab (`pageTitle`). Only the home page has none: it has the app's name alone. */
+    title?: string;
     protected?: boolean;
     /**
      * The page's HTML is never stored (`Cache-Control: no-store`), e.g. a page reached by a link that carries a

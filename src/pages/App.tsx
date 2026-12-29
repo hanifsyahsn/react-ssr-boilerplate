@@ -1,8 +1,9 @@
-import { Routes, Route, Link, useNavigate } from "react-router";
+import { NavLink, Route, Routes, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { routes } from "../routes";
 import PrivateRoute from "../client/PrivateRoute";
 import { ErrorBoundary } from "../components/error-screen";
+import { MAIN_ID, PageChange, SkipLink } from "../components/page-change";
 import { PushCard, WebPushProvider } from "../components/web-push";
 import { logoutThunk } from "../store";
 import { AuthEnums } from "../enums/auth";
@@ -27,41 +28,45 @@ const App = ({ context }: AppProps) => {
     return (
         <WebPushProvider>
             <div>
+                <SkipLink />
                 <nav>
-                    <Link to="/">Home</Link> | <Link to="/about">About</Link>
+                    <NavLink to="/">Home</NavLink> | <NavLink to="/about">About</NavLink>
                     {" | "}
                     {auth.status === AuthEnums.AUTHENTICATED ? (
                         <>
-                            Hi, {auth.user?.name} | <Link to="/account/password">Change password</Link> |{" "}
-                            <Link to="/account/devices">Devices</Link>{" "}
+                            Hi, {auth.user?.name} | <NavLink to="/account/password">Change password</NavLink> |{" "}
+                            <NavLink to="/account/devices">Devices</NavLink>{" "}
                             <button type="button" onClick={handleLogout}>
                                 Logout
                             </button>
                         </>
                     ) : (
-                        <Link to="/auth/login">Login</Link>
+                        <NavLink to="/auth/login">Login</NavLink>
                     )}
                 </nav>
-                {/* AD-28: a page that crashes shows the fixed error screen, the nav stays usable. */}
-                <ErrorBoundary>
-                    <Routes>
-                        {routes.map(({ path, component: Component, protected: isProtected }) => (
-                            <Route
-                                key={path}
-                                path={path}
-                                element={
-                                    isProtected ? (
-                                        <PrivateRoute>
+                <main id={MAIN_ID} tabIndex={-1}>
+                    {/* AD-28: a page that crashes shows the fixed error screen, the nav stays usable. */}
+                    <ErrorBoundary>
+                        <Routes>
+                            {routes.map(({ path, component: Component, protected: isProtected }) => (
+                                <Route
+                                    key={path}
+                                    path={path}
+                                    element={
+                                        isProtected ? (
+                                            <PrivateRoute>
+                                                <Component context={context} />
+                                            </PrivateRoute>
+                                        ) : (
                                             <Component context={context} />
-                                        </PrivateRoute>
-                                    ) : (
-                                        <Component context={context} />
-                                    )
-                                }
-                            />
-                        ))}
-                    </Routes>
-                </ErrorBoundary>
+                                        )
+                                    }
+                                />
+                            ))}
+                        </Routes>
+                    </ErrorBoundary>
+                </main>
+                <PageChange />
                 {/* AD-13: outside the error boundary, so a crashed page still shows which version it is. */}
                 <footer>Version {APP_VERSION}</footer>
                 <PushCard />

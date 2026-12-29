@@ -56,4 +56,5 @@ npm start             # production server (run build first)
 | `css-older-browsers.md` | `src/**/*.css`, `postcss.config.js` | AD-14 (boilerplate since 1.0.12): PostCSS flattens nesting + media ranges; newer units (`dvh`, `cqi`...) need a hand-written fallback; tests check every stylesheet |
 | `new-repo.md` | `package.json`, `LOGBOOK.md`, `.gitignore`, `CLAUDE.md`, rules | checklist for creating a new repo from the boilerplate: questions, copy, renames, dropping the About page, docs / rules, env, verify |
 | `icons.md` | `public/**`, `webpack.public.js`, `src/server/render.tsx` | favicon, app icons, web app manifest: placeholders to replace, sizes, what installing changes |
+| `page-shell.md` | `src/pages/App.tsx`, `src/pageTitle.ts`, `src/routes.ts`, `src/components/page-change/**` | title per page, `<main>`, skip link, what a page change inside the app does (title, scroll, focus) |
 | `images.md` | `src/**/*.{tsx,css}`, `public/**`, `src/assets/**` | fast image delivery plan (not implemented yet) |

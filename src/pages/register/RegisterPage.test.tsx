@@ -86,7 +86,7 @@ describe("Register page", () => {
 
         await user.click(await screen.findByRole("link", { name: "Sign in" }));
 
-        expect(location()).toBe("/auth/login");
+        await waitFor(() => expect(location()).toBe("/auth/login"));
         await waitFor(() => expect(screen.getByLabelText("Email")).toHaveValue("jane@example.com"));
         expect(screen.getByLabelText("Password")).toHaveValue("");
     });

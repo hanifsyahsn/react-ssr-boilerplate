@@ -10,12 +10,22 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.43 · 2026-12-29 · enhance
+
+- **Every page has its own name in the browser's tab,** in the history and in bookmarks: "Login · SSR Boilerplate". Before, all were called "SSR Boilerplate".
+- **Going to another page inside the app now feels like loading one,** also for people who use a screen reader or the keyboard: the new page starts at the top, and the reading position moves to its heading. Before, a screen reader said nothing, and a long page could open half-way down. Back still returns to the place where you were.
+- **The Tab key first offers "Skip to content",** past the navigation. It shows only then.
+- The navigation tells which page is the current one.
+- Nothing looks different: all 20 page views are the same as before.
+- Tests: 23 new ones, two of them in real browsers; each of 13 rules was broken once to see its test fail. Existing tests that changed: the title of a page that doesn't exist ("Page not found" now, "404 Not Found" before), a link in the navigation that has one more attribute, and three that were fragile: one didn't wait for the page change, one failed on Linux only (1.0.41, about an upload that is refused; the app was right), and the browser test of a broken bundle now breaks it with a small server of its own.
+- Review round 1 (AD-23, Neon medium): one finding, right and fixed: after "Skip to content", or on a page that needs a login, the reading position stayed where it was. Round 2: nothing found.
+
 ## 1.0.42 · 2026-12-29 · enhance · AD-18
 
 - **A text colour or weight set with a Tailwind class now works on every element.** The app's own style for plain text and buttons beat them without a warning, so `text-white` on a button stayed dark. Nothing looks different today: all 20 page views were compared with the version before.
 - **The Docker image holds only what the app runs on.** The tools that build it came along too, webpack and TypeScript among them: 112 packages instead of 216, 38 MB instead of 120 MB. Smaller, and fewer packages whose security problems count.
 - A leftover script (`devx`) is gone.
-- Tests: 14 new ones; each of 4 rules was broken once to see its test fail, and the image check refuses an image with the build tools in it. One existing test changed: the one for fonts also accepts a stylesheet of our own, still nothing from another site.
+- Tests: 11 new ones; each of 4 rules was broken once to see its test fail, and the image check refuses an image with the build tools in it. One existing test changed: the one for fonts also accepts a stylesheet of our own, still nothing from another site.
 - Review round 1 (AD-23, Neon medium): nothing found; three small notes done.
 
 ## 1.0.41 · 2026-12-29 · enhance · AD-43

@@ -4,6 +4,7 @@ import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
 import { matchRoute } from "../matchRoute";
+import { pageTitle } from "../pageTitle";
 import { chunkOf, loadPage } from "../pages/lazyPage";
 import { createApiProxy } from "./apiProxy";
 import { createAuthRouter } from "./authRoutes";
@@ -291,7 +292,7 @@ export function createApp(config: AppConfig): Express {
                 htmlDocument({
                     appHtml,
                     state: store.getState(),
-                    status,
+                    title: pageTitle(matchedRoute, status),
                     liveReloadScript,
                     nonce,
                     assets: config.clientAssets,

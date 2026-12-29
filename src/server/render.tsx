@@ -38,10 +38,14 @@ export function serializeState(state: unknown): string {
     return serialize(state).replace(/</g, "\\u003c");
 }
 
+/** Text for between two tags, e.g. a title that holds something a user wrote. */
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
 interface HtmlDocumentOptions {
     appHtml: string;
     state: unknown;
-    status: number;
+    /** `pageTitle()` of the page. */
+    title: string;
     /** Code of the live reload script, "" when it is off. */
     liveReloadScript: string;
     /** AD-40: this response's nonce, on every <script> and <style>. Never add an `on…=` or `style=` attribute: a nonce doesn't cover them. */
@@ -57,7 +61,7 @@ interface HtmlDocumentOptions {
 export function htmlDocument({
     appHtml,
     state,
-    status,
+    title,
     liveReloadScript,
     nonce,
     assets,
@@ -73,7 +77,7 @@ export function htmlDocument({
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-        <title>${status === 404 ? "404 Not Found" : "SSR Boilerplate"}</title>
+        <title>${escapeHtml(title)}</title>
 
         <!-- From public/. The .ico is for browsers that don't take the SVG (older Safari). -->
         <link rel="icon" href="/favicon.ico" sizes="32x32" />

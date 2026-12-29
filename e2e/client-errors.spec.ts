@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, open, test } from "./fixtures";
 
@@ -36,10 +38,38 @@ test("an error in the page ends up in the server's log once, without the page's 
     expect(problems.splice(0)).toEqual(["script error: e2e uncaught"]);
 });
 
+/** The app behind a server that breaks its bundle: Playwright's own way to change an answer is what loses beacons. */
+async function withBrokenBundle(app: string): Promise<{ url: string; stop: () => void }> {
+    const front = http.createServer((req, res) => {
+        if (req.url?.startsWith("/_app/bundle.")) {
+            res.setHeader("Content-Type", "text/javascript");
+            res.end('throw new Error("e2e broken bundle");');
+            return;
+        }
+        const call = http.request(app + req.url, { method: req.method, headers: req.headers }, (answer) => {
+            res.writeHead(answer.statusCode ?? 502, answer.headers);
+            answer.pipe(res);
+        });
+        call.on("error", () => res.destroy());
+        req.pipe(call);
+    });
+    await new Promise<void>((resolve) => front.listen(0, resolve));
+    const stop = () => {
+        front.closeAllConnections();
+        front.close();
+    };
+    return { url: `http://localhost:${(front.address() as AddressInfo).port}`, stop };
+}
+
 test("a bundle that breaks before React runs is reported too", async ({ page, server, problems }) => {
-    await page.route("**/_app/bundle.*.js", (route) => route.fulfill({ contentType: "text/javascript", body: 'throw new Error("e2e broken bundle");' }));
-    await page.goto("/");
-    const lines = await loggedErrors(server.output, "e2e broken bundle");
-    expect(lines[0]).toMatchObject({ kind: "error", err: "Error: e2e broken bundle", page: "/" });
-    expect(problems.splice(0)).toEqual(["script error: e2e broken bundle"]);
+    const broken = await withBrokenBundle(server.url);
+    try {
+        await sendDirectly(page);
+        await page.goto(broken.url);
+        const lines = await loggedErrors(server.output, "e2e broken bundle");
+        expect(lines[0]).toMatchObject({ kind: "error", err: "Error: e2e broken bundle", page: "/" });
+        expect(problems.splice(0)).toEqual(["script error: e2e broken bundle"]);
+    } finally {
+        broken.stop();
+    }
 });
