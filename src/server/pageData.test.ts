@@ -253,13 +253,17 @@ describe("reading from the backend", () => {
         }
     );
 
-    it("ends when the caller's own time is up as well", async () => {
+    it("ends when the page's time is up, and when the caller's own is", async () => {
         const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
         vi.stubGlobal("fetch", fetchMock);
-        const own = new AbortController();
-        await backendReader("http://backend.example.com", {}, new AbortController().signal).get("/notes/7", { signal: own.signal });
-        own.abort();
-        expect(fetchMock.mock.calls[0][1].signal?.aborted).toBe(true);
+        for (const first of ["own", "page"]) {
+            const time = { own: new AbortController(), page: new AbortController() };
+            await backendReader("http://backend.example.com", {}, time.page.signal).get("/notes/7", { signal: time.own.signal });
+            const { signal } = fetchMock.mock.lastCall?.[1] ?? {};
+            expect(signal?.aborted, first).toBe(false);
+            time[first as "own" | "page"].abort();
+            expect(signal?.aborted, first).toBe(true);
+        }
     });
 
     it("keeps the backend's own path prefix and the query, and follows no redirect with the visitor's cookies", async () => {

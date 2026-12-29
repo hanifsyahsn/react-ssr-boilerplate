@@ -81,6 +81,14 @@ for file in $FILES /favicon.ico /manifest.webmanifest /sw.js; do
 done
 ok "the login page, and every script and stylesheet it names"
 
+for _ in $(seq 1 45); do # Docker asks for the first time after 30 s
+    HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no HEALTHCHECK{{end}}' "$NAME")
+    [ "$HEALTH" = starting ] || break
+    sleep 1
+done
+[ "$HEALTH" = healthy ] || fail "Docker says about the container: $HEALTH"
+ok "Docker sees that it is healthy"
+
 docker stop --time 20 "$NAME" >/dev/null
 CODE=$(docker inspect -f '{{.State.ExitCode}}' "$NAME")
 [ "$CODE" = 0 ] || fail "stopping the app ended with code $CODE (137: it had to be killed)"

@@ -14,7 +14,7 @@ npm run lint          # Biome linter; warnings fail (lint:fix applies safe fixes
 npm run check         # lint + typecheck + test:coverage, which is what CI runs (plus build)
 npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
 npm run test:e2e      # production build + tests in Chromium and WebKit (AD-42); own CI job, not in check
-npm run audit:prod    # dependency audit (AD-38): own CI workflow, also weekly; needs the network, so not in check
+npm run audit:prod    # dependency audit (AD-38), audit:node: a hole in the image's Node (AD-36). Own CI workflow, also weekly; need the network, so not in check
 npm run check:image   # Docker image built, deployed and checked on the mock; check:secrets: no secret in any commit (ci.md). Own CI jobs, need Docker
 npm run dev           # rebuild client+server on change (nodemon) and run dist/server/server.js
 npm run build         # webpack client + server bundles into dist/

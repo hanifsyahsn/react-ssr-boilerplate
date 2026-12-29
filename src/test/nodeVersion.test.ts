@@ -8,17 +8,18 @@ import pkg from "../../package.json";
 // Node than the one that serves the pages, and nothing else notices.
 const read = (file: string) => readFileSync(path.resolve(__dirname, "../..", file), "utf8");
 const dockerfile = read("Dockerfile");
-const productionMajor = Number(/^ARG NODE_VERSION=(\d+)\s*$/m.exec(dockerfile)?.[1]);
+const productionMajor = Number(/^ARG NODE_IMAGE=node:(\d+)\.\d+\.\d+-alpine[\d.]+@sha256:[0-9a-f]{64}\s*$/m.exec(dockerfile)?.[1]);
 
 describe("Node version (AD-36)", () => {
-    it("is Node 24 or newer in the production image (20 has no security fixes since 2026-04-30)", () => {
+    // A tag alone can point to another image tomorrow: then a server builds on something CI has never run.
+    it("is one exact image, Node 24 or newer (20 has no security fixes since 2026-04-30)", () => {
         expect(productionMajor).toBeGreaterThanOrEqual(24);
     });
 
     it("builds and runs the image on the same Node", () => {
         const stages = dockerfile.match(/^FROM .+$/gm) ?? [];
         expect(stages).toHaveLength(2);
-        for (const stage of stages) expect(stage).toMatch(/^FROM node:\$\{NODE_VERSION\}-alpine\b/);
+        for (const stage of stages) expect(stage).toMatch(/^FROM \$\{NODE_IMAGE\}( AS builder)?$/);
     });
 
     it("is the same major in every CI workflow, and every setup-node step names it", () => {

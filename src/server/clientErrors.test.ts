@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pkg from "../../package.json";
 import { VALID_ACCESS, testApp } from "../test/testApp";
 import { CLIENT_ERROR_PATH, CLIENT_ERROR_SCRIPT, MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE, redact } from "./clientErrors";
-import { logAsJson } from "./log";
+import { MAX_REPORTS_LOGGED_PER_VISITOR, logAsJson } from "./log";
 
 // AD-43, the server half: what a browser reports ends up as one line in our own log, without who the visitor is.
 
@@ -143,6 +143,23 @@ describe("POST /client-errors (AD-43)", () => {
         vi.setSystemTime(Date.now() + 60_000);
         await post(app, REPORT);
         expect(error).toHaveBeenCalledTimes(61);
+    });
+
+    it("leaves room for everyone else when one visitor floods it, whatever they write in front of their address", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const app = testApp();
+        const from = (forwardedFor: string) => post(app, REPORT).set("X-Forwarded-For", forwardedFor);
+        for (let i = 0; i < 70; i++) expect((await from(`198.51.100.${i}, 203.0.113.7`)).status).toBe(204);
+        expect(error).toHaveBeenCalledTimes(MAX_REPORTS_LOGGED_PER_VISITOR);
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        await from("203.0.113.8");
+        expect(error).toHaveBeenCalledTimes(MAX_REPORTS_LOGGED_PER_VISITOR + 1);
+        expect(JSON.stringify([...error.mock.calls, ...warn.mock.calls])).not.toContain("203.0.113"); // who it was is never logged
+
+        vi.setSystemTime(Date.now() + 60_000);
+        await from("203.0.113.7");
+        expect(error).toHaveBeenCalledTimes(MAX_REPORTS_LOGGED_PER_VISITOR + 2);
     });
 
     it("answers a crafted long text at once instead of keeping the server busy", () => {

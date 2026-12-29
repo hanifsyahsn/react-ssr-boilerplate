@@ -5,6 +5,7 @@ import { VALID_ACCESS, testApp } from "../test/testApp";
 import { routes } from "../routes";
 import { MAX_PAGE_PATH_LENGTH } from "./app";
 import { CSP_REPORT_PATH, MAX_REPORTS_LOGGED_PER_MINUTE } from "./csp";
+import { MAX_REPORTS_LOGGED_PER_VISITOR } from "./log";
 import { liveReloadClientScript } from "./liveReload";
 
 // AD-40: an enforced script policy with a fresh nonce per page, and the endpoint browsers report to.
@@ -209,12 +210,21 @@ describe("POST /csp-report (AD-40)", () => {
         for (let i = 0; i < MAX_REPORTS_LOGGED_PER_MINUTE + 5; i++) expect((await post(app, report())).status).toBe(204);
         expect(MAX_REPORTS_LOGGED_PER_MINUTE).toBe(60);
         expect(warn).toHaveBeenCalledTimes(61);
-        expect(warn.mock.calls[60]?.[0]).toBe("[csp] too many reports, the rest of this minute is not logged");
+        expect(warn.mock.calls[60]?.[0]).toBe("[csp] too many reports, not all of this minute are logged");
 
         vi.setSystemTime(Date.now() + 60_000);
         await post(app, report());
         expect(warn).toHaveBeenCalledTimes(62);
         expect(warn.mock.calls[61]?.[0]).toContain("[csp] violation");
+    });
+
+    it("leaves room for everyone else when one visitor floods it", async () => {
+        const app = testApp();
+        for (let i = 0; i < 70; i++) await post(app, report()).set("X-Forwarded-For", "203.0.113.7");
+        expect(warn).toHaveBeenCalledTimes(MAX_REPORTS_LOGGED_PER_VISITOR + 1); // and the line that says so
+        await post(app, report()).set("X-Forwarded-For", "203.0.113.8");
+        expect(warn.mock.lastCall?.[0]).toContain("[csp] violation");
+        expect(warn).toHaveBeenCalledTimes(MAX_REPORTS_LOGGED_PER_VISITOR + 2);
     });
 
     it("is answered here, never forwarded to the backend", async () => {

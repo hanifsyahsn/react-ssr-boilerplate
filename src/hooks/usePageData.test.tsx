@@ -197,6 +197,23 @@ it("a load that can't be stopped and fails after the visitor has left doesn't to
     expect(store.getState().data.missingPage).toBeNull();
 });
 
+it("a record found missing after the query has changed is missing at the address on screen now", async () => {
+    let fail = () => {};
+    const load = () =>
+        new Promise((_resolve, reject) => {
+            fail = () => reject(new JsonApiError(404, []));
+        });
+    const { store } = renderWithProviders(
+        <Routes>
+            <Route path="/slow" element={<><Slow load={load} /><Link to="/slow?tab=2">Tab 2</Link></>} />
+        </Routes>,
+        { route: "/slow" }
+    );
+    await click("link", "Tab 2");
+    await act(async () => fail());
+    expect(store.getState().data.missingPage).toBe("/slow?tab=2");
+});
+
 it("any other error stays on the page, which can try again", async () => {
     server.use(http.get(`${API}/notes/7`, () => apiError(403, "forbidden", "This note is not yours."), { once: true }));
     renderWithProviders(<App />, { route: "/notes/7" });

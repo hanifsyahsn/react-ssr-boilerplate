@@ -26,3 +26,6 @@ jobs:
           node-version: 24 # AD-36: the same major as the Dockerfile
       # No install: npm audit reads package-lock.json
       - run: npm run audit:prod
+      # Also after a finding above: both are worth knowing in one run
+      - run: npm run audit:node
+        if: ${{ !cancelled() }}

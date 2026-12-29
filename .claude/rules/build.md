@@ -25,7 +25,9 @@ paths:
 ## Node version (AD-36)
 
 - Always a Node LTS that still gets security fixes, moved **before** its end-of-life date. Now **24** (ends 2028-04-30); next is 26 (LTS since 2026-10, ends 2029-04). Dates: https://nodejs.org/en/about/previous-releases.
-- One major in four places, changed together: Dockerfile `ARG NODE_VERSION`, CI `node-version`, `package.json` `engines` (`>=<major>`, only a warning in npm) and `@types/node` (so typecheck refuses an API production lacks). `src/test/nodeVersion.test.ts` fails when one is left behind.
+- One major in four places, changed together: Dockerfile `ARG NODE_IMAGE`, CI `node-version`, `package.json` `engines` (`>=<major>`, only a warning in npm) and `@types/node` (so typecheck refuses an API production lacks). `src/test/nodeVersion.test.ts` fails when one is left behind.
+- **The image is one exact one** (`node:<x.y.z>-alpine<a.b>@sha256:…`, since 1.0.45): a server builds on what CI has tested, never on what a tag points to that day. **`npm run audit:node`** (`scripts/node-release.js`, in the audit workflow, so weekly too) fails once Node publishes a newer security release of the same major: without it a pinned image would keep a known hole unnoticed. It asks nodejs.org for the list of releases and knows Node only, not Alpine's own packages: a move to the newest release brings those along.
+- **To move on:** the newest `24.x.y` on nodejs.org, then `docker buildx imagetools inspect node:<x.y.z>-alpine<a.b>` for the first `Digest:` (the one for all platforms), change `NODE_IMAGE`, run `npm run check:image`.
 - A developer machine may run a newer Node, so before moving run `npm run check` and the Docker build on the new major itself (container), then `/healthz` and a mock login on the image.
 - `@types/node` 22 also typed newer JavaScript (`Array.prototype.at`) that tsconfig's `lib: ES2019` leaves out on purpose; 24 doesn't. Such a typecheck error means client code uses something older browsers lack: change the code, not `lib`.
 

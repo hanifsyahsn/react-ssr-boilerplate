@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response } from "express";
 import { ABOUT_URL } from "../pages/about/About";
-import { log, perMinute } from "./log";
+import { MAX_REPORTS_LOGGED_PER_VISITOR, log, perMinute, visitorOf } from "./log";
 import { requestIdOf } from "./requestId";
 
 // AD-40: the script policy of every HTML page. The browser blocks what breaks it and posts each violation to
@@ -75,12 +75,14 @@ const isFromExtension = (value: unknown) => typeof value === "string" && /^[a-z-
  * proxy with its own body parser. A body that is not a report gets an empty 4xx and no log line.
  */
 export function registerCspReport(app: Express): void {
-    const mayLog = perMinute(MAX_REPORTS_LOGGED_PER_MINUTE, () =>
-        log("WARN", "[csp] too many reports, the rest of this minute is not logged")
+    const mayLog = perMinute(
+        MAX_REPORTS_LOGGED_PER_MINUTE,
+        () => log("WARN", "[csp] too many reports, not all of this minute are logged"),
+        MAX_REPORTS_LOGGED_PER_VISITOR
     );
 
     const logReport = (req: Request, report: Record<string, unknown>) => {
-        if (!mayLog()) return;
+        if (!mayLog(visitorOf(req))) return;
         log("WARN", "[csp] violation", {
             request_id: requestIdOf(req),
             directive: forLog(report["effective-directive"]) ?? forLog(report["violated-directive"]),

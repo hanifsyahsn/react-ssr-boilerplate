@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.45 · 2026-12-29 · enhance
+
+**One visitor can't fill the error log, and the Docker image stands on one exact Node** (AD-36, AD-40, AD-43)
+
+- Reports from browsers (`/client-errors`, `/csp-report`) had one limit for everyone, 60 lines a minute, so a single visitor could use it up and hide the errors of all others. One visitor now gets 20 of them. Their address is only compared in memory for that minute, never logged. This needs nginx to pass on `X-Forwarded-For`; without it the limit for all counts, as before.
+- The `Dockerfile` names one exact Node image, so a server builds on what CI has tested.
+- New `npm run audit:node`, in CI on every push and weekly: it fails when a newer Node release fixes a security hole. Without it a pinned image would get old unnoticed.
+- `docker ps` shows whether the app is healthy (`HEALTHCHECK` on `/healthz`).
+- Tests: 16 more, two of them missing in 1.0.44; each of 12 rules was broken once to see its test fail. The two flood tests expect the new wording of the log line.
+- Review round 1 (AD-23, Neon medium): nothing found.
+
+---
+
 ## 1.0.44 · 2026-12-29 · feature
 
 **A page about one record has it in its first HTML**

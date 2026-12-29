@@ -1,10 +1,12 @@
 # AD-18: the same file on every server. Per-server values (container name, port,
 # network) live in .env and are read by docker-compose.yml, never written here.
 
-# AD-36: a supported Node LTS, the same major in CI (.github/workflows/ci.yml) and package.json (engines, @types/node)
-ARG NODE_VERSION=24
+# AD-36: a supported Node LTS, the same major in CI (.github/workflows/ci.yml) and package.json (engines, @types/node).
+# One exact image, so a server builds on what CI has tested. `npm run audit:node` fails once a newer release fixes a
+# security hole; how to move on: .claude/rules/build.md, "Node version"
+ARG NODE_IMAGE=node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
-FROM node:${NODE_VERSION}-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -12,7 +14,7 @@ COPY . .
 # Production bundles: minified, no source maps
 RUN NODE_ENV=production npm run build
 
-FROM node:${NODE_VERSION}-alpine
+FROM ${NODE_IMAGE}
 # Runs as the fixed non-root UID 10001 (same as the API containers), never as node (uid 1000, often a real
 # host account). /app stays root-owned, so the app can't change its own code. First, so the layer stays cached.
 RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
@@ -27,4 +29,6 @@ ARG VERSION=dev
 LABEL version=$VERSION
 USER 10001:10001
 EXPOSE 3000
+# Shown by `docker ps` (healthy / unhealthy) and read by monitoring; Docker itself doesn't restart an unhealthy container
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -q -T 3 -O /dev/null "http://127.0.0.1:${PORT:-3000}/healthz"
 CMD ["node", "dist/server/server.js"]

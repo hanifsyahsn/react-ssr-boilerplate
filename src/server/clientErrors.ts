@@ -1,7 +1,7 @@
 import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response } from "express";
 import { APP_VERSION } from "../version";
-import { log, perMinute } from "./log";
+import { MAX_REPORTS_LOGGED_PER_VISITOR, log, perMinute, visitorOf } from "./log";
 import { requestIdOf } from "./requestId";
 
 // AD-43: an error in a visitor's browser ends up in our own server log. The page's inline script sends it here
@@ -51,8 +51,10 @@ export function redact(value: unknown, maxLength: number): string | undefined {
 
 /** `POST /client-errors`: one log line per report, then 204. A body that isn't a report gets an empty 4xx, no line. */
 export function registerClientErrors(app: Express): void {
-    const mayLog = perMinute(MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE, () =>
-        log("WARN", "[client] too many reports, the rest of this minute is not logged")
+    const mayLog = perMinute(
+        MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE,
+        () => log("WARN", "[client] too many reports, not all of this minute are logged"),
+        MAX_REPORTS_LOGGED_PER_VISITOR
     );
 
     const refuse: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -71,7 +73,7 @@ export function registerClientErrors(app: Express): void {
                 res.status(400).end();
                 return;
             }
-            if (mayLog()) {
+            if (mayLog(visitorOf(req))) {
                 log("ERROR", "[client] error", {
                     request_id: requestIdOf(req),
                     kind: redact(report.kind, 20),
