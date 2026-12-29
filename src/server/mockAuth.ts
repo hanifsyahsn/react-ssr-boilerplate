@@ -4,7 +4,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE } from "../service/session";
 import type { DeviceSessionAttributes, LoginChallengeAttributes, User, UserAttributes } from "../types/auth";
 import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi";
 
-// Dummy backend for running the boilerplate without the real API
+// Dummy backend for running the app without the real API
 // (MOCK_AUTH=true). It follows the backend's session contract (cookie names
 // and paths, cookie lifetime, 401 codes, JSON:API bodies, the two-step login
 // with an email code: always MOCK_LOGIN_CODE, the password reset and email

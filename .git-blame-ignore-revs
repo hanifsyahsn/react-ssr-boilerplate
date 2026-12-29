@@ -1,0 +1,4 @@
+# Commits that changed only how the code is laid out: `git blame` skips them (GitHub by itself, locally once
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+# 1.0.52: the formatter, first run
+8f8b8c417b4f1075160c64f8219659b8c1e79651

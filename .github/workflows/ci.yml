@@ -1,7 +1,7 @@
 name: CI
 
 # AD-04: every push and pull request must pass all of these jobs; a red one blocks the merge.
-# Each step is a script of this repo, so another CI server runs the same checks (.claude/rules/ci.md).
+# Each step is a script of this repo, so another CI server runs the same checks.
 on:
   push:
   pull_request:
@@ -80,3 +80,17 @@ jobs:
           fetch-depth: 0 # the whole history
           persist-credentials: false
       - run: npm run check:secrets
+
+  # A new repo made from this one (npm run new-repo) passes its own checks and builds.
+  new-repo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # AD-36: the same major as the Dockerfile
+          cache: npm
+      - run: npm run check:new-repo

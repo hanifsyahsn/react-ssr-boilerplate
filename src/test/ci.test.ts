@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
@@ -51,6 +53,7 @@ describe("what CI checks", () => {
         ["e2e", ["test:e2e"]],
         ["image", ["check:image"]],
         ["secrets", ["check:secrets"]],
+        ["new-repo", ["check:new-repo"]],
     ])("the job %s runs %j, each a script of this repo, and a failure is never waved through", (name, scripts) => {
         const run = [...jobs[name].matchAll(/^ {6}- run: npm run (\S+)$/gm)].map((match) => match[1]);
         expect(run).toEqual(scripts);
@@ -82,8 +85,44 @@ describe("what CI checks", () => {
         expect(script).toMatch(/^IMAGE=\S+@sha256:[0-9a-f]{64}$/m);
     });
 
+    // With a `docker` that only says what gitleaks would. Not on Windows, where `bash` may be another system's.
+    describe.skipIf(process.platform === "win32")("the search for secrets", () => {
+        function search({ says, code, shallow = false }: { says: string; code: number; shallow?: boolean }) {
+            const bin = mkdtempSync(path.join(tmpdir(), "fake-docker-"));
+            try {
+                const program = (name: string, lines: string) =>
+                    writeFileSync(path.join(bin, name), `#!/bin/sh\n${lines}\n`, { mode: 0o755 });
+                program("docker", `printf '${says}\\n'\nexit ${code}`);
+                program("git", `echo ${shallow}`);
+                return spawnSync("bash", [path.join(root, "scripts/check-secrets.sh")], {
+                    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+                    encoding: "utf8",
+                });
+            } finally {
+                rmSync(bin, { recursive: true });
+            }
+        }
+
+        it.each([
+            ["83 commits scanned.\\nno leaks found", 0, 0],
+            ["1 commits scanned.\\nno leaks found", 0, 0],
+            ["fatal: not a git repository\\n0 commits scanned.\\nno leaks found", 0, 2],
+            ["no leaks found", 0, 2],
+            ["83 commits scanned.\\nleaks found: 1", 1, 1],
+            ["Cannot connect to the Docker daemon", 125, 125],
+        ])("passes only when it has read commits: %j, exit %i -> %i", (says, code, expected) => {
+            const { status, stdout } = search({ says, code });
+            expect(status).toBe(expected);
+            expect(stdout).toContain(says.split("\\n")[0]);
+        });
+
+        it("refuses a repo with only part of its history", () => {
+            expect(search({ says: "1 commits scanned.", code: 0, shallow: true }).status).toBe(2);
+        });
+    });
+
     it("the scripts it calls are there", () => {
-        for (const name of ["check:image", "check:secrets"] as const) {
+        for (const name of ["check:image", "check:secrets", "check:new-repo"] as const) {
             const file = pkg.scripts[name].replace(/^bash /, "");
             expect(existsSync(path.join(root, file)), file).toBe(true);
         }

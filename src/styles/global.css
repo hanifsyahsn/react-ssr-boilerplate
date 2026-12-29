@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "./variables.css";
 
-/* Fonts (fonts.md, AD-35): UI text in a system stack; codes in JetBrains Mono, our own file, through the font-mono
+/* Fonts (AD-35): UI text in a system stack; codes in JetBrains Mono, our own file, through the font-mono
    utility. A browser downloads it only on a page that shows such text. */
 @theme {
     --font-sans: "Segoe UI", Arial, Helvetica, sans-serif;
@@ -60,7 +60,7 @@ body {
     }
 }
 
-/* Headings and links (form-look.md): the reset makes them plain text too. Both take the colour of the text around them, so
+/* Headings and links: the reset makes them plain text too. Both take the colour of the text around them, so
    they can be read on any background; a link is told by its line, not by a colour. */
 @layer base {
     h1,
@@ -114,7 +114,7 @@ body {
     }
 }
 
-/* Fields and buttons (form-look.md). Tailwind's reset takes away the look the browser gives them, so this gives every one
+/* Fields and buttons. Tailwind's reset takes away the look the browser gives them, so this gives every one
    a plain look, also on a page that styles nothing. In a layer: a page's own CSS and any utility win from it. `:where`
    keeps the first rule as weak as a bare `input`, or it would win from the ones for an error and for what is off. */
 @layer base {
@@ -197,7 +197,7 @@ body {
     position: absolute;
     top: 0;
     left: 0;
-    z-index: 30; /* under a menu and a dialog (layers.md) */
+    z-index: 30; /* under a menu and a dialog (AD-34) */
     padding: 8px 16px;
     background: var(--white);
     color: var(--deep-teal);

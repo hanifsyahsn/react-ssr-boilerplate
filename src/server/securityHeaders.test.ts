@@ -87,7 +87,7 @@ describe("security headers (AD-27)", () => {
     });
 
     it("are on an expired-session page navigation that is sent to resume (302)", async () => {
-        const res = await request(testApp()).get("/about").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
+        const res = await request(testApp()).get("/").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
 
         expect(res.status).toBe(302);
         expect(res.headers.location).toMatch(/^\/api\/auth\/resume/);
@@ -144,7 +144,7 @@ describe("security headers (AD-27)", () => {
     });
 
     it("keep an answer Express gives by itself (POST to a page) unframeable, with the other headers on", async () => {
-        const res = await request(testApp()).post("/about");
+        const res = await request(testApp()).post("/");
 
         expect(res.status).toBe(404);
         // Express's fallback replaces the CSP with its own `default-src 'none'` (pinned here so

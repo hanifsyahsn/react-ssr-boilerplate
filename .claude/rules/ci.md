@@ -12,18 +12,19 @@ paths:
 
 | Job | Script | What it catches |
 |---|---|---|
-| `check` | `lint`, `typecheck`, `test:coverage`, `build` | the code (`npm run check` is the first three) |
+| `check` | `lint`, `format:check`, `typecheck`, `test:coverage`, `build` | the code (`npm run check` is the first four) |
 | `e2e` | `test:e2e` | the production build in real browsers (`e2e.md`) |
 | `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
-| `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history |
+| `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
+| `new-repo` | `check:new-repo` | a new repo made from this one that would not install, pass its checks or build (`new-repo.md`; only here, a derived repo has no such job) |
 | `audit` (`audit.yml`) | `audit:prod`, `audit:node` | a known hole in a package or in the Node of the Docker image (`build.md`), also weekly |
 
 **The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`, `development` and `production`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
 
 **Which branches are locked:** `master` here, which is never deployed. A repo that deploys locks **both** `development` and `production`: production is what users get, and a red development would only be noticed at the release. The release commit and the merge back into `development` (`versioning.md`) go through a branch with a green CI too.
 
-**Blocking a merge is a setting of the Git server, not of these files** (check first that the server can do it). On GitHub: Settings → Branches → rule for `master`, "Require status checks to pass": `check`, `e2e`, `image`, `secrets`, `audit`, and "Do not allow bypassing". Work then goes to a branch first; once its commit is green, it can be merged.
+**Blocking a merge is a setting of the Git server, not of these files** (check first that the server can do it). On GitHub: Settings → Branches → rule for `master`, "Require status checks to pass": `check`, `e2e`, `image`, `secrets`, `audit`, `new-repo`, and "Do not allow bypassing". Work then goes to a branch first; once its commit is green, it can be merged.
 
-**When `secrets` fails:** a real secret in a public repo is known from the moment it was pushed. Revoke or change it first; removing it from the code changes nothing. A false alarm (test data) goes into `.gitleaksignore` with its fingerprint from the output and a comment that says what it is. Never ignore a whole file or folder.
+**When `secrets` fails:** a real secret in a public repo is known from the moment it was pushed. Revoke or change it first; removing it from the code changes nothing. A false alarm (test data) gets a comment on its own line, `gitleaks:allow` and what it is, so a repo made from this one has no false alarm either; one in an old commit goes into `.gitleaksignore` with its fingerprint from the output. Never ignore a whole file or folder.
 
 **Decided against, for now:** an image scan (its findings are mostly in Alpine and npm's own files, fixed by moving to the newest base image, which `audit:node` asks for when Node itself has a hole); CodeQL / Semgrep (one runs only on GitHub, both mostly repeat what Biome, the CSP and the reviews cover); running the browser tests on a schedule (every version in them is pinned, so nothing changes by itself); a bot for updates (they are taken by hand, `build.md`).

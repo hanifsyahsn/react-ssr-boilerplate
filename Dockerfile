@@ -3,7 +3,7 @@
 
 # AD-36: a supported Node LTS, the same major in CI (.github/workflows/ci.yml) and package.json (engines, @types/node).
 # One exact image, so a server builds on what CI has tested. `npm run audit:node` fails once a newer release fixes a
-# security hole; how to move on: .claude/rules/build.md, "Node version"
+# security hole; how to move on: AD-36
 ARG NODE_IMAGE=node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 FROM ${NODE_IMAGE} AS builder

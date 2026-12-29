@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.53 · 2026-12-30 · development · AD-04
+
+**One command makes a new app from this repo, and CI proves it works**
+
+- `npm run new-repo -- ../my-app --title "My App"`: a repo with its own name, version 0.0.1 and a fresh history, without the About demo page. Before, this was a long list of steps done by hand. Everything is staged, nothing is committed.
+- A new CI job, `new-repo`, makes such a repo on every push and runs its install, every check, the build and the search for secrets. Its first runs found a test that failed at version 0.0.1 and three made-up test values that would have turned every new repo's CI red.
+- **The search for secrets could pass without looking:** when gitleaks can't read the history it still says "no leaks found". Now that fails.
+- The app's tests no longer use the demo page or the literal app name, so removing the page breaks none of them. Comments name a decision (AD-xx), not a rule file.
+- Tests: 29 for the script and the search for secrets; each of 11 rules of the script was broken once to see its test fail. On a repo made this way 1,537 unit tests and all 78 browser tests in Chromium passed.
+- Review (AD-23, Neon medium): round 1 found nothing in normal use, 6 small remarks, all taken; one was a test that could not fail.
+
+---
+
 ## 1.0.52 · 2026-12-30 · development
 
 **One way to write code, checked by CI**

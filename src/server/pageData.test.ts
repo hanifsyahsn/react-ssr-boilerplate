@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SITE_NAME } from "../pageTitle";
 import { TEST_USER } from "../test/render";
 import { VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 import { MAX_FAILURES_LOGGED_PER_MINUTE, logAsJson } from "./log";
@@ -71,6 +72,18 @@ describe("a page that loads its data on the server", () => {
         expect(res.status).toBe(200);
         expect(res.text).toContain("<h1>Note 7</h1>");
         expect(preloadedState(res.text).data.pageData).toEqual({ "note:7": { title: "Note 7" } });
+    });
+
+    it("can't be broken out of by the data: `<` in the inlined state is escaped", async () => {
+        const evil = "</script><script>alert(1)</script>";
+        const app = await appWith((_req, res) => {
+            res.json({ data: { type: "notes", id: "7", attributes: { title: evil } } });
+        });
+        const res = await request(app).get("/notes/7");
+        const stateScript = res.text.match(/window\.__PRELOADED_STATE__ = (.*);/)![1];
+        expect(stateScript).not.toContain("</script>");
+        expect(preloadedState(res.text).data.pageData["note:7"]).toEqual({ title: evil });
+        expect(res.text).not.toContain("<script>alert(1)");
     });
 
     it("goes out for an address that starts with several slashes, too", async () => {
@@ -150,7 +163,7 @@ describe("a record that doesn't exist", () => {
         ).get("/notes/9");
         expect(res.status).toBe(404);
         expect(res.text).toContain("<h1>404 - Page Not Found</h1>");
-        expect(res.text).toContain("<title>Page not found · SSR Boilerplate</title>");
+        expect(res.text).toContain(`<title>Page not found · ${SITE_NAME}</title>`);
         expect(preloadedState(res.text).data.missingPage).toBe("/notes/9");
         expect(error).not.toHaveBeenCalled();
     });

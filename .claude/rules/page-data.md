@@ -39,4 +39,4 @@ Note.fetchData = async ({ params, api, keep }) => {
 - When one call fails or the time is up, the page's other calls are ended too.
 - Logout and an ended session forget `pageData` and `missingPage`; what a public page already shows of the user is the page's: pass the key `null` for a guest (AD-33).
 
-Tests: `src/server/pageData.test.ts` (against a fake backend), `src/hooks/usePageData.test.tsx` (whole app in jsdom), `src/client/index.test.tsx` (hydration without a second request).
+Tests: `src/server/pageData.test.ts` (against a fake backend), `src/hooks/usePageData.test.tsx` (whole app in jsdom), `src/client/pageData.test.tsx` (hydration without a second request).

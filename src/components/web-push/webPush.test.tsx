@@ -24,7 +24,7 @@ import type { DataState } from "../../store";
 // Integration: App (card, devices page) -> provider -> webPush.ts -> a fake browser and a fake backend.
 setupMswServer();
 
-const OTHER_KEY = "BHgQ1Yh0c3Sg4m5cJb1F0y0n2mV8g0Zr9l6eW3n1k2o4Xq7uT8vB5aC6dE9fH0iJ1kL2mN3oP4qR5sT6uV7wX8yZ";
+const OTHER_KEY = "BHgQ1Yh0c3Sg4m5cJb1F0y0n2mV8g0Zr9l6eW3n1k2o4Xq7uT8vB5aC6dE9fH0iJ1kL2mN3oP4qR5sT6uV7wX8yZ"; // made up; gitleaks:allow
 const OTHER_USER = { ...TEST_USER, id: "2", name: "Other User" };
 
 /** The backend's side: what it was asked to save and delete. */

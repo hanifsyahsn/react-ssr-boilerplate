@@ -32,29 +32,29 @@ function cookieHeader(res: request.Response): string {
 describe("a page navigation with an expired access token (mock session endpoints)", () => {
     it("is sent to the server-side resume with the page it came from, instead of rendering a loader", async () => {
         const res = await request(testApp())
-            .get("/about?tab=2")
+            .get("/account/password?tab=2")
             .set("Accept", "text/html")
             .set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/api/auth/resume?next=%2Fabout%3Ftab%3D2");
+        expect(res.headers.location).toBe("/api/auth/resume?next=%2Faccount%2Fpassword%3Ftab%3D2");
         expect(res.headers["cache-control"]).toBe("no-store");
     });
 
     it("comes back already signed in: resume refreshes, sets fresh cookies and returns to the page, which renders the user", async () => {
         const app = testApp();
         const resumed = await request(app)
-            .get("/api/auth/resume?next=%2Fabout%3Ftab%3D2")
+            .get("/api/auth/resume?next=%2Faccount%2Fpassword%3Ftab%3D2")
             .set("Cookie", `${EXPIRED_ACCESS}; ${VALID_REFRESH}`);
 
         expect(resumed.status).toBe(302);
-        expect(resumed.headers.location).toBe("/about?tab=2");
+        expect(resumed.headers.location).toBe("/account/password?tab=2");
         const cookies = setCookies(resumed);
         expect(cookies["app-access-token"]).toMatch(/Max-Age=604800/); // the session slides: a fresh 7 days
         expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth/);
         expect(cookies["app-resumed"]).toMatch(/Max-Age=15;.*HttpOnly/);
 
         const page = await request(app)
-            .get("/about?tab=2")
+            .get("/account/password?tab=2")
             .set("Accept", "text/html")
             .set("Cookie", cookieHeader(resumed));
         expect(page.status).toBe(200);
@@ -82,13 +82,16 @@ describe("a page navigation with an expired access token (mock session endpoints
     it("resumes again for a token that expires soon after a successful resume (the marker doesn't linger)", async () => {
         const app = testApp();
         const signedIn = await request(app)
-            .get("/about")
+            .get("/")
             .set("Accept", "text/html")
             .set("Cookie", `${VALID_ACCESS}; ${RESUMED}`);
         expect(setCookies(signedIn)["app-resumed"]).toMatch(/Expires=Thu, 01 Jan 1970/);
 
-        const later = await request(app).get("/about").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
-        expect(later.headers.location).toBe("/api/auth/resume?next=%2Fabout");
+        const later = await request(app)
+            .get("/account/password")
+            .set("Accept", "text/html")
+            .set("Cookie", EXPIRED_ACCESS);
+        expect(later.headers.location).toBe("/api/auth/resume?next=%2Faccount%2Fpassword");
     });
 
     it("rotates a refresh cookie that is SameSite=Lax: the condition that makes a GET that refreshes safe (no cross-site image or iframe can trigger it)", async () => {
@@ -108,15 +111,17 @@ describe("a page navigation with an expired access token (mock session endpoints
     });
 
     it("goes to login with both cookies cleared when the refresh token is gone (the session can't come back)", async () => {
-        const res = await request(testApp()).get("/api/auth/resume?next=%2Fabout").set("Cookie", EXPIRED_ACCESS);
+        const res = await request(testApp())
+            .get("/api/auth/resume?next=%2Faccount%2Fpassword")
+            .set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/auth/login?next=%2Fabout");
+        expect(res.headers.location).toBe("/auth/login?next=%2Faccount%2Fpassword");
         expect(setCookies(res)["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
     });
 
     it("renders CHECKING instead of redirecting again when even the new token is rejected (never a redirect loop)", async () => {
         const res = await request(testApp())
-            .get("/about")
+            .get("/")
             .set("Accept", "text/html")
             .set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
         expect(res.status).toBe(200);
@@ -133,8 +138,8 @@ describe("a page navigation with an expired access token (mock session endpoints
     });
 
     it("does not resume a guest (no access cookie) or a signed-in user", async () => {
-        const guest = await request(testApp()).get("/about").set("Accept", "text/html");
-        const user = await request(testApp()).get("/about").set("Accept", "text/html").set("Cookie", VALID_ACCESS);
+        const guest = await request(testApp()).get("/").set("Accept", "text/html");
+        const user = await request(testApp()).get("/").set("Accept", "text/html").set("Cookie", VALID_ACCESS);
         expect(guest.status).toBe(200);
         expect(user.status).toBe(200);
     });
@@ -412,7 +417,7 @@ describe("the login page's reason notice", () => {
     it.each([
         ["an unknown reason", "/auth/login?reason=session_expired"],
         ["text someone typed into the link", "/auth/login?reason=Call%20us%20now"],
-        ["the reason on another page", "/about?reason=account_inactive"],
+        ["the reason on another page", "/?reason=account_inactive"],
         ["a repeated reason", "/auth/login?reason=account_inactive&reason=account_inactive"],
     ])("shows nothing for %s (only fixed texts, never words from the URL)", async (_case, url) => {
         const res = await request(testApp()).get(url);

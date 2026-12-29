@@ -54,14 +54,15 @@ With a real backend, leave `MOCK_AUTH` out and set `API_BASE_URL`: every allowed
 | `e2e/` | tests in real browsers |
 | `public/` | icons and the web app manifest, placeholders to replace |
 
-**Add a page:** a component with a default export in `src/pages/<name>/`, a `lazyPage` line and an entry in `src/routes.ts`, and a test. A page that needs data in its first HTML has a static `fetchData(store)`; `src/pages/about/About.tsx` is the example.
+**Add a page:** a component with a default export in `src/pages/<name>/`, a `lazyPage` line and an entry in `src/routes.ts`, and a test. A page that needs data in its first HTML has a static `fetchData`; `Note` in `src/test/fixtureRoutes.tsx` is a complete example.
 
 ## Start your own app from it
 
-1. Copy the files (a fresh history is easier to read than this one) and change the name in `package.json`, the page title in `src/server/render.tsx`, and the icons and names in `public/`.
-2. Remove the About page: it calls a public demo API from your server.
-3. Point `API_BASE_URL` at your backend and leave the mock off.
-4. Go through the full checklist in [`.claude/rules/new-repo.md`](.claude/rules/new-repo.md).
+```bash
+npm run new-repo -- ../my-app --title "My App"
+```
+
+This makes a repo in `../my-app` with its own name and a fresh history, without the About demo page, which calls a public demo API from your server. Everything is staged, nothing is committed. What is left is yours: the icons in `public/` and `API_BASE_URL` in `.env`.
 
 **Deploy:** `./build.sh && ./deploy.sh` on a server with Docker, behind nginx. Settings per server are in `.env`; the files stay the same everywhere. Details: [`docker-deploy.md`](.claude/rules/docker-deploy.md).
 

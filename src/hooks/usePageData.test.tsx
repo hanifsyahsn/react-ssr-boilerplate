@@ -1,3 +1,4 @@
+import { SITE_NAME } from "../pageTitle";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -126,7 +127,7 @@ describe("a record that doesn't exist, opened inside the app", () => {
         renderWithProviders(<App />, { store: fromServer(), route: "/notes/7" });
         await click("link", "Note 8");
         expect(await heading("404 - Page Not Found")).toHaveFocus();
-        expect(document.title).toBe("Page not found · SSR Boilerplate");
+        expect(document.title).toBe(`Page not found · ${SITE_NAME}`);
     });
 
     it("lets the visitor go on to another page, and asks again when they come back", async () => {
@@ -135,7 +136,7 @@ describe("a record that doesn't exist, opened inside the app", () => {
         await heading("404 - Page Not Found");
         await click("link", "Home");
         expect(await screen.findByText("start page")).toBeInTheDocument();
-        expect(document.title).toBe("SSR Boilerplate");
+        expect(document.title).toBe(SITE_NAME);
         await click("button", "Back");
         await waitFor(() => expect(asked).toEqual(["8", "8"]));
         await heading("404 - Page Not Found");
@@ -149,7 +150,7 @@ describe("a record that doesn't exist, opened inside the app", () => {
         expect(await heading("404 - Page Not Found")).toHaveFocus();
         await click("button", "Back");
         expect(await heading("Note 7 from the browser")).toBeInTheDocument();
-        expect(document.title).toBe("Notes · SSR Boilerplate");
+        expect(document.title).toBe(`Notes · ${SITE_NAME}`);
         await click("link", "Query 8"); // it may exist by now, so it is asked for again
         await waitFor(() => expect(asked.filter((id) => id === "8")).toHaveLength(2));
     });

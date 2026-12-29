@@ -17,6 +17,7 @@ npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
 npm run test:e2e      # production build + tests in Chromium and WebKit (AD-42); own CI job, not in check
 npm run audit:prod    # dependency audit (AD-38), audit:node: a hole in the image's Node (AD-36). Own CI workflow, also weekly; need the network, so not in check
 npm run check:image   # Docker image built, deployed and checked on the mock; check:secrets: no secret in any commit (ci.md). Own CI jobs, need Docker
+npm run new-repo -- ../my-app --title "My App"   # new repo from this one (new-repo.md); check:new-repo proves it works, own CI job
 npm run dev           # webpack watches client+server, runs dist/server/server.js and starts it again on change (build.md)
 npm run build         # webpack client + server bundles into dist/
 npm start             # production server (run build first)
@@ -56,7 +57,7 @@ npm start             # production server (run build first)
 | `versioning.md` | `package.json`, `LOGBOOK.md`, `src/version.ts`, `webpack.*.js`, `vitest.config.mts` | AD-13: version source, footer, commit titles, LOGBOOK, patch only here, release flow in deploying repos |
 | `fonts.md` | `src/**/*.{css,tsx}`, `src/server/render.tsx`, `src/assets/**`, `webpack.*.js` | AD-35 (optional default): UI text in a system stack (`--font-sans`), codes in JetBrains Mono (`font-mono`), self-hosted + hashed + SHA-checked, never from a font CDN |
 | `css-older-browsers.md` | `src/**/*.css`, `postcss.config.js` | AD-14 (boilerplate since 1.0.12): PostCSS flattens nesting + media ranges; newer units (`dvh`, `cqi`...) need a hand-written fallback; tests check every stylesheet |
-| `new-repo.md` | `package.json`, `LOGBOOK.md`, `.gitignore`, `CLAUDE.md`, rules | checklist for creating a new repo from the boilerplate: questions, copy, renames, dropping the About page, docs / rules, env, verify |
+| `new-repo.md` | `scripts/new-repo.js`, `scripts/check-new-repo.sh`, `src/test/newRepo.test.ts` | creating a new repo from this one: the command, what to ask first, what it leaves, what keeps it working |
 | `icons.md` | `public/**`, `webpack.public.js`, `src/server/render.tsx` | favicon, app icons, web app manifest: placeholders to replace, sizes, what installing changes |
 | `form-look.md` | `src/**/*.css`, `src/pages/**`, `src/components/**` | the plain look every field, button, link and heading gets, why it stands in a layer, contrast and size limits, porting |
 | `page-shell.md` | `src/pages/App.tsx`, `src/pageTitle.ts`, `src/routes.ts`, `src/components/page-change/**` | title per page, `<main>`, skip link, what a page change inside the app does (title, scroll, focus) |

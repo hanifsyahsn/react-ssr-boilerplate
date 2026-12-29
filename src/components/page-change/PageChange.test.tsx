@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../pages/App";
+import { SITE_NAME } from "../../pageTitle";
 import { loadAllPages } from "../../test/pages";
 import { renderWithProviders } from "../../test/render";
 import { Dialog } from "../layers";
@@ -11,10 +12,6 @@ import { MAIN_ID, PageChange } from "./index";
 
 beforeAll(loadAllPages);
 beforeEach(() => {
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: "todo" }) }))
-    );
     vi.mocked(window.scrollTo).mockClear();
     document.title = "title from the server";
 });
@@ -34,10 +31,10 @@ const click = (role: string, name: string) => userEvent.click(screen.getByRole(r
 describe("going to another page inside the app", () => {
     it("gives the tab the new page's title and puts the focus on its heading, at the top of the page", async () => {
         renderWithProviders(<App />);
-        await click("link", "About");
-        const heading = await screen.findByRole("heading", { level: 1, name: "About Page" });
+        await click("link", "Login");
+        const heading = await screen.findByRole("heading", { level: 1, name: "Login" });
         expect(heading).toHaveFocus();
-        expect(document.title).toBe("About · SSR Boilerplate");
+        expect(document.title).toBe(`Login · ${SITE_NAME}`);
         expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
     });
 
@@ -59,7 +56,7 @@ describe("going to another page inside the app", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Login" })).toHaveFocus();
         await click("button", "Back");
         expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toHaveFocus();
-        expect(document.title).toBe("SSR Boilerplate");
+        expect(document.title).toBe(SITE_NAME);
         expect(window.scrollTo).toHaveBeenCalledTimes(1);
     });
 
@@ -72,7 +69,7 @@ describe("going to another page inside the app", () => {
         );
         await click("link", "Devices");
         expect(await screen.findByRole("heading", { level: 1, name: "Login" })).toHaveFocus();
-        expect(document.title).toBe("Login · SSR Boilerplate");
+        expect(document.title).toBe(`Login · ${SITE_NAME}`);
     });
 
     it("moves on from <main> too, where the skip link or a page without a heading had left the focus", async () => {
@@ -90,15 +87,15 @@ describe("going to another page inside the app", () => {
             </>
         );
         await click("link", "Old link");
-        await waitFor(() => expect(document.title).toBe("Page not found · SSR Boilerplate"));
+        await waitFor(() => expect(document.title).toBe(`Page not found · ${SITE_NAME}`));
     });
 
     it("marks the current page in the navigation", async () => {
         renderWithProviders(<App />);
         expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-        await click("link", "About");
+        await click("link", "Login");
         await waitFor(() =>
-            expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page")
+            expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("aria-current", "page")
         );
         expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
     });

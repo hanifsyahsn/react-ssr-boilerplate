@@ -220,7 +220,7 @@ describe("Login page: the email code step (AD-26)", () => {
         await user.click(screen.getByRole("button", { name: "Verify" }));
     }
 
-    it("shows the sign-in code in the monospace font (fonts.md: font-mono)", async () => {
+    it("shows the sign-in code in the monospace font (AD-35: font-mono)", async () => {
         await toCodeStep();
 
         expect(screen.getByLabelText("Sign-in code")).toHaveClass("font-mono");

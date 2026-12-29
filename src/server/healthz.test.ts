@@ -10,7 +10,7 @@ import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 
 // AD-18: GET /healthz says only that the Node process answers, and which version it runs (AD-13).
 
-/** The backend's /healthz shape (Go boilerplate API.md "Health"), with this app's package.json version. */
+/** The backend's /healthz shape ("Health" in its API document), with this app's package.json version. */
 const UP = { jsonapi: { version: "1.1" }, meta: { status: "up", version: pkg.version }, links: { self: "/healthz" } };
 
 /** The text deploy.sh waits for: its HEALTHY_META line, unquoted, with $VERSION filled in like bash does. */

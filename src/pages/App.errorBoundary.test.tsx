@@ -35,9 +35,9 @@ describe("App with a page that crashes (AD-28)", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         const { location } = renderWithProviders(<App />, { route: "/crash" });
 
-        await userEvent.setup().click(screen.getByRole("link", { name: "About" }));
+        await userEvent.setup().click(screen.getByRole("link", { name: "Login" }));
 
-        expect(location()).toBe("/about");
+        expect(location()).toBe("/auth/login");
         expect(screen.queryByRole("heading", { name: ERROR_TITLE })).not.toBeInTheDocument();
         expect(screen.getByText("fallback")).toBeInTheDocument();
     });

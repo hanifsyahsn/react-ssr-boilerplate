@@ -1,49 +1,20 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createStore, pageDataKept, pageMissing, setAuthUnauthenticated, setAuthUser } from "../store";
+import { createStore, setAuthUnauthenticated } from "../store";
 import { meResponse } from "../test/mswServer";
 import { renderAppHtml } from "../server/render";
+import { bootClient, removePage, serverRender } from "../test/hydrate";
 import { loadAllPages } from "../test/pages";
 import { AuthEnums } from "../enums/auth";
 import { TEST_USER } from "../test/render";
 import { http } from "msw";
 import { API, apiError, server, setupMswServer } from "../test/mswServer";
-import type { RouteContext } from "../types/routing";
 import { EARLY_INPUT_SCRIPT } from "../server/boot";
 
 // Integration: HTML rendered by the server tree is hydrated by the real client
 // entry. Catches the two trees drifting apart (hydration mismatch).
 setupMswServer();
-
-/**
- * Puts server-rendered HTML + preloaded state into the page, like the HTML shell does.
- * The session is resolved like the server does: logged in, a guest, or "checking".
- */
-function serverRender(
-    url: string,
-    session: boolean | "checking" = false,
-    pageData: Record<string, unknown> = {},
-    missing?: string
-) {
-    const store = createStore(); // starts CHECKING
-    if (session === true) store.dispatch(setAuthUser({ user: TEST_USER }));
-    if (session === false) store.dispatch(setAuthUnauthenticated());
-    for (const [key, data] of Object.entries(pageData)) store.dispatch(pageDataKept({ address: url, key, data }));
-    if (missing) store.dispatch(pageMissing({ address: missing }));
-    const context: RouteContext = {};
-    document.body.innerHTML = `<div id="server-loader"></div><div id="root">${renderAppHtml(url, store, context)}</div>`;
-    window.__PRELOADED_STATE__ = store.getState();
-    window.history.pushState({}, "", url);
-}
-
-async function bootClient() {
-    await act(async () => {
-        await (await import("./index")).started;
-    });
-    const { storeRef } = await import("../store/storeRef");
-    return storeRef!;
-}
 
 describe("client entry (hydration)", () => {
     let consoleError: ReturnType<typeof vi.spyOn>;
@@ -57,13 +28,7 @@ describe("client entry (hydration)", () => {
         // The HTML shell's inline <head> script; its listeners stay on the document like in a browser.
         new Function(EARLY_INPUT_SCRIPT)();
     });
-    afterEach(() => {
-        document.body.innerHTML = "";
-        delete window.__PRELOADED_STATE__;
-        delete window.__APP_CONFIG__;
-        delete window.__reactListening;
-        delete window.__earlyTap;
-    });
+    afterEach(removePage);
 
     it.each([
         ["/", false],
@@ -116,54 +81,6 @@ describe("client entry (hydration)", () => {
         expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual(
             []
         );
-    });
-
-    /** Boots the client over the server's HTML and returns what React had to complain about. */
-    async function hydrationProblems() {
-        const reported: unknown[] = [];
-        const onError = (e: ErrorEvent) => reported.push(e.error ?? e.message);
-        window.addEventListener("error", onError);
-        try {
-            await bootClient();
-        } finally {
-            window.removeEventListener("error", onError);
-        }
-        return [
-            ...reported,
-            ...consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" "))),
-        ];
-    }
-
-    it("hydrates a page with the data the server loaded: the same nodes, and no second request for it", async () => {
-        const fetchMock = vi.fn(() => new Promise(() => {}));
-        vi.stubGlobal("fetch", fetchMock);
-        serverRender("/about", false, { about: { title: "loaded on the server" } });
-        const title = screen.getByText("loaded on the server");
-        expect(await hydrationProblems()).toEqual([]);
-        expect(title.isConnected).toBe(true);
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("hydrates a page the server could not get the data for, and loads it then", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async () => ({ ok: true, json: async () => ({ title: "loaded in the browser" }) }))
-        );
-        serverRender("/about");
-        const heading = screen.getByRole("heading", { level: 1 });
-        expect(await hydrationProblems()).toEqual([]);
-        expect(heading.isConnected).toBe(true);
-        expect(await screen.findByText("loaded in the browser")).toBeInTheDocument();
-    });
-
-    it("hydrates 'Page not found' of a page whose record doesn't exist, and doesn't ask for it again", async () => {
-        const fetchMock = vi.fn(() => new Promise(() => {}));
-        vi.stubGlobal("fetch", fetchMock);
-        serverRender("/about?id=9", false, {}, "/about?id=9");
-        const heading = screen.getByRole("heading", { level: 1, name: "404 - Page Not Found" });
-        expect(await hydrationProblems()).toEqual([]);
-        expect(heading.isConnected).toBe(true);
-        expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("seeds the client store from window.__PRELOADED_STATE__ instead of refetching", async () => {

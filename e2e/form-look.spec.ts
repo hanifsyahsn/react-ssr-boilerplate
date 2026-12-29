@@ -3,7 +3,7 @@ import { errorPageHtml } from "../src/server/errorPage";
 import { liveReloadClientScript } from "../src/server/liveReload";
 import { expect, open, signIn, submitPassword, test } from "./fixtures";
 
-// Fields and buttons look like fields and buttons (form-look.md). Tailwind's reset takes the browser's own look away and
+// Fields and buttons look like fields and buttons. Tailwind's reset takes the browser's own look away and
 // axe doesn't notice that a box can't be seen, so this measures it: WCAG 1.4.11 asks for 3:1 against what is around it.
 
 test.use({ viewport: { width: 360, height: 700 } });

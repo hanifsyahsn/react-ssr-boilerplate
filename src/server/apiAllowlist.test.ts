@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { apiAllowlist } from "./apiAllowlist";
 
 // The matcher a derived repo relies on when it adds its own entries (AD-17).
-// The proxy wiring and the boilerplate's own list are tested in app.test.ts.
+// The proxy wiring and the app's own list are tested in app.test.ts.
 const allowed = apiAllowlist([
     { method: "GET", path: "/api/notes" },
     { method: "GET", path: "/api/notes/:id" },

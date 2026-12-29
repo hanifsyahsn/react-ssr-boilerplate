@@ -1,3 +1,4 @@
+import { SITE_NAME } from "../src/pageTitle";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, open, signIn, submitPassword, test } from "./fixtures";
@@ -86,11 +87,11 @@ test("a page change moves title, focus and scroll position like a page load, and
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
     await page.getByRole("link", { name: "Login" }).evaluate((link: HTMLElement) => link.click());
     await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeFocused();
-    await expect(page).toHaveTitle("Login · SSR Boilerplate");
+    await expect(page).toHaveTitle(`Login · ${SITE_NAME}`);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
-    await expect(page).toHaveTitle("SSR Boilerplate");
+    await expect(page).toHaveTitle(SITE_NAME);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(500);
 });

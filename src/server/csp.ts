@@ -18,7 +18,7 @@ const MAX_FIELD_LENGTH = 200;
 
 /**
  * Other origins the browser may call, taken from the code that calls them so an entry can't outlive it. Only the
- * About demo page's today (a new repo drops both, new-repo.md); the backend is same-origin, behind `/api`.
+ * About demo page's today; the backend is same-origin, behind `/api`.
  */
 const CONNECT_ORIGINS = [new URL(ABOUT_URL).origin];
 

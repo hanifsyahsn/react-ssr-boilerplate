@@ -448,7 +448,7 @@ describe("mock POST /api/auth/password-resets (set a new password)", () => {
         const token = await mock.requestLink();
         await mock.reset(token, "N3w-Passw0rd");
 
-        const again = await mock.reset(token, "An0ther-Passw0rd");
+        const again = await mock.reset(token, "An0ther-Passw0rd"); // made up; gitleaks:allow
 
         expect(again.status).toBe(422);
         expect(again.body.errors[0]).toMatchObject({
@@ -742,7 +742,7 @@ describe("mock POST /api/auth/password-changes (change password)", () => {
     it("the right current password refills the budget of wrong ones", async () => {
         const mock = changeableMock();
         for (let i = 0; i < MAX_WRONG_CURRENT_PASSWORDS - 1; i += 1) await mock.change("nope", "N3w-Passw0rd");
-        await mock.change("password123", "Second-Passw0rd");
+        await mock.change("password123", "Second-Passw0rd"); // made up; gitleaks:allow
 
         for (let i = 0; i < MAX_WRONG_CURRENT_PASSWORDS - 1; i += 1) await mock.change("nope", "Third-Passw0rd");
 

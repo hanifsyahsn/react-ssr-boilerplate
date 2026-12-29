@@ -8,6 +8,7 @@ import express from "express";
 import { AuthEnums } from "../enums/auth";
 import { API_ALLOWLIST } from "./apiAllowlist";
 import { BUNDLE_RETRY_SCRIPT } from "./boot";
+import { SITE_NAME } from "../pageTitle";
 import { PASSWORD_RESET_NOTICE } from "../service/session";
 import { EXPIRED_ACCESS, TEST_CLIENT_ASSETS, VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 
@@ -36,12 +37,6 @@ function listenOnLoopback(app: express.Express): Promise<{ url: string; server: 
     });
 }
 
-function stubTodoApi(body: unknown = { title: "SSR todo" }) {
-    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) }));
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-}
-
 /** Paths of the page's bundle scripts, in order; each deferred, first in line for the network and with a nonce. */
 const bundleTags = (html: string) =>
     [
@@ -57,16 +52,15 @@ describe("SSR: page rendering", () => {
         expect(res.status).toBe(200);
         expect(res.headers["content-type"]).toMatch(/text\/html/);
         expect(res.text).toMatch(/<div id="root">.*<h1>Home<\/h1>.*<\/div>/s);
-        expect(res.text).toContain("<title>SSR Boilerplate</title>");
+        expect(res.text).toContain(`<title>${SITE_NAME}</title>`);
     });
 
     it.each([
-        ["/auth/login", "Login · SSR Boilerplate"],
-        ["/reset-password?token=x", "Set a new password · SSR Boilerplate"],
-        ["/about/", "About · SSR Boilerplate"],
+        ["/auth/login", "Login"],
+        ["/reset-password?token=x", "Set a new password"],
+        ["/auth/register/", "Create an account"],
     ])("gives %s a title of its own, so tabs, history and bookmarks can be told apart", async (url, title) => {
-        stubTodoApi();
-        expect((await request(testApp()).get(url)).text).toContain(`<title>${title}</title>`);
+        expect((await request(testApp()).get(url)).text).toContain(`<title>${title} · ${SITE_NAME}</title>`);
     });
 
     it("puts the page in <main> and a link to it before the navigation, which works before React runs", async () => {
@@ -112,31 +106,15 @@ describe("SSR: page rendering", () => {
     it("answers unknown paths with HTTP 404, a 404 title and the NotFound page", async () => {
         const res = await request(testApp()).get("/no/such/page");
         expect(res.status).toBe(404);
-        expect(res.text).toContain("<title>Page not found · SSR Boilerplate</title>");
+        expect(res.text).toContain(`<title>Page not found · ${SITE_NAME}</title>`);
         expect(res.text).toContain("404 - Page Not Found");
-    });
-
-    it("runs the real About page's fetchData for an encoded /about path (/%61bout)", async () => {
-        const fetchMock = stubTodoApi();
-        const res = await request(testApp()).get("/%61bout");
-        expect(res.status).toBe(200);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(res.text).toContain("<p>SSR todo</p>");
     });
 });
 
 describe("SSR: data fetching", () => {
-    it("runs the page's fetchData before render so the HTML already contains the data", async () => {
-        const fetchMock = stubTodoApi({ title: "SSR todo" });
-        const res = await request(testApp()).get("/about");
-
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(res.text).toContain("<p>SSR todo</p>");
-        expect(preloadedState(res.text).data.pageData).toEqual({ about: { title: "SSR todo" } });
-    });
-
     it("does not call fetchData for pages that do not define one", async () => {
-        const fetchMock = stubTodoApi();
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
         await request(testApp()).get("/");
         expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -164,15 +142,6 @@ describe("SSR: auth and state hydration (mock session endpoints)", () => {
             .set("Cookie", `${EXPIRED_ACCESS}; app-resumed=1`);
         expect(res.status).toBe(200);
         expect(preloadedState(res.text).data.auth).toEqual({ user: null, status: AuthEnums.CHECKING });
-    });
-
-    it("escapes `<` in the inlined state so data cannot break out of the <script> tag", async () => {
-        stubTodoApi({ title: "</script><script>alert(1)</script>" });
-        const res = await request(testApp()).get("/about");
-        const stateScript = res.text.match(/window\.__PRELOADED_STATE__ = (.*);/)![1];
-
-        expect(stateScript).not.toContain("</script>");
-        expect(preloadedState(res.text).data.pageData.about.title).toBe("</script><script>alert(1)</script>");
     });
 
     it("gives each request a fresh store (no state leaks between users)", async () => {
@@ -645,7 +614,7 @@ describe("SSR of the login page (AD-26)", () => {
     });
 });
 
-describe("SSR: fonts (fonts.md)", () => {
+describe("SSR: fonts (AD-35)", () => {
     it("loads no font from another site: the only stylesheet is the app's own", async () => {
         const res = await request(testApp()).get("/auth/login");
 

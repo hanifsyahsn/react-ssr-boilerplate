@@ -8,7 +8,7 @@ import postcss, { type AtRule } from "postcss";
 import { describe, expect, it } from "vitest";
 import { errorPageHtml } from "../server/errorPage";
 
-// fonts.md (AD-35): UI text in a system stack; codes in JetBrains Mono, from our own files.
+// AD-35: UI text in a system stack; codes in JetBrains Mono, from our own files.
 const SANS = '"Segoe UI", Arial, Helvetica, sans-serif';
 const STYLES = path.resolve(__dirname, "../styles");
 const FONTS = path.resolve(__dirname, "../assets/fonts/jetbrains-mono");
@@ -25,7 +25,7 @@ postcss.parse(css).walkAtRules("font-face", (rule: AtRule) => {
 const fileOf = (face: Record<string, string>) =>
     face.src?.match(/^url\("([^"]+\.woff2)"\) format\("woff2"\)$/)?.[1] ?? "";
 
-describe("fonts (fonts.md)", () => {
+describe("fonts (AD-35)", () => {
     it("sets the UI font to the system stack and uses it for the page", () => {
         expect(css).toMatch(/@theme\s*{[^}]*--font-sans:\s*"Segoe UI", Arial, Helvetica, sans-serif;/);
         expect(css).toMatch(/html,\s*body {[^}]*font-family: var\(--font-sans\);/);

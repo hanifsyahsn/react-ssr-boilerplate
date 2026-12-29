@@ -42,9 +42,7 @@ async function run({ dockerfile, releases, log }) {
         return 0;
     }
     for (const { version, date } of fixes) log(`SECURITY  ${version} (${date})`);
-    log(
-        `Node check failed: the Dockerfile uses ${used}. Move NODE_IMAGE to the newest release (build.md, "Node version").`
-    );
+    log(`Node check failed: the Dockerfile uses ${used}. Move NODE_IMAGE to the newest release (AD-36).`);
     return 1;
 }
 

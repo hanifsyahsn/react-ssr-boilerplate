@@ -158,7 +158,7 @@ describe("bundle that fails to load (a page naming a bundle the current deploy d
     });
 
     it("still gets one reload on another page, and in another version (a later deploy)", () => {
-        const store = storage({ [`reload-once:${APP_VERSION}:/auth/login`]: "1", "reload-once:0.0.1:/": "1" });
+        const store = storage({ [`reload-once:${APP_VERSION}:/auth/login`]: "1", "reload-once:0.0.0:/": "1" });
         const { fail, reload } = openPage(store, "/");
         fail();
         expect(reload).toHaveBeenCalledTimes(1);
