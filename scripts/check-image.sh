@@ -63,6 +63,10 @@ LEFT=$(docker exec "$NAME" sh -c 'cd /app && find . -path ./node_modules -prune 
 [ -z "$LEFT" ] || fail "in the image, but doesn't belong there: $LEFT"
 ok "no settings, keys, source code or source maps in the image"
 
+TOOLS=$(docker exec "$NAME" sh -c 'cd /app/node_modules && ls -d webpack typescript tailwindcss postcss @babel 2>/dev/null' | xargs || true)
+[ -z "$TOOLS" ] || fail "build tools in the image: $TOOLS"
+ok "only the packages the app runs on: $(docker exec "$NAME" sh -c "du -sh /app/node_modules" | cut -f1)"
+
 docker port "$NAME" | grep -q . || fail "no port is published"
 if docker port "$NAME" | grep -vq -- '-> 127\.0\.0\.1:'; then fail "the port is open to other machines: $(docker port "$NAME")"; fi
 ok "the port is published on 127.0.0.1 only"

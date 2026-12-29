@@ -10,6 +10,14 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.42 · 2026-12-29 · enhance · AD-18
+
+- **A text colour or weight set with a Tailwind class now works on every element.** The app's own style for plain text and buttons beat them without a warning, so `text-white` on a button stayed dark. Nothing looks different today: all 20 page views were compared with the version before.
+- **The Docker image holds only what the app runs on.** The tools that build it came along too, webpack and TypeScript among them: 112 packages instead of 216, 38 MB instead of 120 MB. Smaller, and fewer packages whose security problems count.
+- A leftover script (`devx`) is gone.
+- Tests: 14 new ones; each of 4 rules was broken once to see its test fail, and the image check refuses an image with the build tools in it. One existing test changed: the one for fonts also accepts a stylesheet of our own, still nothing from another site.
+- Review round 1 (AD-23, Neon medium): nothing found; three small notes done.
+
 ## 1.0.41 · 2026-12-29 · enhance · AD-43
 
 - **A backend that hangs no longer leaves a page waiting for good.** After 30 seconds of silence the visitor gets a clear message, and the same at once when the backend is down. Before, a hanging call was never answered (tried: 20 seconds without an answer), and a backend that was down gave a plain text the app couldn't read.

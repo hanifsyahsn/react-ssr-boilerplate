@@ -59,7 +59,7 @@ describe("fonts (fonts.md)", () => {
             expect(existsSync(path.resolve(STYLES, fileOf(face))), face.src).toBe(true);
         }
         expect(css.match(/url\([^)]*\)/g)).toHaveLength(2);
-        expect(css.match(/@import [^;]+;/g)).toEqual(['@import "tailwindcss";']);
+        for (const line of css.match(/@import[^;]+;/g) ?? []) expect(line).toMatch(/^@import "(tailwindcss|\.\/[\w-]+\.css)";$/);
     });
 
     it("needs the second file only for letters beyond plain Latin: a code never downloads it", () => {

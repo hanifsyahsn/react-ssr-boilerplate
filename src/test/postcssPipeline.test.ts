@@ -46,6 +46,23 @@ function nestedRules(root: Root): string[] {
     return found;
 }
 
+/**
+ * Rules on a plain element (`p`, `span`) that set how its text looks and stand outside every `@layer`. Such a rule wins
+ * from each Tailwind utility on that element, whatever comes last. `html` and `body` only pass theirs on.
+ */
+function textRulesOverUtilities(root: Root): string[] {
+    const found: string[] = [];
+    root.walkRules((rule) => {
+        if (ancestors(rule).some((a) => a.type === "atrule" && a.name === "layer")) return;
+        const elements = rule.selectors.filter((selector) => /^[a-z][a-z0-9]*$/.test(selector) && !/^(html|body)$/.test(selector));
+        if (elements.length === 0) return;
+        rule.walkDecls(/^(color|font.*|letter-spacing|line-height|text-.*)$/, (decl) => {
+            found.push(`${elements.join(", ")} { ${decl.prop} }`);
+        });
+    });
+    return found;
+}
+
 /** `@media` queries in range syntax (`width > 768px`, `480px < width <= 768px`): older browsers drop the block. */
 function rangeQueries(root: Root): string[] {
     const found: string[] = [];
@@ -172,5 +189,22 @@ describe("fallbacks for newer CSS units (AD-14)", () => {
         (_name, file) => {
             expect(missingFallbacks(postcss.parse(fs.readFileSync(file, "utf8")))).toEqual([]);
         }
+    );
+});
+
+describe("the look of plain text never beats a utility", () => {
+    it("flags a text rule on an element outside a layer, and only that", () => {
+        const check = (css: string) => textRulesOverUtilities(postcss.parse(css));
+        expect(check("p, .hint { color: red; margin: 0; }")).toEqual(["p { color }"]);
+        expect(check("@media print { span { font-weight: 600; } }")).toEqual(["span { font-weight }"]);
+        expect(check("@layer base { p { color: red; } } html, body { font-weight: 400; } .hint { color: red; }")).toEqual([]);
+    });
+
+    it.each(sourceStylesheets().map((file) => [path.relative(ROOT, file).split(path.sep).join("/"), file]))(
+        "%s sets none outside a layer",
+        async (_name, file) => {
+            expect(textRulesOverUtilities(await compile(fs.readFileSync(file, "utf8"), file))).toEqual([]);
+        },
+        30_000 // Tailwind, on a busy machine
     );
 });

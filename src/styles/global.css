@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./variables.css";
 
 /* Fonts (fonts.md, AD-35): UI text in a system stack; codes in JetBrains Mono, our own file, through the font-mono
    utility. A browser downloads it only on a page that shows such text. */
@@ -39,15 +40,18 @@ html, body {
     overflow-y: auto;
 }
 
-span {
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--deep-teal);
-}
+/* How plain text looks. In a layer, or it would win from every Tailwind utility on the same element (`text-white`). */
+@layer base {
+    span {
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--deep-teal);
+    }
 
-p, button {
-    font-weight: 500;
-    color: var(--deep-teal);
+    p, button {
+        font-weight: 500;
+        color: var(--deep-teal);
+    }
 }
 
 /* AD-24: PasswordInput has its own eye, so Edge shows only that one */
