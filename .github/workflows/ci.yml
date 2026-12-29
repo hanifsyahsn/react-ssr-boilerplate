@@ -10,10 +10,11 @@ on:
 permissions:
   contents: read
 
-# A newer push makes the run of the older one pointless. Not on master, where every commit keeps its result: a group of
-# its own per run, since GitHub also drops a run that still waits when the next one arrives in the same group.
+# A newer push makes the run of the older one pointless. Not on the branches others build on or deploy from (master here,
+# development and production in a repo that deploys), where every commit keeps its result: a group of its own per run,
+# since GitHub also drops a run that still waits when the next one arrives in the same group.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  group: ci-${{ contains(fromJSON('["refs/heads/master", "refs/heads/development", "refs/heads/production"]'), github.ref) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

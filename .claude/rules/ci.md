@@ -18,9 +18,11 @@ paths:
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history |
 | `audit` (`audit.yml`) | `audit:prod` | a known hole in a package (`build.md`), also weekly |
 
-**The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
+**The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`, `development` and `production`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
 
-**Blocking a merge is a setting of the Git server, not of these files.** On GitHub: Settings → Branches → rule for `master`, "Require status checks to pass": `check`, `e2e`, `image`, `secrets`, `audit`, and "Do not allow bypassing". Work then goes to a branch first; once its commit is green, it can be merged.
+**Which branches are locked:** `master` here, which is never deployed. A repo that deploys locks **both** `development` and `production`: production is what users get, and a red development would only be noticed at the release. The release commit and the merge back into `development` (`versioning.md`) go through a branch with a green CI too.
+
+**Blocking a merge is a setting of the Git server, not of these files** (check first that the server can do it). On GitHub: Settings → Branches → rule for `master`, "Require status checks to pass": `check`, `e2e`, `image`, `secrets`, `audit`, and "Do not allow bypassing". Work then goes to a branch first; once its commit is green, it can be merged.
 
 **When `secrets` fails:** a real secret in a public repo is known from the moment it was pushed. Revoke or change it first; removing it from the code changes nothing. A false alarm (test data) goes into `.gitleaksignore` with its fingerprint from the output and a comment that says what it is. Never ignore a whole file or folder.
 

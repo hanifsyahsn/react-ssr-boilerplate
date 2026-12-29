@@ -10,6 +10,13 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.40 · 2026-12-29 · enhance · AD-04
+
+- **A repo that deploys has two branches to protect, `development` and `production`.** The rule named only `master`, the one branch here. Now a red CI blocks the merge into both, and there too every commit keeps its CI result: before, a second push soon after the first would have cancelled the first one's run.
+- Nothing changes in the app itself.
+- Tests: the one about cancelled runs now names all three branches; it was broken twice to see it fail.
+- Review round 1 (AD-23, Neon medium): nothing found.
+
 ## 1.0.39 · 2026-12-29 · enhance · AD-04
 
 - **CI now builds the Docker image and runs it** with the real `build.sh` and `deploy.sh`, on the mock backend: the page with its files, the user it runs as, the port, a clean stop. A broken `Dockerfile` used to show only on the server.

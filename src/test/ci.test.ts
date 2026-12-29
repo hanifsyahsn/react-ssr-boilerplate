@@ -57,11 +57,11 @@ describe("what CI checks", () => {
         expect(jobs[name]).not.toMatch(/continue-on-error|\|\| true/);
     });
 
-    it("a newer push stops the older run, but every commit on master keeps its result", () => {
-        expect(read(".github/workflows/ci.yml")).toContain(
-            // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's own syntax
-            "\nconcurrency:\n  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}\n  cancel-in-progress: true\n"
-        );
+    it("a newer push stops the older run, but every commit on master, development and production keeps its result", () => {
+        const [, kept] = /^concurrency:\n {2}group: ci-\$\{\{ contains\(fromJSON\('(\[.+\])'\), github\.ref\) && github\.run_id \|\| github\.ref \}\}\n {2}cancel-in-progress: true\n/m.exec(
+            read(".github/workflows/ci.yml")
+        ) as RegExpExecArray;
+        expect(JSON.parse(kept)).toEqual(["refs/heads/master", "refs/heads/development", "refs/heads/production"]);
     });
 
     it("the image check never takes a container's name from the shell it runs in", () => {
