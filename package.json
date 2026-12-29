@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.45",
+  "version": "1.0.46",
   "main": "index.js",
   "scripts": {
     "dev": "cross-env NODE_ENV=development nodemon --watch src --watch src/client --ext js,jsx,ts,tsx,css,json --exec \"npm run build && node dist/server/server.js\"",

@@ -49,6 +49,7 @@ describe("a page whose code is a file of its own", () => {
     beforeEach(() => {
         window.history.replaceState(null, "", "/");
         window.__reloadOnce = reloadOnce;
+        window.dispatchEvent(new Event("pageshow")); // a fresh page: nobody is leaving it
         vi.spyOn(console, "error").mockImplementation(() => {});
     });
     afterEach(() => {
@@ -180,6 +181,50 @@ describe("a page whose code is a file of its own", () => {
         await click("To the page");
         await act(async () => answers[1].arrive());
         expect(await screen.findByRole("heading", { name: "The page" })).toBeInTheDocument();
+    });
+
+    /** The pointer asks for the file, the visitor leaves, the browser drops it; only then does the click ask again. */
+    async function clickWhileLeaving() {
+        const { load, answers } = heldFile();
+        const X = lazyPage("x", load);
+        render(<App X={X} />);
+        void X.preload();
+        window.dispatchEvent(new Event("beforeunload"));
+        await act(async () => answers[0].fail());
+        return async () => {
+            await click("To the page");
+            await act(async () => answers[1].fail());
+        };
+    }
+
+    it("doesn't pull a leaving visitor back when the file is asked for once more after the browser dropped it", async () => {
+        const askAgain = await clickWhileLeaving();
+        await askAgain();
+        expect(reloadOnce).not.toHaveBeenCalled();
+        expect(screen.queryByText(ERROR_TITLE)).not.toBeInTheDocument();
+    });
+
+    it("still notices that the visitor leaves when another page's file, asked for at the same time, is here already", async () => {
+        const other = heldFile();
+        const { load, answers } = heldFile();
+        render(<App X={lazyPage("x", load)} />);
+        const ahead = lazyPage("other", other.load).preload(); // the pointer crossed another link
+        await click("To the page");
+        other.answers[0].arrive();
+        await ahead;
+        window.dispatchEvent(new Event("beforeunload"));
+        await act(async () => answers[0].fail());
+        expect(reloadOnce).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["the next page never came", () => vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000)],
+        ["the back button brought them back", () => window.dispatchEvent(new Event("pageshow"))],
+    ])("loads the site again for a missing file when the visitor is still here: %s", async (_why, stay) => {
+        const askAgain = await clickWhileLeaving();
+        stay();
+        await askAgain();
+        expect(reloadOnce).toHaveBeenCalledTimes(1);
     });
 
     it("listens for leaving only while a file is on its way, so the browser can keep the page for the back button", async () => {

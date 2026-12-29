@@ -10,6 +10,17 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.46 · 2026-12-29 · fix
+
+**A visitor who leaves is no longer pulled back by the automatic reload** (AD-10)
+
+- A visitor who clicked a link and right after that went somewhere else (another address, another site) could end up on the first link after all, in Safari's engine. The browser drops the page's file when they leave; React then asked for it once more, and that second failure looked like a file that is gone after a deploy, which loads the site again. Leaving now counts for 10 seconds, or until the page is shown again.
+- Measured in WebKit: 9 of 120 visitors pulled back before, 0 of 120 now.
+- Tests: four more; each part of the rule was broken once to see its test fail. A WebKit test that failed now and then showed it.
+- Review round 1 (AD-23, Neon medium): 1 finding, fixed (two files on their way at once); round 2: nothing found.
+
+---
+
 ## 1.0.45 · 2026-12-29 · enhance
 
 **One visitor can't fill the error log, and the Docker image stands on one exact Node** (AD-36, AD-40, AD-43)

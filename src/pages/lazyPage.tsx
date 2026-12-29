@@ -24,25 +24,29 @@ export type LazyPage = PageComponent & {
 
 const never = () => new Promise<never>(() => {});
 
-/** The old page can still be clicked until the server has answered a reload. Later than this it isn't coming: stopped. */
-const RELOAD_UNDER_WAY_MS = 10_000;
+/** The old page stays alive until the server has answered with the next one. Later than this it isn't coming: stopped. */
+const NEXT_PAGE_UNDER_WAY_MS = 10_000;
+
+/** When the browser last said it is leaving this page; -Infinity: it isn't. */
+let leftAt = Number.NEGATIVE_INFINITY;
 
 /**
  * A browser that leaves the page (a reload, a link to another site) drops the files on their way, which looks the same
- * as a file that is gone. Then nothing must happen: the next page is coming. Listens only while a file is on its way,
- * because Firefox doesn't keep a page with this listener for the back button.
+ * as a file that is gone. Then nothing must happen: the next page is coming. That also holds for a file asked for just
+ * after the browser said so (React shows the page clicked last while the pointer's request was dropped already).
+ * Listens only while a file is on its way, because Firefox doesn't keep a page with this listener for the back button.
  */
 async function unlessLeaving<T>(load: () => Promise<T>): Promise<T> {
-    let leaving = false;
-    const leave = () => {
-        leaving = true;
-    };
     if (typeof window === "undefined") return load();
+    // One listener per file: a shared one would be gone for all as soon as the first file is here.
+    const leave = () => {
+        leftAt = Date.now();
+    };
     window.addEventListener("beforeunload", leave);
     try {
         return await load();
     } catch (error) {
-        if (leaving) return never();
+        if (Date.now() - leftAt < NEXT_PAGE_UNDER_WAY_MS) return never();
         throw error;
     } finally {
         window.removeEventListener("beforeunload", leave);
@@ -54,6 +58,10 @@ let backOrForward = 0;
 if (typeof window !== "undefined") {
     window.addEventListener("popstate", () => {
         backOrForward += 1;
+    });
+    // Back on this page, kept alive by the browser: no longer leaving.
+    window.addEventListener("pageshow", () => {
+        leftAt = Number.NEGATIVE_INFINITY;
     });
 }
 
@@ -81,7 +89,7 @@ export function lazyPage(chunk: string, load: () => Promise<{ default: PageCompo
     const loadAgain = (pathname: string, error: unknown): Promise<never> => {
         if (navigator.onLine && window.location.pathname === pathname) {
             // Clicked again while the reload is under way: it is still coming, nothing went wrong.
-            if (reload?.pathname === pathname && Date.now() - reload.at < RELOAD_UNDER_WAY_MS) return never();
+            if (reload?.pathname === pathname && Date.now() - reload.at < NEXT_PAGE_UNDER_WAY_MS) return never();
             if (window.__reloadOnce?.()) {
                 reload = { pathname, at: Date.now() };
                 return never();
