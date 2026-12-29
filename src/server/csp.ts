@@ -108,7 +108,8 @@ export function registerCspReport(app: Express): void {
                 return;
             }
             const fields = report as Record<string, unknown>;
-            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"])) logReport(req, fields);
+            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"]))
+                logReport(req, fields);
             res.status(204).end();
         },
         refuse

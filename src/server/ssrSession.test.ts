@@ -27,9 +27,11 @@ describe("resolveSsrSession: what the server renders before the browser takes ov
     });
 
     it("cookie but /me 401 `unauthorized` (token expired, session may be alive): expired, so the page resumes it", async () => {
-        await expect(resolveSsrSession("t", answer({ status: 401, body: errorBody("unauthorized") }))).resolves.toEqual({
-            kind: "expired",
-        });
+        await expect(resolveSsrSession("t", answer({ status: 401, body: errorBody("unauthorized") }))).resolves.toEqual(
+            {
+                kind: "expired",
+            }
+        );
     });
 
     it.each(["session_expired", "session_ended"])(
@@ -43,7 +45,14 @@ describe("resolveSsrSession: what the server renders before the browser takes ov
 
     it("cookie but /me 401 `account_inactive`: a guest carrying the backend's message for the login page", async () => {
         const body = {
-            errors: [{ status: "401", code: "account_inactive", title: "Unauthorized", detail: "Your account is no longer active." }],
+            errors: [
+                {
+                    status: "401",
+                    code: "account_inactive",
+                    title: "Unauthorized",
+                    detail: "Your account is no longer active.",
+                },
+            ],
         };
         await expect(resolveSsrSession("t", answer({ status: 401, body }))).resolves.toEqual({
             kind: "guest",

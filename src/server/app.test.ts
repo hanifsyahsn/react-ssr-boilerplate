@@ -44,7 +44,11 @@ function stubTodoApi(body: unknown = { title: "SSR todo" }) {
 
 /** Paths of the page's bundle scripts, in order; each deferred, first in line for the network and with a nonce. */
 const bundleTags = (html: string) =>
-    [...html.matchAll(/<script nonce="[^"]+" class="client-bundle" defer fetchpriority="high" src="([^"]+)"><\/script>/g)].map(([, src]) => src);
+    [
+        ...html.matchAll(
+            /<script nonce="[^"]+" class="client-bundle" defer fetchpriority="high" src="([^"]+)"><\/script>/g
+        ),
+    ].map(([, src]) => src);
 
 describe("SSR: page rendering", () => {
     it("server-renders the matched page inside #root with a 200", async () => {
@@ -67,7 +71,9 @@ describe("SSR: page rendering", () => {
 
     it("puts the page in <main> and a link to it before the navigation, which works before React runs", async () => {
         const { text } = await request(testApp()).get("/");
-        expect(text).toMatch(/<a class="skip-link" href="#main">Skip to content<\/a><nav>.*<\/nav><main id="main" tabindex="-1">.*<h1>Home<\/h1>.*<\/main>/s);
+        expect(text).toMatch(
+            /<a class="skip-link" href="#main">Skip to content<\/a><nav>.*<\/nav><main id="main" tabindex="-1">.*<h1>Home<\/h1>.*<\/main>/s
+        );
     });
 
     it("names this build's hashed stylesheet and bundle (deferred, high priority) and covers the page with the loader", async () => {
@@ -87,7 +93,11 @@ describe("SSR: page rendering", () => {
 
     it("names the files of the page asked for, and of no other page, so they load next to the bundle", async () => {
         const login = await request(testApp()).get("/auth/login");
-        expect(bundleTags(login.text)).toEqual([...TEST_CLIENT_ASSETS.js, "/_app/shared.test1234.js", "/_app/page-login.test1234.js"]);
+        expect(bundleTags(login.text)).toEqual([
+            ...TEST_CLIENT_ASSETS.js,
+            "/_app/shared.test1234.js",
+            "/_app/page-login.test1234.js",
+        ]);
         // Not in this build's list: the page still works, the bundle asks for the file itself.
         const other = await request(testApp()).get("/auth/register");
         expect(bundleTags(other.text)).toEqual(TEST_CLIENT_ASSETS.js);
@@ -148,7 +158,10 @@ describe("SSR: auth and state hydration (mock session endpoints)", () => {
     });
 
     it("renders CHECKING when the access token is still rejected right after a resume, so the browser gets its own try", async () => {
-        const res = await request(testApp()).get("/").set("Accept", "text/html").set("Cookie", `${EXPIRED_ACCESS}; app-resumed=1`);
+        const res = await request(testApp())
+            .get("/")
+            .set("Accept", "text/html")
+            .set("Cookie", `${EXPIRED_ACCESS}; app-resumed=1`);
         expect(res.status).toBe(200);
         expect(preloadedState(res.text).data.auth).toEqual({ user: null, status: AuthEnums.CHECKING });
     });
@@ -201,20 +214,25 @@ describe("SSR: auth against the real backend contract (MOCK_AUTH off)", () => {
     it.each([
         ["one proxy in front (nginx)", "203.0.113.7", "203.0.113.7, 127.0.0.1"],
         ["a longer chain, kept whole and in order", "198.51.100.4, 10.0.0.2", "198.51.100.4, 10.0.0.2, 127.0.0.1"],
-    ])("passes the visitor's IP chain on to GET /api/me with %s, appending the address that connected", async (_case, incoming, expected) => {
-        let forwarded: string | undefined;
-        const app = await appWithBackend((req, res) => {
-            forwarded = req.get("x-forwarded-for");
-            res.json({ data: { type: "users", id: "7", attributes: { email: "a@b.c", name: "Ana", role: "user" } } });
-        });
-        const site = await listenOnLoopback(app);
-        try {
-            await request(site.url).get("/").set("Cookie", "app-access-token=jwt").set("X-Forwarded-For", incoming);
-        } finally {
-            site.server.close();
+    ])(
+        "passes the visitor's IP chain on to GET /api/me with %s, appending the address that connected",
+        async (_case, incoming, expected) => {
+            let forwarded: string | undefined;
+            const app = await appWithBackend((req, res) => {
+                forwarded = req.get("x-forwarded-for");
+                res.json({
+                    data: { type: "users", id: "7", attributes: { email: "a@b.c", name: "Ana", role: "user" } },
+                });
+            });
+            const site = await listenOnLoopback(app);
+            try {
+                await request(site.url).get("/").set("Cookie", "app-access-token=jwt").set("X-Forwarded-For", incoming);
+            } finally {
+                site.server.close();
+            }
+            expect(forwarded).toBe(expected);
         }
-        expect(forwarded).toBe(expected);
-    });
+    );
 
     it("renders a guest when the backend says the session ended", async () => {
         const app = await appWithBackend((_req, res) => {
@@ -227,7 +245,14 @@ describe("SSR: auth against the real backend contract (MOCK_AUTH off)", () => {
     it("tells a deactivated user why on the login page it renders (account_inactive from /me)", async () => {
         const app = await appWithBackend((_req, res) => {
             res.status(401).json({
-                errors: [{ status: "401", code: "account_inactive", title: "Unauthorized", detail: "Your account is no longer active." }],
+                errors: [
+                    {
+                        status: "401",
+                        code: "account_inactive",
+                        title: "Unauthorized",
+                        detail: "Your account is no longer active.",
+                    },
+                ],
             });
         });
 
@@ -347,7 +372,10 @@ describe("/api proxy", () => {
         const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
         const doc = JSON.stringify({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
 
-        const res = await request(app).post("/api/auth/login").set("Content-Type", "application/vnd.api+json").send(doc);
+        const res = await request(app)
+            .post("/api/auth/login")
+            .set("Content-Type", "application/vnd.api+json")
+            .send(doc);
 
         expect(res.body).toMatchObject({ method: "POST", body: doc, contentType: "application/vnd.api+json" });
     });
@@ -430,7 +458,14 @@ describe("/api proxy", () => {
             expect(res.status).toBe(404);
             expect(res.headers["content-type"]).toContain("application/vnd.api+json");
             expect(JSON.parse(res.text)).toEqual({
-                errors: [{ status: "404", code: "not_found", title: "Not Found", detail: "This API endpoint does not exist." }],
+                errors: [
+                    {
+                        status: "404",
+                        code: "not_found",
+                        title: "Not Found",
+                        detail: "This API endpoint does not exist.",
+                    },
+                ],
             });
         });
 
@@ -485,14 +520,21 @@ describe("/api proxy", () => {
         const doc = JSON.stringify({ data: { type: "sessions", attributes: { email: "a@b.c", password: "pw" } } });
 
         const me = await request(app).get("/api/me");
-        const login = await request(app).post("/api/auth/login").set("Content-Type", "application/vnd.api+json").send(doc);
+        const login = await request(app)
+            .post("/api/auth/login")
+            .set("Content-Type", "application/vnd.api+json")
+            .send(doc);
 
         expect(me.body).toMatchObject({ method: "GET", path: "/api/me" });
         expect(login.body).toMatchObject({ method: "POST", path: "/api/auth/login", body: doc });
     });
 
     /** Sends the path byte-for-byte (supertest / fetch would resolve the `..` before sending). */
-    function rawGet(app: ReturnType<typeof testApp>, path: string, method = "GET"): Promise<{ status: number; body: string }> {
+    function rawGet(
+        app: ReturnType<typeof testApp>,
+        path: string,
+        method = "GET"
+    ): Promise<{ status: number; body: string }> {
         return new Promise((resolve, reject) => {
             const fe = app.listen(0, "127.0.0.1", () => {
                 const req = nodeHttp.request(
@@ -514,7 +556,14 @@ describe("/api proxy", () => {
         });
     }
 
-    it.each(["/api/../healthz", "/api/%2e%2e/healthz", "/api/..%2fhealthz", "/api/notes/../../metrics", "/api/./me", "/api/%E0%A4%A"])(
+    it.each([
+        "/api/../healthz",
+        "/api/%2e%2e/healthz",
+        "/api/..%2fhealthz",
+        "/api/notes/../../metrics",
+        "/api/./me",
+        "/api/%E0%A4%A",
+    ])(
         "never forwards %s: a dot segment (or an undecodable path) could reach a backend route outside /api",
         async (path) => {
             const app = testApp({ mockAuth: false, apiBaseUrl: await echoBackend() });
@@ -634,7 +683,9 @@ describe("SSR runtime config (AD-29)", () => {
     });
 
     it("inlines only the listed keys: no backend URL or other server setting reaches the page", async () => {
-        const res = await request(testApp({ mockAuth: false, apiBaseUrl: "http://internal-api.example:8080" })).get("/");
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl: "http://internal-api.example:8080" })).get(
+            "/"
+        );
 
         expect(Object.keys(appConfig(res.text))).toEqual(["mockAuth"]);
         expect(res.text).not.toContain("internal-api.example");

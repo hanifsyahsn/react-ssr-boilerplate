@@ -1,4 +1,4 @@
-@import '../../styles/variables.css';
+@import "../../styles/variables.css";
 
 /* Plain on purpose: each app gives its layers its own look. Above the push card (z-index 30). */
 .dialog-frame {

@@ -59,9 +59,5 @@ interface ErrorBoundaryProps {
 /** The top-level boundary around the routes; resets when the location changes. */
 export function ErrorBoundary({ children }: ErrorBoundaryProps) {
     const location = useLocation();
-    return (
-        <Boundary resetKey={location.key}>
-            {children}
-        </Boundary>
-    );
+    return <Boundary resetKey={location.key}>{children}</Boundary>;
 }

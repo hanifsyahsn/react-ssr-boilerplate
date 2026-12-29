@@ -10,7 +10,9 @@ let built: { js: string; css: string };
 
 test.beforeAll(async ({ browserName }) => {
     test.setTimeout(180_000);
-    built = await buildLayersPage(path.join(__dirname, "../test-results", `layers-${browserName}-${test.info().workerIndex}`));
+    built = await buildLayersPage(
+        path.join(__dirname, "../test-results", `layers-${browserName}-${test.info().workerIndex}`)
+    );
 });
 
 test.use({ viewport: { width: 390, height: 700 }, hasTouch: true });
@@ -82,7 +84,9 @@ test("menu: Esc gives the focus back to its button, the back button closes it", 
     await expect(button(page, "Edit")).toHaveCount(0);
 });
 
-test("dialog: the page behind stays where it is, the content scrolls, title and buttons stay in view", async ({ page }) => {
+test("dialog: the page behind stays where it is, the content scrolls, title and buttons stay in view", async ({
+    page,
+}) => {
     await button(page, "Open dialog").click();
     await expect(dialog(page)).toBeFocused();
     const lastLine = dialog(page).getByText("Dialog Line 60");
@@ -111,7 +115,9 @@ test("dialog: a tap beside it only closes it, the focus goes back and the page s
     await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
 });
 
-test("a confirm over a dialog: Esc closes one at a time, and the page scrolls only after the last", async ({ page }) => {
+test("a confirm over a dialog: Esc closes one at a time, and the page scrolls only after the last", async ({
+    page,
+}) => {
     await button(page, "Open dialog").click();
     await button(page, "Delete").click();
     await expect(button(page, "Cancel")).toBeFocused();
@@ -127,7 +133,13 @@ test("a confirm over a dialog: Esc closes one at a time, and the page scrolls on
 });
 
 test("menu and dialogs pass the accessibility scan", async ({ page }) => {
-    const scan = async () => (await new AxeBuilder({ page }).setLegacyMode().withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations;
+    const scan = async () =>
+        (
+            await new AxeBuilder({ page })
+                .setLegacyMode()
+                .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+                .analyze()
+        ).violations;
     await button(page, "Account").click();
     expect(await scan()).toEqual([]);
     await button(page, "Edit").click();

@@ -5,7 +5,10 @@ import { createApp, type AppConfig } from "../server/app";
 export const TEST_CLIENT_ASSETS = {
     js: ["/_app/vendor.test1234.js", "/_app/bundle.test1234.js"],
     css: "/_app/styles.test1234.css",
-    pages: { home: ["/_app/page-home.test1234.js"], login: ["/_app/shared.test1234.js", "/_app/page-login.test1234.js"] },
+    pages: {
+        home: ["/_app/page-home.test1234.js"],
+        login: ["/_app/shared.test1234.js", "/_app/page-login.test1234.js"],
+    },
 };
 
 /**

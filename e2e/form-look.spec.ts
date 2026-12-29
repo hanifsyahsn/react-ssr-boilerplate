@@ -34,7 +34,9 @@ async function looks(scope: Locator, selector = CONTROLS): Promise<Look[]> {
             return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
         };
         const luminance = (rgb: number[]) => {
-            const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+            const [r, g, b] = rgb.map((v) =>
+                v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
+            );
             return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const contrast = (a: number[], b: number[]) => {
@@ -45,12 +47,17 @@ async function looks(scope: Locator, selector = CONTROLS): Promise<Look[]> {
             element ? paint(getComputedStyle(element).backgroundColor, behind(element.parentElement)) : [255, 255, 255];
 
         return [...root.querySelectorAll<HTMLElement>(wanted)]
-            .filter((el) => !el.matches('[type="checkbox"], [type="radio"], .login-link-button, .password-input-toggle'))
+            .filter(
+                (el) => !el.matches('[type="checkbox"], [type="radio"], .login-link-button, .password-input-toggle')
+            )
             .map((el) => {
                 const style = getComputedStyle(el);
                 const around = behind(el.parentElement);
                 const box = paint(style.backgroundColor, around);
-                const border = Number.parseFloat(style.borderTopWidth) >= 1 ? contrast(paint(style.borderTopColor, box), around) : 1;
+                const border =
+                    Number.parseFloat(style.borderTopWidth) >= 1
+                        ? contrast(paint(style.borderTopColor, box), around)
+                        : 1;
                 return {
                     name: el.id || el.textContent?.trim() || el.tagName,
                     edge: Math.max(border, contrast(box, around)),
@@ -164,7 +171,9 @@ test("a field with an error, and a control that is off, look different", async (
          <button type="submit">On</button><button type="submit" disabled>Off</button><button type="button" aria-disabled="true">Busy</button>`
     );
     expect(await css(page.locator("#wrong"), "border-top-color")).toBe("rgb(201, 42, 58)");
-    expect(await css(page.locator("#off"), "background-color")).not.toBe(await css(page.locator("#ok"), "background-color"));
+    expect(await css(page.locator("#off"), "background-color")).not.toBe(
+        await css(page.locator("#ok"), "background-color")
+    );
     for (const name of ["Off", "Busy"]) {
         expect(Number(await css(page.getByRole("button", { name }), "opacity")), name).toBeLessThan(1);
     }
@@ -220,8 +229,13 @@ test("the banner about a new version can be read, and its buttons can be seen", 
     expect(message.text).toBeGreaterThanOrEqual(4.5);
 });
 
-test("the page for a server error, which has a style of its own, has a button one can see", async ({ page, problems }) => {
-    await page.route("**/broken", (route) => route.fulfill({ status: 500, contentType: "text/html", body: errorPageHtml("e2e") }));
+test("the page for a server error, which has a style of its own, has a button one can see", async ({
+    page,
+    problems,
+}) => {
+    await page.route("**/broken", (route) =>
+        route.fulfill({ status: 500, contentType: "text/html", body: errorPageHtml("e2e") })
+    );
     await page.goto("/broken");
     await expectVisibleBoxes(page.locator("main"), 1, "a");
     // The browser's own line about the status 500, and nothing else.
@@ -231,29 +245,41 @@ test("the page for a server error, which has a style of its own, has a button on
 
 test("a heading looks like one, and a smaller one is smaller", async ({ page }) => {
     await openControls(page, `<h1>One</h1><h2>Two</h2><h3>Three</h3><p>Text</p>`);
-    const size = async (name: string) => Number.parseFloat(await css(page.getByText(name, { exact: true }), "font-size"));
+    const size = async (name: string) =>
+        Number.parseFloat(await css(page.getByText(name, { exact: true }), "font-size"));
     const [one, two, three, text] = [await size("One"), await size("Two"), await size("Three"), await size("Text")];
     expect(one).toBeGreaterThan(two);
     expect(two).toBeGreaterThan(three);
     expect(three).toBeGreaterThan(text);
     for (const level of [1, 2, 3]) {
-        expect(Number(await css(page.getByRole("heading", { level }), "font-weight")), `h${level}`).toBeGreaterThanOrEqual(600);
+        expect(
+            Number(await css(page.getByRole("heading", { level }), "font-weight")),
+            `h${level}`
+        ).toBeGreaterThanOrEqual(600);
     }
 });
 
 test("a very long word in a heading wraps instead of widening the page", async ({ page }) => {
-    await openControls(page, `<div style="display:flex"><h1>${"Donaudampfschifffahrt".repeat(4)}</h1></div><h4>A <span>part</span></h4>`);
+    await openControls(
+        page,
+        `<div style="display:flex"><h1>${"Donaudampfschifffahrt".repeat(4)}</h1></div><h4>A <span>part</span></h4>`
+    );
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360);
-    expect(await css(page.getByText("part"), "color")).toBe(await css(page.getByRole("heading", { level: 4 }), "color"));
+    expect(await css(page.getByText("part"), "color")).toBe(
+        await css(page.getByRole("heading", { level: 4 }), "color")
+    );
 });
 
 test("a short heading next to a long text is never cut inside a word", async ({ page }) => {
-    await openControls(page, `<div style="display:flex"><h2>Settings</h2><p>${"Your account, devices and more. ".repeat(6)}</p></div>`);
-    const { height } = (await page.getByRole("heading", { level: 2 }).evaluate((h) => {
+    await openControls(
+        page,
+        `<div style="display:flex"><h2>Settings</h2><p>${"Your account, devices and more. ".repeat(6)}</p></div>`
+    );
+    const { height } = await page.getByRole("heading", { level: 2 }).evaluate((h) => {
         const range = document.createRange();
         range.selectNodeContents(h);
         return { height: range.getBoundingClientRect().height };
-    }));
+    });
     expect(height).toBeLessThan(40); // one line of 25 px, not two
 });
 
@@ -271,13 +297,17 @@ test("a link in a page is underlined, not only another colour, and shows the key
 
 test("in the navigation only the page one is on is underlined", async ({ page }) => {
     await open(page, "/auth/login");
-    const line = (name: string) => css(page.locator("nav").getByRole("link", { name, exact: true }), "text-decoration-line");
+    const line = (name: string) =>
+        css(page.locator("nav").getByRole("link", { name, exact: true }), "text-decoration-line");
     expect(await line("Home")).toBe("none");
     expect(await line("Login")).toBe("underline");
 });
 
 test("a link keeps the colour of the text around it, so it can be read on a dark page too", async ({ page }) => {
-    await openControls(page, `<div style="background:#343a40;color:#fff">See <a href="/">the <span>list</span></a></div>`);
+    await openControls(
+        page,
+        `<div style="background:#343a40;color:#fff">See <a href="/">the <span>list</span></a></div>`
+    );
     expect(await css(page.getByRole("link"), "color")).toBe("rgb(255, 255, 255)");
     expect(await css(page.getByRole("link").locator("span"), "color")).toBe("rgb(255, 255, 255)");
 });

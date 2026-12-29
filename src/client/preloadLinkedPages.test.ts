@@ -18,14 +18,19 @@ describe("loading a page ahead, when the pointer or the focus reaches a link to 
     const reach = (id: string, type: "pointerover" | "focusin") =>
         document.getElementById(id)?.dispatchEvent(new Event(type, { bubbles: true }));
 
-    it.each(["pointerover", "focusin"] as const)("loads the linked page on %s, also through what is inside the link", (type) => {
-        const preload = vi.spyOn(pageAt("/auth/login"), "preload").mockResolvedValue(() => null);
-        reach("inside", type);
-        expect(preload).toHaveBeenCalledTimes(1);
-    });
+    it.each(["pointerover", "focusin"] as const)(
+        "loads the linked page on %s, also through what is inside the link",
+        (type) => {
+            const preload = vi.spyOn(pageAt("/auth/login"), "preload").mockResolvedValue(() => null);
+            reach("inside", type);
+            expect(preload).toHaveBeenCalledTimes(1);
+        }
+    );
 
     it("loads nothing for a link to another site or something that is no link", () => {
-        const spies = routes.map((route) => vi.spyOn(route.component as LazyPage, "preload").mockResolvedValue(() => null));
+        const spies = routes.map((route) =>
+            vi.spyOn(route.component as LazyPage, "preload").mockResolvedValue(() => null)
+        );
         reach("elsewhere", "pointerover");
         reach("button", "pointerover");
         document.dispatchEvent(new Event("pointerover"));

@@ -38,7 +38,11 @@ async function startServer(): Promise<RunningServer & { stop: () => Promise<void
     const port = await freePort();
     const url = `http://localhost:${port}`;
     const output: string[] = [];
-    const server: ChildProcess = spawn(process.execPath, ["--require", "./e2e/keepConnections.cjs", "dist/server/server.js"], { cwd: ROOT, env: serverEnv(port) });
+    const server: ChildProcess = spawn(
+        process.execPath,
+        ["--require", "./e2e/keepConnections.cjs", "dist/server/server.js"],
+        { cwd: ROOT, env: serverEnv(port) }
+    );
     server.stdout?.on("data", (chunk) => output.push(String(chunk)));
     server.stderr?.on("data", (chunk) => output.push(String(chunk)));
     const exited = new Promise<void>((resolve) => server.once("exit", () => resolve()));

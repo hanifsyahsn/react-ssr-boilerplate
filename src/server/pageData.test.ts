@@ -15,7 +15,10 @@ import { backendReader } from "./pageData";
 vi.mock("../routes", () => import("../test/fixtureRoutes"));
 vi.mock("./apiAllowlist", async (original) => {
     const actual = await original<typeof import("./apiAllowlist")>();
-    const isAllowedApiRequest = actual.apiAllowlist([...actual.API_ALLOWLIST, { method: "GET", path: "/api/notes/:id" }]);
+    const isAllowedApiRequest = actual.apiAllowlist([
+        ...actual.API_ALLOWLIST,
+        { method: "GET", path: "/api/notes/:id" },
+    ]);
     return { ...actual, isAllowedApiRequest };
 });
 
@@ -33,7 +36,13 @@ afterEach(() => {
     backend = undefined;
 });
 
-const me = { data: { type: "users", id: TEST_USER.id, attributes: { email: TEST_USER.email, name: TEST_USER.name, role: TEST_USER.role } } };
+const me = {
+    data: {
+        type: "users",
+        id: TEST_USER.id,
+        attributes: { email: TEST_USER.email, name: TEST_USER.name, role: TEST_USER.role },
+    },
+};
 const note = (id: string) => ({ data: { type: "notes", id, attributes: { title: `Note ${id}` } } });
 const problem = (status: number, code: string) => ({ errors: [{ status: String(status), code, title: code }] });
 
@@ -46,7 +55,9 @@ async function appWith(answer: express.RequestHandler, overrides: Parameters<typ
         answer(req, res, next);
     });
     const apiBaseUrl = await new Promise<string>((resolve) => {
-        const server = api.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`));
+        const server = api.listen(0, "127.0.0.1", () =>
+            resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+        );
         backend = server;
     });
     return testApp({ mockAuth: false, apiBaseUrl, ...overrides });
@@ -72,7 +83,12 @@ describe("a page that loads its data on the server", () => {
     it("asks the backend as the visitor: their cookies, address, browser and request id", async () => {
         await request(await appWith(answerNote))
             .get("/notes/7")
-            .set({ Cookie: "app-access-token=abc", "User-Agent": "Visitor/1", "X-Forwarded-For": "203.0.113.7", "X-Request-ID": "req-1" });
+            .set({
+                Cookie: "app-access-token=abc",
+                "User-Agent": "Visitor/1",
+                "X-Forwarded-For": "203.0.113.7",
+                "X-Request-ID": "req-1",
+            });
         expect(asked).toHaveLength(1);
         expect(asked[0]).toMatchObject({
             path: "/api/notes/7",
@@ -89,9 +105,17 @@ describe("a page that loads its data on the server", () => {
     it("knows the address, decoded, its query and who is signed in", async () => {
         const app = await appWith(answerNote);
         const signedIn = await request(app).get("/asked/caf%C3%A9?tab=a%26b").set("Cookie", "app-access-token=abc");
-        expect(preloadedState(signedIn.text).data.pageData.asked).toEqual({ params: { name: "café" }, tab: "a&b", user: TEST_USER });
+        expect(preloadedState(signedIn.text).data.pageData.asked).toEqual({
+            params: { name: "café" },
+            tab: "a&b",
+            user: TEST_USER,
+        });
         const guest = await request(app).get("/asked/x");
-        expect(preloadedState(guest.text).data.pageData.asked).toEqual({ params: { name: "x" }, tab: null, user: null });
+        expect(preloadedState(guest.text).data.pageData.asked).toEqual({
+            params: { name: "x" },
+            tab: null,
+            user: null,
+        });
     });
 
     it("reads from the mock when the app runs on the mock", async () => {
@@ -104,7 +128,9 @@ describe("a page that loads its data on the server", () => {
 describe("a record that doesn't exist", () => {
     it("takes nothing along that was loaded for it before: another page could take it for its own", async () => {
         const app = await appWith((req, res, next) =>
-            req.path.endsWith("/first") ? answerNote(req, res, next) : void res.status(404).json(problem(404, "not_found"))
+            req.path.endsWith("/first")
+                ? answerNote(req, res, next)
+                : void res.status(404).json(problem(404, "not_found"))
         );
         const res = await request(app).get("/two-answers/9");
         expect(res.status).toBe(404);
@@ -119,7 +145,9 @@ describe("a record that doesn't exist", () => {
     });
 
     it("is a 404 with the 'Page not found' page and title", async () => {
-        const res = await request(await appWith((_req, res) => void res.status(404).json(problem(404, "not_found")))).get("/notes/9");
+        const res = await request(
+            await appWith((_req, res) => void res.status(404).json(problem(404, "not_found")))
+        ).get("/notes/9");
         expect(res.status).toBe(404);
         expect(res.text).toContain("<h1>404 - Page Not Found</h1>");
         expect(res.text).toContain("<title>Page not found · SSR Boilerplate</title>");
@@ -148,7 +176,10 @@ describe("when the data can't be had, the page goes out without it and the brows
     it("the backend fails: logged with the path, never the query", async () => {
         const app = await appWith((_req, res) => void res.status(500).json(problem(500, "internal_error")));
         expectPageWithoutData(await request(app).get("/notes/7?token=s3cret").set("X-Request-ID", "req-1"));
-        expect(error).toHaveBeenCalledExactlyOnceWith('[ssr] page data failed {"path":"/notes/7"}', expect.objectContaining({ status: 500 }));
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+            '[ssr] page data failed {"path":"/notes/7"}',
+            expect.objectContaining({ status: 500 })
+        );
     });
 
     it("leaves the request id in the log line, so the backend's own line is found", async () => {
@@ -159,7 +190,11 @@ describe("when the data can't be had, the page goes out without it and the brows
         } finally {
             logAsJson(false);
         }
-        expect(JSON.parse(String(error.mock.lastCall?.[0]))).toMatchObject({ msg: "[ssr] page data failed", request_id: "req-1", path: "/notes/7" });
+        expect(JSON.parse(String(error.mock.lastCall?.[0]))).toMatchObject({
+            msg: "[ssr] page data failed",
+            request_id: "req-1",
+            path: "/notes/7",
+        });
     });
 
     it("the backend sends the server elsewhere: no answer for the page either, so it is logged", async () => {
@@ -171,7 +206,8 @@ describe("when the data can't be had, the page goes out without it and the brows
     it("one of two calls fails: the other is let go at once, not left open for good", async () => {
         const closed = vi.fn();
         const app = await appWith((req, res) => {
-            if (req.path.endsWith("/fails")) return void setTimeout(() => res.status(500).json(problem(500, "internal_error")), 50);
+            if (req.path.endsWith("/fails"))
+                return void setTimeout(() => res.status(500).json(problem(500, "internal_error")), 50);
             req.once("close", closed);
         });
         expect((await request(app).get("/at-once")).status).toBe(200);
@@ -204,13 +240,22 @@ describe("when the data can't be had, the page goes out without it and the brows
         expect(error).toHaveBeenCalledOnce();
     });
 
-    it.each([401, 403])("the backend refuses this visitor (%i): that is an answer, not a failure to log", async (status) => {
-        expectPageWithoutData(await request(await appWith((_req, res) => void res.status(status).json(problem(status, "no")))).get("/notes/7"));
-        expect(error).not.toHaveBeenCalled();
-    });
+    it.each([401, 403])(
+        "the backend refuses this visitor (%i): that is an answer, not a failure to log",
+        async (status) => {
+            expectPageWithoutData(
+                await request(await appWith((_req, res) => void res.status(status).json(problem(status, "no")))).get(
+                    "/notes/7"
+                )
+            );
+            expect(error).not.toHaveBeenCalled();
+        }
+    );
 
     it("the answer is no JSON (a proxy's own page)", async () => {
-        expectPageWithoutData(await request(await appWith((_req, res) => void res.send("<h1>Welcome</h1>"))).get("/notes/7"));
+        expectPageWithoutData(
+            await request(await appWith((_req, res) => void res.send("<h1>Welcome</h1>"))).get("/notes/7")
+        );
         expect(error).toHaveBeenCalledOnce();
     });
 
@@ -225,7 +270,10 @@ describe("when the data can't be had, the page goes out without it and the brows
     });
 
     it("what came before the failure stays, so the browser asks for the rest only", async () => {
-        const app = await appWith((req, res, next) => (req.path.endsWith("/first") ? answerNote(req, res, next) : undefined), { pageDataTimeoutMs: 150 });
+        const app = await appWith(
+            (req, res, next) => (req.path.endsWith("/first") ? answerNote(req, res, next) : undefined),
+            { pageDataTimeoutMs: 150 }
+        );
         const res = await request(app).get("/two-answers/2");
         expect(res.status).toBe(200);
         expect(preloadedState(res.text).data.pageData).toEqual({ first: note("first") });
@@ -243,24 +291,35 @@ describe("when the data can't be had, the page goes out without it and the brows
 });
 
 describe("reading from the backend", () => {
-    const read = (path: string) => backendReader("http://backend.example.com/base/", {}, new AbortController().signal).get(path);
+    const read = (path: string) =>
+        backendReader("http://backend.example.com/base/", {}, new AbortController().signal).get(path);
 
-    it.each(["/users", "/notes/..", "/notes/.\t.", "/notes/../me", "/notes/.\t./me", "/notes/%2e%2e/me", "//me", "me", "/notes/a\\b", "/me/"])(
-        "answers 404 for %j without asking: the browser wouldn't get it either",
-        async (path) => {
-            const fetchMock = vi.fn();
-            vi.stubGlobal("fetch", fetchMock);
-            await expect(read(path)).rejects.toMatchObject({ name: "JsonApiError", status: 404, code: "not_found" });
-            expect(fetchMock).not.toHaveBeenCalled();
-        }
-    );
+    it.each([
+        "/users",
+        "/notes/..",
+        "/notes/.\t.",
+        "/notes/../me",
+        "/notes/.\t./me",
+        "/notes/%2e%2e/me",
+        "//me",
+        "me",
+        "/notes/a\\b",
+        "/me/",
+    ])("answers 404 for %j without asking: the browser wouldn't get it either", async (path) => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        await expect(read(path)).rejects.toMatchObject({ name: "JsonApiError", status: 404, code: "not_found" });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
 
     it("ends when the page's time is up, and when the caller's own is", async () => {
         const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
         vi.stubGlobal("fetch", fetchMock);
         for (const first of ["own", "page"]) {
             const time = { own: new AbortController(), page: new AbortController() };
-            await backendReader("http://backend.example.com", {}, time.page.signal).get("/notes/7", { signal: time.own.signal });
+            await backendReader("http://backend.example.com", {}, time.page.signal).get("/notes/7", {
+                signal: time.own.signal,
+            });
             const { signal } = fetchMock.mock.lastCall?.[1] ?? {};
             expect(signal?.aborted, first).toBe(false);
             time[first as "own" | "page"].abort();
@@ -269,7 +328,9 @@ describe("reading from the backend", () => {
     });
 
     it("keeps the backend's own path prefix and the query, and follows no redirect with the visitor's cookies", async () => {
-        const fetchMock = vi.fn(async () => new Response(null, { status: 302, headers: { location: "http://elsewhere.example.com/" } }));
+        const fetchMock = vi.fn(
+            async () => new Response(null, { status: 302, headers: { location: "http://elsewhere.example.com/" } })
+        );
         vi.stubGlobal("fetch", fetchMock);
         await expect(read("/notes/7?include=author")).rejects.toMatchObject({ status: 302 });
         expect(fetchMock).toHaveBeenCalledExactlyOnceWith(

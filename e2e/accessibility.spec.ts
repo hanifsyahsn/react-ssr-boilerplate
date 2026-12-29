@@ -10,7 +10,9 @@ async function barriers(page: Page): Promise<string[]> {
         .setLegacyMode()
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
-    return violations.flatMap(({ id, help, nodes }) => nodes.map((node) => `${id}: ${help} -> ${node.target.join(" ")}`));
+    return violations.flatMap(({ id, help, nodes }) =>
+        nodes.map((node) => `${id}: ${help} -> ${node.target.join(" ")}`)
+    );
 }
 
 for (const path of [
@@ -54,7 +56,10 @@ test("the account pages have none either", async ({ page }) => {
     expect(await barriers(page), "change password").toEqual([]);
 });
 
-test("the keyboard gets past the navigation: the skip link shows up and leads into the page", async ({ page, browserName }) => {
+test("the keyboard gets past the navigation: the skip link shows up and leads into the page", async ({
+    page,
+    browserName,
+}) => {
     await open(page, "/auth/login");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).not.toBeInViewport();
@@ -70,7 +75,9 @@ test("the keyboard gets past the navigation: the skip link shows up and leads in
     expect(new URL(page.url()).hash).toBe("");
 });
 
-test("a page change moves title, focus and scroll position like a page load, and back returns to the place", async ({ page }) => {
+test("a page change moves title, focus and scroll position like a page load, and back returns to the place", async ({
+    page,
+}) => {
     await open(page, "/");
     await page.evaluate(() => {
         document.body.style.minHeight = "3000px";

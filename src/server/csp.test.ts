@@ -51,7 +51,10 @@ afterEach(() => {
 
 describe("page policy (AD-40)", () => {
     beforeEach(() => {
-        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ title: "x" }) })));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ title: "x" }) }))
+        );
     });
 
     it("is enforced and lets only nonced scripts, own styles, same-site requests and the demo page's one outside call through", async () => {
@@ -67,14 +70,17 @@ describe("page policy (AD-40)", () => {
         expect(res.headers[HEADER]?.split("; ")).toEqual(policyWith(nonceOf(res)));
     });
 
-    it.each(["/", "/no-such-page"])("only reports on %s with cspReportOnly, where framing stays forbidden", async (path) => {
-        const res = await request(testApp({ cspReportOnly: true })).get(path);
-        const nonce = nonceOf(res, REPORT_ONLY_HEADER);
-        expect(res.headers[REPORT_ONLY_HEADER]?.split("; ")).toEqual(policyWith(nonce));
-        expect(res.headers[HEADER]).toBe(SHORT_POLICY);
-        // The reported policy fits the page: the same nonce is on its tags.
-        for (const tag of codeTags(res.text)) expect(tag).toContain(` nonce="${nonce}"`);
-    });
+    it.each(["/", "/no-such-page"])(
+        "only reports on %s with cspReportOnly, where framing stays forbidden",
+        async (path) => {
+            const res = await request(testApp({ cspReportOnly: true })).get(path);
+            const nonce = nonceOf(res, REPORT_ONLY_HEADER);
+            expect(res.headers[REPORT_ONLY_HEADER]?.split("; ")).toEqual(policyWith(nonce));
+            expect(res.headers[HEADER]).toBe(SHORT_POLICY);
+            // The reported policy fits the page: the same nonce is on its tags.
+            for (const tag of codeTags(res.text)) expect(tag).toContain(` nonce="${nonce}"`);
+        }
+    );
 
     it("uses a new 128-bit nonce for every response", async () => {
         const app = testApp();
@@ -86,29 +92,34 @@ describe("page policy (AD-40)", () => {
     it.each(routes.map((r) => (r.path === "*" ? "/no-such-page" : r.path)))(
         "leaves no script or style on %s that the policy blocks",
         async (path) => {
-            const res = await request(testApp({ liveReloadMode: "prompt" })).get(path).set("Cookie", VALID_ACCESS);
+            const res = await request(testApp({ liveReloadMode: "prompt" }))
+                .get(path)
+                .set("Cookie", VALID_ACCESS);
             expectOnlyNoncedCode(res);
             expect(res.text).toContain("/__livereload"); // the live reload script is among the checked ones
         }
     );
 
-    it.each([false, true])("is not on answers that are not pages, which keep the short one (cspReportOnly %s)", async (cspReportOnly) => {
-        const app = testApp({ cspReportOnly });
-        const answers: [path: string, status: number][] = [
-            ["/healthz", 200],
-            ["/api/me", 401],
-            ["/_app/bundle.test1234.js", 200],
-            ["/_app/gone.js", 404],
-            ["/account/devices", 302], // a guest on a protected page
-            [`/${"x".repeat(MAX_PAGE_PATH_LENGTH)}`, 414],
-        ];
-        for (const [path, status] of answers) {
-            const { headers, status: answered } = await request(app).get(path);
-            expect(answered, path).toBe(status);
-            expect(headers[HEADER], path).toBe(SHORT_POLICY);
-            expect(headers[REPORT_ONLY_HEADER], path).toBeUndefined();
+    it.each([false, true])(
+        "is not on answers that are not pages, which keep the short one (cspReportOnly %s)",
+        async (cspReportOnly) => {
+            const app = testApp({ cspReportOnly });
+            const answers: [path: string, status: number][] = [
+                ["/healthz", 200],
+                ["/api/me", 401],
+                ["/_app/bundle.test1234.js", 200],
+                ["/_app/gone.js", 404],
+                ["/account/devices", 302], // a guest on a protected page
+                [`/${"x".repeat(MAX_PAGE_PATH_LENGTH)}`, 414],
+            ];
+            for (const [path, status] of answers) {
+                const { headers, status: answered } = await request(app).get(path);
+                expect(answered, path).toBe(status);
+                expect(headers[HEADER], path).toBe(SHORT_POLICY);
+                expect(headers[REPORT_ONLY_HEADER], path).toBeUndefined();
+            }
         }
-    });
+    );
 
     it("has no live reload tag when live reload is off", async () => {
         const res = await request(testApp()).get("/");
@@ -194,7 +205,12 @@ describe("POST /csp-report (AD-40)", () => {
         ["a report that is not an object", '{"csp-report":"x"}', "application/csp-report", 400],
         ["a list instead of a report", '{"csp-report":[]}', "application/csp-report", 400],
         ["another content type", report(), "application/json", 400],
-        ["a body over the size limit", report({ "original-policy": "x".repeat(17 * 1024) }), "application/csp-report", 413],
+        [
+            "a body over the size limit",
+            report({ "original-policy": "x".repeat(17 * 1024) }),
+            "application/csp-report",
+            413,
+        ],
     ])("refuses %s with an empty answer and no log line", async (_label, body, type, status) => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await post(testApp(), body, type);
@@ -207,7 +223,8 @@ describe("POST /csp-report (AD-40)", () => {
     it("stops logging a flood after 60 lines, says so once, and logs again the next minute", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         const app = testApp();
-        for (let i = 0; i < MAX_REPORTS_LOGGED_PER_MINUTE + 5; i++) expect((await post(app, report())).status).toBe(204);
+        for (let i = 0; i < MAX_REPORTS_LOGGED_PER_MINUTE + 5; i++)
+            expect((await post(app, report())).status).toBe(204);
         expect(MAX_REPORTS_LOGGED_PER_MINUTE).toBe(60);
         expect(warn).toHaveBeenCalledTimes(61);
         expect(warn.mock.calls[60]?.[0]).toBe("[csp] too many reports, not all of this minute are logged");

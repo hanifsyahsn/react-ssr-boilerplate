@@ -45,7 +45,8 @@ export const INVALID_CHALLENGE = "invalid_challenge";
 export const RESEND_LIMIT_REACHED = "resend_limit_reached";
 
 /** Shown after a password change (this device stays signed in, the backend signed every other one out). */
-export const PASSWORD_CHANGED = "Your password was changed. You're still signed in here; other devices were signed out.";
+export const PASSWORD_CHANGED =
+    "Your password was changed. You're still signed in here; other devices were signed out.";
 
 /** Reset password / verify email: the link's token is unknown, already used or expired. Ask for a new link. */
 export const INVALID_TOKEN = "invalid_token";

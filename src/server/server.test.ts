@@ -6,17 +6,32 @@ import { DEV_API_BASE_URL } from "./startupEnv";
 const { createApp, createShutdown, listen, loadDotenv, shutdown } = vi.hoisted(() => {
     const listen = vi.fn();
     const shutdown = vi.fn();
-    return { listen, createApp: vi.fn(() => ({ listen })), loadDotenv: vi.fn(), shutdown, createShutdown: vi.fn((..._args: unknown[]) => shutdown) };
+    return {
+        listen,
+        createApp: vi.fn(() => ({ listen })),
+        loadDotenv: vi.fn(),
+        shutdown,
+        createShutdown: vi.fn((..._args: unknown[]) => shutdown),
+    };
 });
 vi.mock("./shutdown", () => ({ createShutdown }));
 vi.mock("./app", () => ({ createApp }));
-vi.mock("./clientAssets", () => ({ readClientAssets: () => ({ js: ["/_app/bundle.x.js"], css: "/_app/styles.x.css", pages: {} }) }));
+vi.mock("./clientAssets", () => ({
+    readClientAssets: () => ({ js: ["/_app/bundle.x.js"], css: "/_app/styles.x.css", pages: {} }),
+}));
 vi.mock("dotenv", () => ({ default: { config: loadDotenv } })); // never this machine's .env
 
 class Exit extends Error {}
 
 async function startServer(env: Record<string, string | undefined>) {
-    const keys = ["NODE_ENV", "API_BASE_URL", "MOCK_AUTH", "ALLOW_MOCK_AUTH_IN_PRODUCTION", "LIVE_RELOAD", "CSP_REPORT_ONLY"];
+    const keys = [
+        "NODE_ENV",
+        "API_BASE_URL",
+        "MOCK_AUTH",
+        "ALLOW_MOCK_AUTH_IN_PRODUCTION",
+        "LIVE_RELOAD",
+        "CSP_REPORT_ONLY",
+    ];
     for (const key of keys) vi.stubEnv(key, env[key]);
     vi.spyOn(process, "on").mockReturnValue(process); // no signal handlers left on the test worker
     const exit = vi.spyOn(process, "exit").mockImplementation(() => {
@@ -50,7 +65,11 @@ describe("server start (AD-39)", () => {
     });
 
     it("stops with exit code 1 before listening when production has MOCK_AUTH=true alone, and logs the flag", async () => {
-        const { exit, errors } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", MOCK_AUTH: "true" });
+        const { exit, errors } = await startServer({
+            NODE_ENV: "production",
+            API_BASE_URL: "http://api:8080",
+            MOCK_AUTH: "true",
+        });
         expect(exit).toHaveBeenCalledWith(1);
         expect(errors).toContain("ALLOW_MOCK_AUTH_IN_PRODUCTION=true");
         expect(listen).not.toHaveBeenCalled();
@@ -75,7 +94,9 @@ describe("server start (AD-39)", () => {
     it("listens in development with the mock and no API_BASE_URL, on the default backend address", async () => {
         const { exit } = await startServer({ NODE_ENV: "development", MOCK_AUTH: "true" });
         expect(exit).not.toHaveBeenCalled();
-        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: true, apiBaseUrl: DEV_API_BASE_URL }));
+        expect(createApp).toHaveBeenCalledWith(
+            expect.objectContaining({ mockAuth: true, apiBaseUrl: DEV_API_BASE_URL })
+        );
         expect(listen).toHaveBeenCalledTimes(1);
     });
 
@@ -88,25 +109,42 @@ describe("server start (AD-39)", () => {
         });
         expect(exit).not.toHaveBeenCalled();
         expect(warnings).toContain("MOCK_AUTH=true");
-        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: true, apiBaseUrl: "http://api:8080" }));
+        expect(createApp).toHaveBeenCalledWith(
+            expect.objectContaining({ mockAuth: true, apiBaseUrl: "http://api:8080" })
+        );
         expect(listen).toHaveBeenCalledTimes(1);
     });
 
     it("only reports page policy violations with CSP_REPORT_ONLY=true, and the log says nothing is blocked (AD-40)", async () => {
-        const { warnings } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", CSP_REPORT_ONLY: "true" });
+        const { warnings } = await startServer({
+            NODE_ENV: "production",
+            API_BASE_URL: "http://api:8080",
+            CSP_REPORT_ONLY: "true",
+        });
         expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ cspReportOnly: true }));
         expect(warnings).toMatch(/CSP_REPORT_ONLY=true.*nothing is blocked/);
         expect(listen).toHaveBeenCalledTimes(1);
     });
 
-    it.each([undefined, "", "1", "TRUE", "yes", "false"])("enforces the page policy with CSP_REPORT_ONLY %j, without a warning (AD-40)", async (value) => {
-        const { warnings } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080", CSP_REPORT_ONLY: value });
-        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ cspReportOnly: false }));
-        expect(warnings).not.toContain("CSP_REPORT_ONLY");
-    });
+    it.each([undefined, "", "1", "TRUE", "yes", "false"])(
+        "enforces the page policy with CSP_REPORT_ONLY %j, without a warning (AD-40)",
+        async (value) => {
+            const { warnings } = await startServer({
+                NODE_ENV: "production",
+                API_BASE_URL: "http://api:8080",
+                CSP_REPORT_ONLY: value,
+            });
+            expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ cspReportOnly: false }));
+            expect(warnings).not.toContain("CSP_REPORT_ONLY");
+        }
+    );
 
     it.each([
-        ["one JSON object per line in production", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, /^\{.*"msg":"\[x\] failed".*\}$/],
+        [
+            "one JSON object per line in production",
+            { NODE_ENV: "production", API_BASE_URL: "http://api:8080" },
+            /^\{.*"msg":"\[x\] failed".*\}$/,
+        ],
         ["plain text in development", { NODE_ENV: "development", MOCK_AUTH: "true" }, /^\[x\] failed$/],
     ])("logs %s (AD-43)", async (_case, env, line) => {
         await startServer(env);
@@ -117,7 +155,8 @@ describe("server start (AD-39)", () => {
 
     it("logs a promise nobody waited for and goes on: one page's mistake must not end every other visitor's request", async () => {
         const { exit } = await startServer({ NODE_ENV: "development", MOCK_AUTH: "true" });
-        const [, onRejection] = vi.mocked(process.on).mock.calls.find(([event]) => String(event) === "unhandledRejection") ?? [];
+        const [, onRejection] =
+            vi.mocked(process.on).mock.calls.find(([event]) => String(event) === "unhandledRejection") ?? [];
         const reason = new Error("second call failed");
         (onRejection as (err: unknown) => void)(reason);
         expect(console.error).toHaveBeenLastCalledWith("[server] unhandled rejection", reason);
@@ -127,7 +166,12 @@ describe("server start (AD-39)", () => {
     it.each([
         ["in development, started by npm run dev", { NODE_ENV: "development", MOCK_AUTH: "true" }, true, true],
         ["never in development started by hand", { NODE_ENV: "development", MOCK_AUTH: "true" }, false, false],
-        ["never in production, whatever started it", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, true, false],
+        [
+            "never in production, whatever started it",
+            { NODE_ENV: "production", API_BASE_URL: "http://api:8080" },
+            true,
+            false,
+        ],
     ])("stops when the process that started it closes its channel: %s", async (_case, env, connected, stops) => {
         const before = Object.getOwnPropertyDescriptor(process, "connected");
         Object.defineProperty(process, "connected", { value: connected, configurable: true });
@@ -137,12 +181,17 @@ describe("server start (AD-39)", () => {
             if (before) Object.defineProperty(process, "connected", before);
             else Reflect.deleteProperty(process, "connected");
         }
-        for (const [event, listener] of vi.mocked(process.on).mock.calls) if (String(event) === "disconnect") (listener as () => void)();
+        for (const [event, listener] of vi.mocked(process.on).mock.calls)
+            if (String(event) === "disconnect") (listener as () => void)();
         expect(shutdown).toHaveBeenCalledTimes(stops ? 1 : 0);
     });
 
     it.each([
-        ["0.3 s in development, or an open tab would hold up every restart", { NODE_ENV: "development", MOCK_AUTH: "true" }, { graceMs: 300 }],
+        [
+            "0.3 s in development, or an open tab would hold up every restart",
+            { NODE_ENV: "development", MOCK_AUTH: "true" },
+            { graceMs: 300 },
+        ],
         ["the full time in production", { NODE_ENV: "production", API_BASE_URL: "http://api:8080" }, {}],
     ])("gives open connections %s when it stops", async (_case, env, options) => {
         await startServer(env);
@@ -152,7 +201,9 @@ describe("server start (AD-39)", () => {
     it("listens in production against the real backend with only API_BASE_URL set", async () => {
         const { exit } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
         expect(exit).not.toHaveBeenCalled();
-        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ mockAuth: false, apiBaseUrl: "http://api:8080" }));
+        expect(createApp).toHaveBeenCalledWith(
+            expect.objectContaining({ mockAuth: false, apiBaseUrl: "http://api:8080" })
+        );
         expect(listen).toHaveBeenCalledTimes(1);
     });
 });

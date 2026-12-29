@@ -58,15 +58,18 @@ describe("usePolling (AD-33)", () => {
         expect(call).toHaveBeenCalledTimes(2);
     });
 
-    it.each(["visible", "hidden"] as const)("goes on when the computer's clock is set back while the tab is %s", async (tab) => {
-        const call = vi.fn();
-        renderHook(() => usePolling(call, MINUTE));
-        await turn(tab);
-        vi.setSystemTime(Date.now() - 60 * MINUTE);
-        await pass(MINUTE);
-        await turn("visible");
-        expect(call).toHaveBeenCalledTimes(1);
-    });
+    it.each(["visible", "hidden"] as const)(
+        "goes on when the computer's clock is set back while the tab is %s",
+        async (tab) => {
+            const call = vi.fn();
+            renderHook(() => usePolling(call, MINUTE));
+            await turn(tab);
+            vi.setSystemTime(Date.now() - 60 * MINUTE);
+            await pass(MINUTE);
+            await turn("visible");
+            expect(call).toHaveBeenCalledTimes(1);
+        }
+    );
 
     it("catches up at once after the computer slept, its timers too", async () => {
         const call = vi.fn();
@@ -127,7 +130,9 @@ describe("usePolling (AD-33)", () => {
 
     it("is off with null and starts with an interval", async () => {
         const call = vi.fn();
-        const { rerender } = renderHook(({ every }) => usePolling(call, every), { initialProps: { every: null as number | null } });
+        const { rerender } = renderHook(({ every }) => usePolling(call, every), {
+            initialProps: { every: null as number | null },
+        });
         await pass(5 * MINUTE);
         await turn("visible");
         expect(call).not.toHaveBeenCalled();

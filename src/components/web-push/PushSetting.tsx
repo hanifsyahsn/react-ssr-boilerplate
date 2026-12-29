@@ -13,7 +13,11 @@ export function PushSetting() {
         <section className="push-setting" aria-labelledby="push-setting-title">
             <h2 id="push-setting-title">Push notifications on this device</h2>
             <p className="push-text" aria-live="polite">
-                {status === "blocked" ? PUSH_BLOCKED : status === "on" ? "On. Signing out turns them off here." : "Off."}
+                {status === "blocked"
+                    ? PUSH_BLOCKED
+                    : status === "on"
+                      ? "On. Signing out turns them off here."
+                      : "Off."}
             </p>
             {error && (
                 <p className="push-error" role="alert">

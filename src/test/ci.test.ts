@@ -38,7 +38,8 @@ describe.each(workflows)("CI: %s", (file) => {
     });
 
     it("stops a job that hangs", () => {
-        for (const [name, job] of Object.entries(jobsOf(yaml))) expect(job, name).toMatch(/^ {4}timeout-minutes: \d+$/m);
+        for (const [name, job] of Object.entries(jobsOf(yaml)))
+            expect(job, name).toMatch(/^ {4}timeout-minutes: \d+$/m);
     });
 });
 
@@ -46,7 +47,7 @@ describe("what CI checks", () => {
     const jobs = jobsOf(read(".github/workflows/ci.yml"));
 
     it.each([
-        ["check", ["lint", "typecheck", "test:coverage", "build"]],
+        ["check", ["lint", "format:check", "typecheck", "test:coverage", "build"]],
         ["e2e", ["test:e2e"]],
         ["image", ["check:image"]],
         ["secrets", ["check:secrets"]],
@@ -58,14 +59,17 @@ describe("what CI checks", () => {
     });
 
     it("a newer push stops the older run, but every commit on master, development and production keeps its result", () => {
-        const [, kept] = /^concurrency:\n {2}group: ci-\$\{\{ contains\(fromJSON\('(\[.+\])'\), github\.ref\) && github\.run_id \|\| github\.ref \}\}\n {2}cancel-in-progress: true\n/m.exec(
-            read(".github/workflows/ci.yml")
-        ) as RegExpExecArray;
+        const [, kept] =
+            /^concurrency:\n {2}group: ci-\$\{\{ contains\(fromJSON\('(\[.+\])'\), github\.ref\) && github\.run_id \|\| github\.ref \}\}\n {2}cancel-in-progress: true\n/m.exec(
+                read(".github/workflows/ci.yml")
+            ) as RegExpExecArray;
         expect(JSON.parse(kept)).toEqual(["refs/heads/master", "refs/heads/development", "refs/heads/production"]);
     });
 
     it("the image check never takes a container's name from the shell it runs in", () => {
-        expect(read("scripts/check-image.sh")).toMatch(/^unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES$/m);
+        expect(read("scripts/check-image.sh")).toMatch(
+            /^unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES$/m
+        );
     });
 
     it("the search for secrets sees the whole history", () => {

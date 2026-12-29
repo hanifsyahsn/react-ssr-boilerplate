@@ -1,5 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_CLASS, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_FADE_AFTER_S, LOADER_HTML } from "./boot";
+import {
+    BUNDLE_RETRY_SCRIPT,
+    BUNDLE_SCRIPT_CLASS,
+    EARLY_INPUT_SCRIPT,
+    LOADER_CSS,
+    LOADER_FADE_AFTER_S,
+    LOADER_HTML,
+} from "./boot";
 import { APP_VERSION } from "../version";
 
 // AD-11: the inline parts of the HTML shell, run the way a browser runs them.
@@ -112,14 +119,15 @@ describe("bundle that fails to load (a page naming a bundle the current deploy d
         const win = {} as { __reloadOnce: () => boolean };
         const location = { reload: vi.fn(), pathname };
         const { addEventListener, removeEventListener } = EventTarget.prototype;
-        new Function("document", "sessionStorage", "location", "window", "addEventListener", "removeEventListener", BUNDLE_RETRY_SCRIPT)(
-            page,
-            sessionStorage,
-            location,
-            win,
-            addEventListener.bind(events),
-            removeEventListener.bind(events)
-        );
+        new Function(
+            "document",
+            "sessionStorage",
+            "location",
+            "window",
+            "addEventListener",
+            "removeEventListener",
+            BUNDLE_RETRY_SCRIPT
+        )(page, sessionStorage, location, win, addEventListener.bind(events), removeEventListener.bind(events));
         const fail = (src = "https://app.test/_app/bundle.0ld0ld00.js", className = BUNDLE_SCRIPT_CLASS) => {
             const script = page.createElement("script");
             script.className = className;
@@ -212,7 +220,9 @@ describe("the line at the top while the page gets ready: markup and CSS", () => 
 
     it("shows only after 0.15 s (no flash on a fast load) and goes away by itself after 10 s, in case the bundle never runs", () => {
         expect(LOADER_FADE_AFTER_S).toBe(10);
-        expect(LOADER_CSS).toContain("opacity: 0;\n                animation: boot-loader-in 0.2s 0.15s forwards, boot-loader-out 0.3s 10s forwards;");
+        expect(LOADER_CSS).toContain(
+            "opacity: 0;\n                animation: boot-loader-in 0.2s 0.15s forwards, boot-loader-out 0.3s 10s forwards;"
+        );
         expect(LOADER_CSS).toContain("@keyframes boot-loader-in { to { opacity: 1; } }");
         expect(LOADER_CSS).toMatch(/@keyframes boot-loader-out \{[^@]*to \{ opacity: 0; visibility: hidden; \} \}/);
     });

@@ -7,7 +7,8 @@ const path = require("node:path");
 const APP_ENTRY = "main";
 const PAGE_PREFIX = "page-";
 
-const scriptsOf = (files) => files.filter((file) => file.startsWith("_app/") && file.endsWith(".js")).map((file) => `/${file}`);
+const scriptsOf = (files) =>
+    files.filter((file) => file.startsWith("_app/") && file.endsWith(".js")).map((file) => `/${file}`);
 
 /**
  * From `{ <chunk group name>: [emitted files] }`: the scripts every page needs (in loading order), the one stylesheet
@@ -16,15 +17,21 @@ const scriptsOf = (files) => files.filter((file) => file.startsWith("_app/") && 
 function clientAssetsManifest(groups) {
     const js = scriptsOf(groups[APP_ENTRY] ?? []);
     if (js.length === 0) throw new Error("client-assets.json: the app has no _app/*.js");
-    const css = [...new Set(Object.values(groups).flat())].filter((file) => file.startsWith("_app/") && file.endsWith(".css"));
+    const css = [...new Set(Object.values(groups).flat())].filter(
+        (file) => file.startsWith("_app/") && file.endsWith(".css")
+    );
     // One stylesheet for all pages: a page's own would arrive after its HTML, which would show unstyled first.
-    if (css.length !== 1) throw new Error(`client-assets.json: expected one _app/*.css, found ${css.length ? css.join(", ") : "none"}`);
+    if (css.length !== 1)
+        throw new Error(`client-assets.json: expected one _app/*.css, found ${css.length ? css.join(", ") : "none"}`);
     const pages = {};
     for (const [name, files] of Object.entries(groups)) {
         if (!name.startsWith(PAGE_PREFIX)) continue;
         const own = scriptsOf(files).filter((file) => !js.includes(file));
         // Something else imports the page directly, so its code went into the bundle of every page.
-        if (own.length === 0) throw new Error(`client-assets.json: ${name} has no file of its own, is the page imported outside src/routes.ts?`);
+        if (own.length === 0)
+            throw new Error(
+                `client-assets.json: ${name} has no file of its own, is the page imported outside src/routes.ts?`
+            );
         pages[name.slice(PAGE_PREFIX.length)] = own;
     }
     return { js, css: `/${css[0]}`, pages };
@@ -40,7 +47,9 @@ class ClientAssetsManifestPlugin {
         // thrown one ends webpack's watch mode (scripts/dev.js) instead of waiting for the next save.
         compiler.hooks.afterEmit.tap("ClientAssetsManifestPlugin", (compilation) => {
             if (compilation.errors.length > 0) return;
-            const groups = Object.fromEntries([...compilation.namedChunkGroups].map(([name, group]) => [name, group.getFiles()]));
+            const groups = Object.fromEntries(
+                [...compilation.namedChunkGroups].map(([name, group]) => [name, group.getFiles()])
+            );
             try {
                 const manifest = JSON.stringify(clientAssetsManifest(groups));
                 fs.mkdirSync(path.dirname(this.file), { recursive: true });

@@ -52,14 +52,22 @@ describe("deserialize (AD-16)", () => {
                 id: "1",
                 attributes: {},
                 relationships: {
-                    tags: { data: [{ type: "tags", id: "a" }, { type: "tags", id: "b" }] },
+                    tags: {
+                        data: [
+                            { type: "tags", id: "a" },
+                            { type: "tags", id: "b" },
+                        ],
+                    },
                     watchers: { data: [] },
                     parent: { data: null },
                 },
             },
             included: [{ type: "tags", id: "a", attributes: { label: "home" } }],
         });
-        expect(note.tags).toEqual([{ id: "a", type: "tags", label: "home" }, { id: "b", type: "tags" }]);
+        expect(note.tags).toEqual([
+            { id: "a", type: "tags", label: "home" },
+            { id: "b", type: "tags" },
+        ]);
         expect(note.watchers).toEqual([]);
         expect(note.parent).toBeNull();
     });
@@ -119,8 +127,18 @@ describe("deserialize (AD-16)", () => {
     it("resolves the same included resource fully on two branches (only a loop is cut)", () => {
         const doc: JsonApiDocument = {
             data: [
-                { type: "notes", id: "1", attributes: {}, relationships: { created_by: { data: { type: "users", id: "7" } } } },
-                { type: "notes", id: "2", attributes: {}, relationships: { created_by: { data: { type: "users", id: "7" } } } },
+                {
+                    type: "notes",
+                    id: "1",
+                    attributes: {},
+                    relationships: { created_by: { data: { type: "users", id: "7" } } },
+                },
+                {
+                    type: "notes",
+                    id: "2",
+                    attributes: {},
+                    relationships: { created_by: { data: { type: "users", id: "7" } } },
+                },
             ],
             included: [{ type: "users", id: "7", attributes: { name: "Jane" } }],
         };
@@ -148,11 +166,19 @@ describe("deserialize (AD-16)", () => {
             meta: { page: 1, page_size: 20, total: 0, total_page: 0 },
             links: { self: "/api/notes", next: null },
         });
-        expect(page).toEqual({ data: [], meta: { page: 1, page_size: 20, total: 0, total_page: 0 }, links: { self: "/api/notes", next: null } });
+        expect(page).toEqual({
+            data: [],
+            meta: { page: 1, page_size: 20, total: 0, total_page: 0 },
+            links: { self: "/api/notes", next: null },
+        });
     });
 
     it("gives null data for a meta-only document", () => {
-        expect(deserialize({ meta: { message: "sent" } })).toEqual({ data: null, meta: { message: "sent" }, links: undefined });
+        expect(deserialize({ meta: { message: "sent" } })).toEqual({
+            data: null,
+            meta: { message: "sent" },
+            links: undefined,
+        });
     });
 
     it("refuses a list where one resource is expected, and the other way round", () => {

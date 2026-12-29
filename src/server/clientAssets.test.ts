@@ -17,7 +17,11 @@ function manifest(content: string) {
 }
 
 describe("readClientAssets", () => {
-    const VALID = { js: ["/_app/vendor.1.js", "/_app/bundle.2.js"], css: "/_app/styles.3.css", pages: { home: ["/_app/page-home.4.js"] } };
+    const VALID = {
+        js: ["/_app/vendor.1.js", "/_app/bundle.2.js"],
+        css: "/_app/styles.3.css",
+        pages: { home: ["/_app/page-home.4.js"] },
+    };
 
     it("returns the scripts, the stylesheet and each page's files the client build wrote", () => {
         expect(readClientAssets(manifest(JSON.stringify(VALID)))).toEqual(VALID);
@@ -46,7 +50,9 @@ describe("readClientAssets", () => {
         ["a page with a name that could break out", { pages: { home: ['/_app/p.js"x.js'] } }],
         ["a page without a file", { pages: { home: [] } }],
     ])("refuses a manifest with %s", (_name, change) => {
-        expect(() => readClientAssets(manifest(JSON.stringify({ ...VALID, ...change })))).toThrow(/must be \{"js": \["\/_app\/\.\.\."\]/);
+        expect(() => readClientAssets(manifest(JSON.stringify({ ...VALID, ...change })))).toThrow(
+            /must be \{"js": \["\/_app\/\.\.\."\]/
+        );
     });
 
     it("refuses null", () => {

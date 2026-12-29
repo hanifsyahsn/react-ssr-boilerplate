@@ -93,8 +93,10 @@ function run({ audit, exceptions, today, log }) {
         return 2;
     }
     for (const { id, reviewBy } of result.accepted) log(`accepted  ${id} (review by ${reviewBy})`);
-    for (const { id } of result.unused) log(`unused    ${id}: no longer reported, remove it from audit-exceptions.json`);
-    for (const { id, reviewBy, reason } of result.overdue) log(`OVERDUE   ${id}: review was due ${reviewBy} (${reason})`);
+    for (const { id } of result.unused)
+        log(`unused    ${id}: no longer reported, remove it from audit-exceptions.json`);
+    for (const { id, reviewBy, reason } of result.overdue)
+        log(`OVERDUE   ${id}: review was due ${reviewBy} (${reason})`);
     for (const { id, name, severity, title, url } of result.blocking) {
         log(`BLOCKING  ${id} ${severity} in ${name}: ${title}${url ? ` ${url}` : ""}`);
     }
@@ -102,7 +104,9 @@ function run({ audit, exceptions, today, log }) {
         log("Dependency audit passed: no open high or critical advisory in production dependencies.");
         return 0;
     }
-    log("Dependency audit failed: update the package, or accept the advisory in scripts/audit-exceptions.json with a reason.");
+    log(
+        "Dependency audit failed: update the package, or accept the advisory in scripts/audit-exceptions.json with a reason."
+    );
     return 1;
 }
 

@@ -24,20 +24,27 @@ async function run({ dockerfile, releases, log }) {
         if (!used) throw new Error("no exact Node version in the Dockerfile (ARG NODE_IMAGE=node:x.y.z-...)");
         list = await releases();
         // Also when the list has another form one day: then this check would pass for ever.
-        if (!Array.isArray(list) || !list.some(({ version, security }) => version === `v${used}` && typeof security === "boolean")) {
+        if (
+            !Array.isArray(list) ||
+            !list.some(({ version, security }) => version === `v${used}` && typeof security === "boolean")
+        ) {
             throw new Error(`Node ${used} is not in Node's list of releases`);
         }
     } catch (error) {
         log(`Node check could not run: ${error.message}`);
         return 2;
     }
-    const fixes = list.filter(({ version, security }) => security && parts(version)[0] === parts(used)[0] && isNewer(version, used));
+    const fixes = list.filter(
+        ({ version, security }) => security && parts(version)[0] === parts(used)[0] && isNewer(version, used)
+    );
     if (fixes.length === 0) {
         log(`Node check passed: no newer security release than ${used}.`);
         return 0;
     }
     for (const { version, date } of fixes) log(`SECURITY  ${version} (${date})`);
-    log(`Node check failed: the Dockerfile uses ${used}. Move NODE_IMAGE to the newest release (build.md, "Node version").`);
+    log(
+        `Node check failed: the Dockerfile uses ${used}. Move NODE_IMAGE to the newest release (build.md, "Node version").`
+    );
     return 1;
 }
 

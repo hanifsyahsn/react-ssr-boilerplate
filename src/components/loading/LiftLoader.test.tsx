@@ -33,12 +33,10 @@ function Form() {
     const [note, setNote] = useState("");
     const [role, setRole] = useState("user");
     const [agree, setAgree] = useState(false);
-    const track =
-        (set: (v: string) => void, name: string) =>
-        (e: { target: { value: string } }) => {
-            onChange(name, e.target.value);
-            set(e.target.value);
-        };
+    const track = (set: (v: string) => void, name: string) => (e: { target: { value: string } }) => {
+        onChange(name, e.target.value);
+        set(e.target.value);
+    };
     return (
         <form>
             <input aria-label="email" type="email" value={email} onChange={track(setEmail, "email")} />
@@ -88,10 +86,14 @@ function Filters() {
                 <option value="new">Newest</option>
                 <option value="old">Oldest</option>
             </select>
-            <select aria-label="status" value={status} onChange={(e) => {
+            <select
+                aria-label="status"
+                value={status}
+                onChange={(e) => {
                     onChange("status", e.target.value);
                     setStatus(e.target.value);
-                }}>
+                }}
+            >
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
             </select>
@@ -106,7 +108,11 @@ function Filters() {
                 <option value="1">One</option>
                 <option value="2">Two</option>
             </select>
-            <select aria-label="tags" multiple onChange={(e) => onChange("tags", Array.from(e.target.selectedOptions, (o) => o.value).join(","))}>
+            <select
+                aria-label="tags"
+                multiple
+                onChange={(e) => onChange("tags", Array.from(e.target.selectedOptions, (o) => o.value).join(","))}
+            >
                 <option value="x">X</option>
                 <option value="y">Y</option>
             </select>
@@ -355,6 +361,10 @@ describe("syncTypedValues (text typed before React listened)", () => {
             count = syncTypedValues(root);
         });
         expect(count).toBe(3);
-        expect(onChange.mock.calls).toEqual([["sort", "old"], ["team", "b"], ["tags", "x,y"]]);
+        expect(onChange.mock.calls).toEqual([
+            ["sort", "old"],
+            ["team", "b"],
+            ["tags", "x,y"],
+        ]);
     });
 });

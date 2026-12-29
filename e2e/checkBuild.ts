@@ -16,6 +16,9 @@ export default function checkBuild(): void {
     const server = readFileSync(path.join(ROOT, "dist/server/server.js"), "utf8");
     if (server.includes("sourceMappingURL=data:")) throw new Error(`dist/ holds a development server. ${FIX}`);
     const { version } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
-    const scripts = files.filter((file) => file.endsWith(".js")).map((file) => readFileSync(path.join(bundles, file), "utf8"));
-    if (!server.includes(version) || !scripts.some((script) => script.includes(version))) throw new Error(`dist/ is not version ${version}. ${FIX}`);
+    const scripts = files
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => readFileSync(path.join(bundles, file), "utf8"));
+    if (!server.includes(version) || !scripts.some((script) => script.includes(version)))
+        throw new Error(`dist/ is not version ${version}. ${FIX}`);
 }

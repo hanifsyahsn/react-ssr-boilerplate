@@ -88,7 +88,9 @@ describe("Top-level error boundary (AD-28)", () => {
         vi.stubGlobal("__reportError", report);
         renderAt("/boom");
         expect(report).toHaveBeenCalledTimes(1);
-        expect(report).toHaveBeenCalledWith(expect.objectContaining({ message: "secret detail: db password is hunter2" }));
+        expect(report).toHaveBeenCalledWith(
+            expect.objectContaining({ message: "secret detail: db password is hunter2" })
+        );
         vi.unstubAllGlobals();
     });
 

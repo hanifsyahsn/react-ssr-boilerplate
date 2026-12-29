@@ -27,7 +27,9 @@ export function usePageData<T>(
     });
     const [fromServer] = useState(() => {
         const { pageData, pageDataOf } = store.getState().data;
-        return key !== null && pageDataOf === address && Object.keys(pageData).includes(key) ? { key, data: pageData[key] as T } : undefined;
+        return key !== null && pageDataOf === address && Object.keys(pageData).includes(key)
+            ? { key, data: pageData[key] as T }
+            : undefined;
     });
 
     useEffect(() => {

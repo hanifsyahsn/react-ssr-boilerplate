@@ -111,7 +111,8 @@ function LoginPage() {
         event.preventDefault();
         // Read from the form, not from React state: a box ticked before React listened (AD-11) is only in the DOM,
         // and the hand-over of typed values leaves checkboxes alone.
-        const trustDevice = (event.currentTarget.elements.namedItem("trust-device") as HTMLInputElement | null)?.checked === true;
+        const trustDevice =
+            (event.currentTarget.elements.namedItem("trust-device") as HTMLInputElement | null)?.checked === true;
         setRememberDevice(trustDevice);
         const result = await runOnce(() => dispatch(loginThunk({ email, password, trustDevice })));
         if (!result) return;

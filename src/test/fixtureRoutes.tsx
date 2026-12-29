@@ -62,7 +62,8 @@ const Note: PageComponent = () => {
             <button type="button" onClick={() => void reload()}>
                 Load again
             </button>
-            <Link to="/notes/8">Note 8</Link> <Link to="/notes?id=8">Query 8</Link> <Link to="/one-time">Elsewhere</Link>
+            <Link to="/notes/8">Note 8</Link> <Link to="/notes?id=8">Query 8</Link>{" "}
+            <Link to="/one-time">Elsewhere</Link>
         </>
     );
 };

@@ -4,14 +4,35 @@ import type { AppRoute } from "./types/routing";
 // Each page is a file of its own (`_app/page-<name>.<hash>.js`): the first visit loads only the page asked for.
 const Home = lazyPage("home", () => import(/* webpackChunkName: "page-home" */ "./pages/home/Home"));
 const About = lazyPage("about", () => import(/* webpackChunkName: "page-about" */ "./pages/about/About"));
-const NotFound = lazyPage("not-found", () => import(/* webpackChunkName: "page-not-found" */ "./pages/not-found/NotFound"));
+const NotFound = lazyPage(
+    "not-found",
+    () => import(/* webpackChunkName: "page-not-found" */ "./pages/not-found/NotFound")
+);
 const LoginPage = lazyPage("login", () => import(/* webpackChunkName: "page-login" */ "./pages/login/LoginPage"));
-const ForgotPasswordPage = lazyPage("forgot-password", () => import(/* webpackChunkName: "page-forgot-password" */ "./pages/forgot-password/ForgotPasswordPage"));
-const ResetPasswordPage = lazyPage("reset-password", () => import(/* webpackChunkName: "page-reset-password" */ "./pages/reset-password/ResetPasswordPage"));
-const RegisterPage = lazyPage("register", () => import(/* webpackChunkName: "page-register" */ "./pages/register/RegisterPage"));
-const VerifyEmailPage = lazyPage("verify-email", () => import(/* webpackChunkName: "page-verify-email" */ "./pages/verify-email/VerifyEmailPage"));
-const ChangePasswordPage = lazyPage("change-password", () => import(/* webpackChunkName: "page-change-password" */ "./pages/change-password/ChangePasswordPage"));
-const DevicesPage = lazyPage("devices", () => import(/* webpackChunkName: "page-devices" */ "./pages/devices/DevicesPage"));
+const ForgotPasswordPage = lazyPage(
+    "forgot-password",
+    () => import(/* webpackChunkName: "page-forgot-password" */ "./pages/forgot-password/ForgotPasswordPage")
+);
+const ResetPasswordPage = lazyPage(
+    "reset-password",
+    () => import(/* webpackChunkName: "page-reset-password" */ "./pages/reset-password/ResetPasswordPage")
+);
+const RegisterPage = lazyPage(
+    "register",
+    () => import(/* webpackChunkName: "page-register" */ "./pages/register/RegisterPage")
+);
+const VerifyEmailPage = lazyPage(
+    "verify-email",
+    () => import(/* webpackChunkName: "page-verify-email" */ "./pages/verify-email/VerifyEmailPage")
+);
+const ChangePasswordPage = lazyPage(
+    "change-password",
+    () => import(/* webpackChunkName: "page-change-password" */ "./pages/change-password/ChangePasswordPage")
+);
+const DevicesPage = lazyPage(
+    "devices",
+    () => import(/* webpackChunkName: "page-devices" */ "./pages/devices/DevicesPage")
+);
 
 export const routes: AppRoute[] = [
     { path: "/", component: Home },

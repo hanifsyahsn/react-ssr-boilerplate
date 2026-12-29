@@ -39,14 +39,23 @@ interface ApiProxyOptions {
  * the visitor's IP (it trusts them only from TRUSTED_PROXIES). When the backend can't be reached (502) or stays silent
  * (504) the browser gets a JSON:API error like the backend's own, and the server log a line.
  */
-export function createApiProxy({ apiBaseUrl, shouldForward, timeoutMs = BACKEND_TIMEOUT_MS }: ApiProxyOptions): RequestHandler {
+export function createApiProxy({
+    apiBaseUrl,
+    shouldForward,
+    timeoutMs = BACKEND_TIMEOUT_MS,
+}: ApiProxyOptions): RequestHandler {
     const mayLog = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
         log("WARN", "[api] too many failures, the rest of this minute is not logged")
     );
 
     const logFailure = (msg: string, req: Request, status: number, err?: unknown) => {
         if (!mayLog()) return;
-        const fields = { request_id: requestIdOf(req), method: req.method, path: req.originalUrl.split("?")[0], status };
+        const fields = {
+            request_id: requestIdOf(req),
+            method: req.method,
+            path: req.originalUrl.split("?")[0],
+            status,
+        };
         log("ERROR", msg, fields, err);
     };
 

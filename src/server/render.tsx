@@ -69,7 +69,10 @@ export function htmlDocument({
     runtimeConfig = DEFAULT_RUNTIME_CONFIG,
 }: HtmlDocumentOptions): string {
     const scripts = [...assets.js, ...((pageChunk && assets.pages[pageChunk]) || [])]
-        .map((src) => `<script nonce="${nonce}" class="${BUNDLE_SCRIPT_CLASS}" defer fetchpriority="high" src="${src}"></script>`)
+        .map(
+            (src) =>
+                `<script nonce="${nonce}" class="${BUNDLE_SCRIPT_CLASS}" defer fetchpriority="high" src="${src}"></script>`
+        )
         .join("\n        ");
     return `<!DOCTYPE html>
 <html lang="en">

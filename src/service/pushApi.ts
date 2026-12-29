@@ -18,7 +18,10 @@ export interface PushKeys {
 export async function fetchPushKey(): Promise<string | null> {
     try {
         const { data } = await api.get<JsonApiDocument<unknown>>("/app-config", { timeout: TIMEOUT_MS });
-        return deserializeOne<{ id: string; type: string; web_push_public_key?: string | null }>(data).web_push_public_key || null;
+        return (
+            deserializeOne<{ id: string; type: string; web_push_public_key?: string | null }>(data)
+                .web_push_public_key || null
+        );
     } catch (err) {
         const error = toApiError(err, "Failed to load the app's settings");
         if (error instanceof JsonApiError && error.status === 404) return null;

@@ -29,7 +29,9 @@ import { EXPIRED_ACCESS, VALID_ACCESS, testApp } from "../test/testApp";
 // so the app works the same with or without the real API.
 const app = testApp();
 const JSON_API = "application/vnd.api+json";
-const credentials = (email: string, password: string) => ({ data: { type: "sessions", attributes: { email, password } } });
+const credentials = (email: string, password: string) => ({
+    data: { type: "sessions", attributes: { email, password } },
+});
 const VALID = credentials("demo@example.com", "password123");
 
 function cookieMap(res: request.Response): Record<string, string> {
@@ -40,20 +42,26 @@ function cookieMap(res: request.Response): Record<string, string> {
 const verification = (challengeToken: unknown, code: unknown) => ({
     data: { type: "login-otp-verifications", attributes: { challenge_token: challengeToken, code } },
 });
-const resend = (challengeToken: unknown) => ({ data: { type: "login-otp-resends", attributes: { challenge_token: challengeToken } } });
+const resend = (challengeToken: unknown) => ({
+    data: { type: "login-otp-resends", attributes: { challenge_token: challengeToken } },
+});
 const token = (res: request.Response): string => res.body.data.attributes.challenge_token;
 
 /** The mock router alone with a clock the test moves. */
 function clockedMock() {
     let time = Date.parse("2026-12-03T10:00:00Z");
-    const app = express().use(cookieParser(), createAuthRouter(0, () => time));
+    const app = express().use(
+        cookieParser(),
+        createAuthRouter(0, () => time)
+    );
     return {
         app,
         advance: (ms: number) => {
             time += ms;
         },
         login: () => request(app).post("/auth/login").send(VALID),
-        verify: (t: unknown, code: unknown) => request(app).post("/auth/login-otp-verifications").send(verification(t, code)),
+        verify: (t: unknown, code: unknown) =>
+            request(app).post("/auth/login-otp-verifications").send(verification(t, code)),
         resend: (t: unknown) => request(app).post("/auth/login-otp-resends").send(resend(t)),
     };
 }
@@ -100,7 +108,10 @@ describe("mock POST /api/auth/login (step 1 of 2, AD-26)", () => {
         const res = await request(app).post("/api/auth/login").set("Content-Type", JSON_API).send(JSON.stringify(body));
 
         expect(res.status).toBe(401);
-        expect(res.body.errors[0]).toMatchObject({ code: "unauthorized", detail: "The email or password is incorrect." });
+        expect(res.body.errors[0]).toMatchObject({
+            code: "unauthorized",
+            detail: "The email or password is incorrect.",
+        });
         expect(res.headers["set-cookie"]).toBeUndefined();
     });
 });
@@ -122,7 +133,9 @@ describe("mock POST /api/auth/refresh", () => {
         expect(res.body.errors[0].code).toBe("session_expired");
         const cookies = cookieMap(res);
         expect(cookies["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
-        expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth.*Expires=Thu, 01 Jan 1970|Expires=Thu, 01 Jan 1970.*Path=\/api\/auth/);
+        expect(cookies["app-refresh-token"]).toMatch(
+            /Path=\/api\/auth.*Expires=Thu, 01 Jan 1970|Expires=Thu, 01 Jan 1970.*Path=\/api\/auth/
+        );
     });
 });
 
@@ -152,7 +165,9 @@ describe("mock GET /api/me", () => {
 
 describe("mock POST /api/auth/logout", () => {
     it("answers 204 and clears both session cookies", async () => {
-        const res = await request(app).post("/api/auth/logout").set("Cookie", `${VALID_ACCESS}; app-refresh-token=mock-refresh.1`);
+        const res = await request(app)
+            .post("/api/auth/logout")
+            .set("Cookie", `${VALID_ACCESS}; app-refresh-token=mock-refresh.1`);
         expect(res.status).toBe(204);
         const cookies = cookieMap(res);
         expect(cookies["app-access-token"]).toMatch(/Expires=Thu, 01 Jan 1970/);
@@ -165,7 +180,10 @@ describe("mock: full session flow", () => {
         const agent = request.agent(app);
 
         const step1 = await agent.post("/api/auth/login").send(VALID).expect(202);
-        await agent.post("/api/auth/login-otp-verifications").send(verification(token(step1), MOCK_LOGIN_CODE)).expect(200);
+        await agent
+            .post("/api/auth/login-otp-verifications")
+            .send(verification(token(step1), MOCK_LOGIN_CODE))
+            .expect(200);
         await agent.get("/api/me").expect(200);
         await agent.post("/api/auth/refresh").expect(200); // the refresh cookie (path /api/auth) is sent here
         await agent.get("/api/me").expect(200);
@@ -233,7 +251,10 @@ describe("mock POST /api/auth/login-otp-verifications (step 2, AD-26)", () => {
 
         const fifth = await mock.verify(t, "000000");
 
-        expect(fifth.body.errors[0]).toMatchObject({ code: "invalid_challenge", detail: "Too many wrong codes. Please sign in again." });
+        expect(fifth.body.errors[0]).toMatchObject({
+            code: "invalid_challenge",
+            detail: "Too many wrong codes. Please sign in again.",
+        });
         expect((await mock.verify(t, MOCK_LOGIN_CODE)).body.errors[0].code).toBe("invalid_challenge");
     });
 
@@ -347,7 +368,9 @@ describe("mock POST /api/auth/login-otp-resends (AD-26)", () => {
 });
 
 const resetRequest = (email: unknown) => ({ data: { type: "password-reset-requests", attributes: { email } } });
-const reset = (token: unknown, password: unknown) => ({ data: { type: "password-resets", attributes: { token, password } } });
+const reset = (token: unknown, password: unknown) => ({
+    data: { type: "password-resets", attributes: { token, password } },
+});
 
 /** The clocked mock plus the reset calls; `requestLink` returns the token the mock printed (it has no email). */
 function resettableMock() {
@@ -356,7 +379,8 @@ function resettableMock() {
     return {
         ...mock,
         forgot: (email: unknown) => request(mock.app).post("/auth/password-reset-requests").send(resetRequest(email)),
-        reset: (t: unknown, password: unknown) => request(mock.app).post("/auth/password-resets").send(reset(t, password)),
+        reset: (t: unknown, password: unknown) =>
+            request(mock.app).post("/auth/password-resets").send(reset(t, password)),
         loginWith: (password: string) =>
             request(mock.app).post("/auth/login").send(credentials("demo@example.com", password)),
         requestLink: async (): Promise<string> => {
@@ -389,7 +413,9 @@ describe("mock POST /api/auth/password-reset-requests (forgot password)", () => 
         expect(mock.printed()).toEqual([]);
 
         await mock.forgot("demo@example.com");
-        expect(mock.printed()).toEqual([expect.stringMatching(/^\[mock\] password reset link for demo@example.com: \/reset-password\?token=\S+$/)]);
+        expect(mock.printed()).toEqual([
+            expect.stringMatching(/^\[mock\] password reset link for demo@example.com: \/reset-password\?token=\S+$/),
+        ]);
     });
 
     it("refuses a missing or malformed email with a 422 on the email field", async () => {
@@ -398,7 +424,10 @@ describe("mock POST /api/auth/password-reset-requests (forgot password)", () => 
         const res = await mock.forgot("not-an-email");
 
         expect(res.status).toBe(422);
-        expect(res.body.errors[0]).toMatchObject({ code: "unprocessable_entity", source: { pointer: "/data/attributes/email" } });
+        expect(res.body.errors[0]).toMatchObject({
+            code: "unprocessable_entity",
+            source: { pointer: "/data/attributes/email" },
+        });
     });
 });
 
@@ -500,7 +529,9 @@ function registeringMock() {
             return { res, token: line.match(/token=(\S+)$/)?.[1] ?? "", printed: line };
         },
         verify: (t: unknown) =>
-            request(mock.app).post("/auth/email-verifications").send({ data: { type: "email-verifications", attributes: { token: t } } }),
+            request(mock.app)
+                .post("/auth/email-verifications")
+                .send({ data: { type: "email-verifications", attributes: { token: t } } }),
     };
 }
 
@@ -508,7 +539,11 @@ describe("mock POST /api/auth/register (sign up)", () => {
     it("answers 202 with only the message, sets no cookie, and prints the verification link", async () => {
         const mock = registeringMock();
 
-        const { res, token, printed } = await mock.register({ ...JANE, name: "  Jane Doe ", email: " jane@example.com " });
+        const { res, token, printed } = await mock.register({
+            ...JANE,
+            name: "  Jane Doe ",
+            email: " jane@example.com ",
+        });
 
         expect(res.status).toBe(202);
         expect(res.headers["content-type"]).toContain("application/vnd.api+json");
@@ -553,7 +588,10 @@ describe("mock POST /api/auth/register (sign up)", () => {
         const { res } = await registeringMock().register({ ...JANE, email: "qa@example.test" });
 
         expect(res.status).toBe(422);
-        expect(res.body.errors[0]).toMatchObject({ detail: RESERVED_EMAIL, source: { pointer: "/data/attributes/email" } });
+        expect(res.body.errors[0]).toMatchObject({
+            detail: RESERVED_EMAIL,
+            source: { pointer: "/data/attributes/email" },
+        });
     });
 
     it("answers one 422 error per field that fails (blank name, bad email, short password)", async () => {
@@ -621,7 +659,10 @@ describe("mock POST /api/auth/email-verifications (verify email)", () => {
         for (const bad of [undefined, "", "x".repeat(65)]) {
             const res = await mock.verify(bad);
             expect(res.status).toBe(422);
-            expect(res.body.errors[0]).toMatchObject({ code: "unprocessable_entity", source: { pointer: "/data/attributes/token" } });
+            expect(res.body.errors[0]).toMatchObject({
+                code: "unprocessable_entity",
+                source: { pointer: "/data/attributes/token" },
+            });
         }
     });
 });
@@ -640,7 +681,8 @@ function changeableMock() {
             const call = request(mock.app).post("/auth/password-changes");
             return (withCookie ? call.set("Cookie", cookie) : call).send(passwordChange(current, password));
         },
-        loginWith: (password: string) => request(mock.app).post("/auth/login").send(credentials("demo@example.com", password)),
+        loginWith: (password: string) =>
+            request(mock.app).post("/auth/login").send(credentials("demo@example.com", password)),
     };
 }
 
@@ -733,11 +775,13 @@ function devicesMock() {
     const mock = clockedMock();
     const accessExpiry = Date.parse("2026-12-03T10:10:00Z"); // issued 09:55, the clock says 10:00
     const cookie = `app-access-token=mock-access.${accessExpiry}`;
-    const authed = <T extends request.Test>(call: T, withCookie: boolean) => (withCookie ? call.set("Cookie", cookie) : call);
+    const authed = <T extends request.Test>(call: T, withCookie: boolean) =>
+        withCookie ? call.set("Cookie", cookie) : call;
     return {
         ...mock,
         issuedAt: accessExpiry - ACCESS_TOKEN_TTL_MS,
-        list: (withCookie = true) => authed(request(mock.app).get("/me/sessions").set("User-Agent", THIS_UA), withCookie),
+        list: (withCookie = true) =>
+            authed(request(mock.app).get("/me/sessions").set("User-Agent", THIS_UA), withCookie),
         signOut: (id: string, withCookie = true) => authed(request(mock.app).delete(`/me/sessions/${id}`), withCookie),
         change: () =>
             request(mock.app)
@@ -863,7 +907,12 @@ describe("mock 'Remember this device' (trust_device)", () => {
         const mock = clockedMock();
         const login = await request(mock.app)
             .post("/auth/login")
-            .send({ data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123", ...attributes } } });
+            .send({
+                data: {
+                    type: "sessions",
+                    attributes: { email: "demo@example.com", password: "password123", ...attributes },
+                },
+            });
         const verified = await mock.verify(token(login), MOCK_LOGIN_CODE);
         const cookies = cookieMap(verified);
         const pair = (name: string) => cookies[name].split(";")[0];
@@ -872,7 +921,8 @@ describe("mock 'Remember this device' (trust_device)", () => {
 
     const thisDevice = async (app: express.Express, access: string) => {
         const res = await request(app).get("/me/sessions").set("Cookie", access);
-        return res.body.data.find((s: { current: boolean; attributes: { current: boolean } }) => s.attributes.current).attributes;
+        return res.body.data.find((s: { current: boolean; attributes: { current: boolean } }) => s.attributes.current)
+            .attributes;
     };
 
     it("a login with trust_device true lists this browser as remembered: trusted, no end", async () => {
@@ -889,7 +939,7 @@ describe("mock 'Remember this device' (trust_device)", () => {
         expect(device.expires_at).toBe(new Date(Date.parse(device.created_at) + SESSION_TTL_MS).toISOString());
     });
 
-    it("only a boolean true remembers the device (the string \"true\" doesn't)", async () => {
+    it('only a boolean true remembers the device (the string "true" doesn\'t)', async () => {
         const { mock, access } = await signIn({ trust_device: "true" });
 
         expect((await thisDevice(mock.app, access)).trusted).toBe(false);
@@ -906,4 +956,3 @@ describe("mock 'Remember this device' (trust_device)", () => {
         }
     });
 });
-

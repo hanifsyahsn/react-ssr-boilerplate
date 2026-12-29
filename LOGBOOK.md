@@ -10,6 +10,18 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.52 · 2026-12-30 · development
+
+**One way to write code, checked by CI**
+
+- Biome now formats too (AD-02): `npm run format` writes, `npm run format:check` is part of `npm run check` and CI. 4 spaces, lines up to 120. TypeScript, JavaScript and CSS; Markdown, YAML and JSON are left alone.
+- **Every text file has LF line endings** on every computer (`.gitattributes`); before, Windows and CI had different ones.
+- Nothing else changed: the production build from before and after has the same scripts, byte for byte, and the same 1,109 lines of CSS except for capital letters in two colours. Two tests that read code as text now allow a line break.
+- **For every derived repo:** take this as a commit of its own, before anything newer (`linting.md`, "Formatting").
+- Review: none, no line does anything else than before (AD-23 looks at code that changes).
+
+---
+
 ## 1.0.51 · 2026-12-30 · enhance
 
 **An open tab no longer holds a connection to the server all day**
@@ -18,7 +30,7 @@ A repo created from this boilerplate replaces these entries with its own first o
 - The server stops at once at a deploy: before, it waited 5 s for the streams of open tabs.
 - **For every derived repo:** a tab opened before the update still hears of the first deploy with this version. An nginx rule for `/__livereload` (buffering off) is no longer needed, and does no harm.
 - Development hasn't changed: a save shows at once, through the stream.
-- Tests: 11 more; each of 13 rules was broken once to see its test fail. A tab left open over a restart with a new build, on the real production build in Chromium, showed the banner; so did a stream opened the old way. Five old tests that described the stream in production now describe the question.
+- Tests: 11 more; each of 13 rules was broken once to see its test fail. A tab left open over a restart with a new build, on the real production build in Chromium, showed the banner; so did a stream opened the old way. Two old tests that described the stream in production now describe development only.
 - Review (AD-23, Neon medium): round 1 had 1 finding, fixed (after "Later" the banner came back at a rollback); round 2: nothing found.
 
 ---

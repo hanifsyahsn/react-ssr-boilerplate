@@ -71,15 +71,31 @@ const toggle = () => screen.getByRole("button", { name: "Show password" });
 // AD-24. jsdom can't prove the caret restore or the mousedown preventDefault the
 // way a browser does: those need a real-browser check.
 // A controlled PasswordInput and a controlled plain <input>, both with inline callback refs, re-rendered on each key
-function InlineRefPage({ ours, plain }: { ours: (node: HTMLInputElement | null) => void; plain: (node: HTMLInputElement | null) => void }) {
+function InlineRefPage({
+    ours,
+    plain,
+}: {
+    ours: (node: HTMLInputElement | null) => void;
+    plain: (node: HTMLInputElement | null) => void;
+}) {
     const [password, setPassword] = useState("");
     const [text, setText] = useState("");
     return (
         <>
             <label htmlFor="password">Password</label>
-            <PasswordInput id="password" value={password} onChange={(event) => setPassword(event.target.value)} ref={(node) => ours(node)} />
+            <PasswordInput
+                id="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                ref={(node) => ours(node)}
+            />
             <label htmlFor="plain">Plain</label>
-            <input id="plain" value={text} onChange={(event) => setText(event.target.value)} ref={(node) => plain(node)} />
+            <input
+                id="plain"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                ref={(node) => plain(node)}
+            />
         </>
     );
 }
@@ -303,7 +319,10 @@ describe("password field show / hide (AD-24)", () => {
                     <label htmlFor="remember">Remember me</label>
                     <input id="remember" type="checkbox" />
                     <label htmlFor="password">Password</label>
-                    <PasswordInput id="password" onKeyDown={(event) => event.key === "Enter" && event.shiftKey && event.preventDefault()} />
+                    <PasswordInput
+                        id="password"
+                        onKeyDown={(event) => event.key === "Enter" && event.shiftKey && event.preventDefault()}
+                    />
                 </form>
                 <form>
                     <label htmlFor="search">Search</label>

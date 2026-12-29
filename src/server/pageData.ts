@@ -20,7 +20,12 @@ export function backendReader(apiBaseUrl: string, visitor: ForwardedRequest, pag
         const url = new URL(asked, "http://backend"); // what `fetch` would make of it
         if (!isAllowedApiRequest("GET", asked.split(/[?#]/)[0]) || !isAllowedApiRequest("GET", url.pathname)) {
             throw new JsonApiError(404, [
-                { status: "404", code: "not_found", title: "Not Found", detail: "This API endpoint is not in src/server/apiAllowlist.ts." },
+                {
+                    status: "404",
+                    code: "not_found",
+                    title: "Not Found",
+                    detail: "This API endpoint is not in src/server/apiAllowlist.ts.",
+                },
             ]);
         }
         const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}${url.pathname}${url.search}`, {
@@ -48,7 +53,10 @@ interface PageDataOptions {
 }
 
 /** Runs the page's `fetchData`. Never rejects and never takes longer than its time: the page goes out in any case. */
-export async function loadPageData(fetchData: NonNullable<PageComponent["fetchData"]>, options: PageDataOptions): Promise<void> {
+export async function loadPageData(
+    fetchData: NonNullable<PageComponent["fetchData"]>,
+    options: PageDataOptions
+): Promise<void> {
     const { request, address, readerFor, timeoutMs = PAGE_DATA_TIMEOUT_MS, onFailure } = options;
     const { store } = request;
     const time = new AbortController();

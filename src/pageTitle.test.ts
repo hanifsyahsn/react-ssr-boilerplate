@@ -22,7 +22,14 @@ describe("page titles", () => {
 
     it("can't add tags to the page", () => {
         const assets = { js: [], css: "", pages: {} };
-        const html = htmlDocument({ appHtml: "", state: {}, title: "</title><script>x", liveReloadScript: "", nonce: "n", assets });
+        const html = htmlDocument({
+            appHtml: "",
+            state: {},
+            title: "</title><script>x",
+            liveReloadScript: "",
+            nonce: "n",
+            assets,
+        });
         expect(html).toContain("<title>&lt;/title>&lt;script>x</title>");
     });
 });

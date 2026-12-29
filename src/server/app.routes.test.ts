@@ -89,7 +89,10 @@ describe("SSR page contract", () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         await request(testApp()).get("/crash?token=abc123&next=%2Fsecret");
 
-        expect(error).toHaveBeenCalledWith("[ssr] 500 GET /crash", expect.objectContaining({ message: "render exploded" }));
+        expect(error).toHaveBeenCalledWith(
+            "[ssr] 500 GET /crash",
+            expect.objectContaining({ message: "render exploded" })
+        );
         expect(JSON.stringify(error.mock.calls)).not.toContain("abc123");
     });
 
@@ -185,18 +188,24 @@ describe("SSR page contract", () => {
     });
 
     // Whatever spelling React Router accepts for a page, the server's rules for that page have to hold.
-    it.each(["/secret/", "/secret//", "/secret///", "/SECRET", "/%73ecret//"])("sends a guest to login from a protected page spelled %s", async (path) => {
-        const res = await request(testApp()).get(path);
-        expect(res.status).toBe(302);
-        expect(res.headers.location).toMatch(/^\/auth\/login\?next=/);
-        expect(res.text).not.toContain("secret page");
-    });
+    it.each(["/secret/", "/secret//", "/secret///", "/SECRET", "/%73ecret//"])(
+        "sends a guest to login from a protected page spelled %s",
+        async (path) => {
+            const res = await request(testApp()).get(path);
+            expect(res.status).toBe(302);
+            expect(res.headers.location).toMatch(/^\/auth\/login\?next=/);
+            expect(res.text).not.toContain("secret page");
+        }
+    );
 
-    it.each(["/one-time//?token=t", "/ONE-TIME?token=t"])("never lets a one-time link page be stored when it is spelled %s", async (path) => {
-        const res = await request(testApp()).get(path);
-        expect(res.text).toContain("one-time page");
-        expect(res.headers["cache-control"]).toBe("no-store");
-    });
+    it.each(["/one-time//?token=t", "/ONE-TIME?token=t"])(
+        "never lets a one-time link page be stored when it is spelled %s",
+        async (path) => {
+            const res = await request(testApp()).get(path);
+            expect(res.text).toContain("one-time page");
+            expect(res.headers["cache-control"]).toBe("no-store");
+        }
+    );
 
     it("loads a page's data also with extra slashes at the end", async () => {
         const res = await request(testApp()).get("/caf%C3%A9//");

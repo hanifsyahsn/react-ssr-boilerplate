@@ -22,7 +22,9 @@ beforeEach(() => {
     server.use(
         http.get(`${API}/notes/:id`, ({ params }) => {
             asked.push(String(params.id));
-            return HttpResponse.json({ data: { type: "notes", id: params.id, attributes: { title: `Note ${params.id} from the browser` } } });
+            return HttpResponse.json({
+                data: { type: "notes", id: params.id, attributes: { title: `Note ${params.id} from the browser` } },
+            });
         })
     );
 });
@@ -57,7 +59,12 @@ const fromServer = (address = "/notes/7") =>
 describe("the data the server put in the page", () => {
     it.each([
         ["", <App key="app" />],
-        [" (strict mode)", <StrictMode key="strict"><App /></StrictMode>],
+        [
+            " (strict mode)",
+            <StrictMode key="strict">
+                <App />
+            </StrictMode>,
+        ],
     ])("is shown at once and not asked for again%s", async (_mode, ui) => {
         const { store } = renderWithProviders(ui, { store: fromServer(), route: "/notes/7" });
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Note 7 from the server");
@@ -73,14 +80,17 @@ describe("the data the server put in the page", () => {
         expect(asked).toEqual(["7"]);
     });
 
-    it.each(["Note 8", "Elsewhere"])("is asked for again when the visitor went to '%s' and comes back", async (link) => {
-        renderWithProviders(withBack, { store: fromServer(), route: "/notes/7" });
-        await click("link", link);
-        await waitFor(() => expect(screen.queryByText("Note 7 from the server")).not.toBeInTheDocument());
-        await click("button", "Back");
-        await heading("Note 7 from the browser");
-        expect(asked.filter((id) => id === "7")).toHaveLength(1);
-    });
+    it.each(["Note 8", "Elsewhere"])(
+        "is asked for again when the visitor went to '%s' and comes back",
+        async (link) => {
+            renderWithProviders(withBack, { store: fromServer(), route: "/notes/7" });
+            await click("link", link);
+            await waitFor(() => expect(screen.queryByText("Note 7 from the server")).not.toBeInTheDocument());
+            await click("button", "Back");
+            await heading("Note 7 from the browser");
+            expect(asked.filter((id) => id === "7")).toHaveLength(1);
+        }
+    );
 
     it("belongs to its own record: another one is loaded", async () => {
         renderWithProviders(<App />, { store: fromServer(), route: "/notes/7" });
@@ -205,7 +215,15 @@ it("a record found missing after the query has changed is missing at the address
         });
     const { store } = renderWithProviders(
         <Routes>
-            <Route path="/slow" element={<><Slow load={load} /><Link to="/slow?tab=2">Tab 2</Link></>} />
+            <Route
+                path="/slow"
+                element={
+                    <>
+                        <Slow load={load} />
+                        <Link to="/slow?tab=2">Tab 2</Link>
+                    </>
+                }
+            />
         </Routes>,
         { route: "/slow" }
     );

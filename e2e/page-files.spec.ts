@@ -14,7 +14,9 @@ function pageFiles(page: Page): string[] {
     return files;
 }
 
-test("a visit loads only the code of the page asked for; another page's code comes with the way there", async ({ page }) => {
+test("a visit loads only the code of the page asked for; another page's code comes with the way there", async ({
+    page,
+}) => {
     const files = pageFiles(page);
     await open(page, "/");
     expect(files).toEqual(["page-home"]);
@@ -84,7 +86,10 @@ test.describe("a tab left open while a new version was deployed", () => {
         expect(problems.splice(0).filter((problem) => !refusedFile.test(problem))).toEqual([]);
     });
 
-    test("shows the error screen after one reload when the file stays gone, and the rest of the site still works", async ({ page, problems }) => {
+    test("shows the error screen after one reload when the file stays gone, and the rest of the site still works", async ({
+        page,
+        problems,
+    }) => {
         await open(page, "/");
         await losePageFile(page);
         const loads = pageLoads(page);

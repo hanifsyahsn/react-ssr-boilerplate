@@ -1,7 +1,5 @@
-# Files run or read on Linux servers keep LF on every checkout (a CRLF shebang breaks ./build.sh)
-*.sh text eol=lf
-Dockerfile text eol=lf
-.dockerignore text eol=lf
-docker-compose*.yml text eol=lf
+# Every text file has LF line endings, on every computer: the formatter checks them too, and a CRLF shebang breaks
+# ./build.sh on a server.
+* text=auto eol=lf
 # Font files are checked by SHA-256 (src/test/fonts.test.ts): never touch their line endings
 src/assets/fonts/** -text

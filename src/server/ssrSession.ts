@@ -10,10 +10,7 @@ import type { JsonApiDataResponse, JsonApiErrorResponse } from "../types/jsonApi
  * navigation resumes it on the server (AD-25, resumeSession.ts).
  */
 export type SsrSession =
-    | { kind: "guest"; notice?: string }
-    | { kind: "user"; user: User }
-    | { kind: "expired" }
-    | { kind: "checking" };
+    { kind: "guest"; notice?: string } | { kind: "user"; user: User } | { kind: "expired" } | { kind: "checking" };
 
 export interface MeResponse {
     status: number;
@@ -69,7 +66,9 @@ export async function resolveSsrSession(
     const error = (res.body as Partial<JsonApiErrorResponse> | null)?.errors?.[0];
     if (res.status === 401 && error?.code && TERMINAL_SESSION_CODES.has(error.code)) {
         // Same notice as the client sets for this code (src/service/api.ts).
-        return error.code === ACCOUNT_INACTIVE ? { kind: "guest", notice: error.detail || error.title } : { kind: "guest" };
+        return error.code === ACCOUNT_INACTIVE
+            ? { kind: "guest", notice: error.detail || error.title }
+            : { kind: "guest" };
     }
     if (res.status === 401 && error?.code === UNAUTHORIZED) return { kind: "expired" };
     onFailure(res.status);

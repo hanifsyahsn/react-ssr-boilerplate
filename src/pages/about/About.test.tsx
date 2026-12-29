@@ -13,7 +13,9 @@ function stubFetch(impl: () => Promise<unknown>) {
 describe("About page", () => {
     it("shows what the server loaded and doesn't ask for it again", () => {
         const fetchMock = stubFetch(() => new Promise(() => {}));
-        renderWithProviders(<About />, { store: makeStore({ pageData: { about: { title: "from the server" } }, pageDataOf: "/" }) });
+        renderWithProviders(<About />, {
+            store: makeStore({ pageData: { about: { title: "from the server" } }, pageDataOf: "/" }),
+        });
         expect(screen.getByRole("heading", { name: "About Page" })).toBeInTheDocument();
         expect(screen.getByText("from the server")).toBeInTheDocument();
         expect(fetchMock).not.toHaveBeenCalled();

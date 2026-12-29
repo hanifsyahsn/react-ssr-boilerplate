@@ -41,7 +41,10 @@ const push = (payload: unknown) => ({ data: { json: () => payload } });
 describe("service worker: showing a push", () => {
     it("shows the backend's title and body, replacing an earlier one with the same tag", async () => {
         const { scope, fire } = startWorker();
-        await fire("push", push({ title: "Approved", body: "Your request was approved.", link: "/a?b=1", tag: "digest" }));
+        await fire(
+            "push",
+            push({ title: "Approved", body: "Your request was approved.", link: "/a?b=1", tag: "digest" })
+        );
         expect(scope.registration.showNotification).toHaveBeenCalledExactlyOnceWith("Approved", {
             body: "Your request was approved.",
             tag: "digest",

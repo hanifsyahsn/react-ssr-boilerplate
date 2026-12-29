@@ -172,7 +172,16 @@ describe("Login page", () => {
                 const body = (await request.json()) as { data: { attributes: { password: string } } };
                 if (body.data.attributes.password === "wrong") {
                     return HttpResponse.json(
-                        { errors: [{ status: "401", code: "unauthorized", title: "Unauthorized", detail: "The email or password is incorrect." }] },
+                        {
+                            errors: [
+                                {
+                                    status: "401",
+                                    code: "unauthorized",
+                                    title: "Unauthorized",
+                                    detail: "The email or password is incorrect.",
+                                },
+                            ],
+                        },
                         { status: 401 }
                     );
                 }
@@ -289,7 +298,12 @@ describe("Login page: the email code step (AD-26)", () => {
     it("a dead challenge (`invalid_challenge`) goes back to the password step with the backend's message, email kept", async () => {
         server.use(
             http.post(`${API}/auth/login-otp-verifications`, () =>
-                apiError(422, "invalid_challenge", "Too many wrong codes. Please sign in again.", "Unprocessable Entity")
+                apiError(
+                    422,
+                    "invalid_challenge",
+                    "Too many wrong codes. Please sign in again.",
+                    "Unprocessable Entity"
+                )
             )
         );
         const { store } = await toCodeStep();
@@ -304,7 +318,9 @@ describe("Login page: the email code step (AD-26)", () => {
 
     it("an account deactivated meanwhile (`account_inactive`) goes back to the login screen and says why", async () => {
         server.use(
-            http.post(`${API}/auth/login-otp-verifications`, () => apiError(401, "account_inactive", "Your account is no longer active."))
+            http.post(`${API}/auth/login-otp-verifications`, () =>
+                apiError(401, "account_inactive", "Your account is no longer active.")
+            )
         );
         const { store, location } = await toCodeStep();
 
@@ -320,7 +336,16 @@ describe("Login page: the email code step (AD-26)", () => {
         server.use(
             http.post(`${API}/auth/login-otp-verifications`, () =>
                 HttpResponse.json(
-                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Too many wrong codes. Please wait a few minutes and try again." }] },
+                    {
+                        errors: [
+                            {
+                                status: "429",
+                                code: "too_many_requests",
+                                title: "Too Many Requests",
+                                detail: "Too many wrong codes. Please wait a few minutes and try again.",
+                            },
+                        ],
+                    },
                     { status: 429, headers: { "Retry-After": "1" } }
                 )
             )
@@ -363,7 +388,9 @@ describe("Login page: the email code step (AD-26)", () => {
     it("'Send a new code' turns on by itself once `resend_available_at` passes", async () => {
         await toCodeStep({ resendInMs: 1200 });
         expect(screen.getByRole("button", { name: "Send a new code" })).toBeDisabled();
-        await waitFor(() => expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled(), { timeout: 3000 });
+        await waitFor(() => expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled(), {
+            timeout: 3000,
+        });
     });
 
     it("sending a new code says where it went and takes the backend's new times (off again for 60 s)", async () => {
@@ -392,7 +419,12 @@ describe("Login page: the email code step (AD-26)", () => {
     it("`resend_limit_reached` shows the message, hides 'Send a new code' and keeps the code step (the last code still works)", async () => {
         server.use(
             http.post(`${API}/auth/login-otp-resends`, () =>
-                apiError(422, "resend_limit_reached", "No more codes can be sent for this sign-in. Please sign in again.", "Unprocessable Entity")
+                apiError(
+                    422,
+                    "resend_limit_reached",
+                    "No more codes can be sent for this sign-in. Please sign in again.",
+                    "Unprocessable Entity"
+                )
             )
         );
         const { location } = await toCodeStep({ resendInMs: 0 });
@@ -409,7 +441,16 @@ describe("Login page: the email code step (AD-26)", () => {
         server.use(
             http.post(`${API}/auth/login-otp-resends`, () =>
                 HttpResponse.json(
-                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Please wait a moment before asking for a new code." }] },
+                    {
+                        errors: [
+                            {
+                                status: "429",
+                                code: "too_many_requests",
+                                title: "Too Many Requests",
+                                detail: "Please wait a moment before asking for a new code.",
+                            },
+                        ],
+                    },
                     { status: 429, headers: { "Retry-After": "30" } }
                 )
             )
@@ -418,7 +459,9 @@ describe("Login page: the email code step (AD-26)", () => {
 
         await userEvent.setup().click(screen.getByRole("button", { name: "Send a new code" }));
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Please wait a moment before asking for a new code.");
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "Please wait a moment before asking for a new code."
+        );
         expect(screen.getByRole("button", { name: "Send a new code" })).toBeDisabled();
         expect(screen.getByText(/Available in (29|30) s/)).toBeInTheDocument();
     });
@@ -426,7 +469,12 @@ describe("Login page: the email code step (AD-26)", () => {
     it("a resend for a dead challenge (`invalid_challenge`) goes back to the password step", async () => {
         server.use(
             http.post(`${API}/auth/login-otp-resends`, () =>
-                apiError(422, "invalid_challenge", "This sign-in has expired. Please sign in again.", "Unprocessable Entity")
+                apiError(
+                    422,
+                    "invalid_challenge",
+                    "This sign-in has expired. Please sign in again.",
+                    "Unprocessable Entity"
+                )
             )
         );
         await toCodeStep({ resendInMs: 0 });
@@ -474,7 +522,9 @@ describe("Login page: the email code step (AD-26)", () => {
 
         await userEvent.setup().click(screen.getByRole("button", { name: "Send a new code" }));
 
-        expect(await screen.findByText("We sent a new code to d***@example.com.", {}, { timeout: 3000 })).toBeInTheDocument();
+        expect(
+            await screen.findByText("We sent a new code to d***@example.com.", {}, { timeout: 3000 })
+        ).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: CODE_STEP })).toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
@@ -556,7 +606,9 @@ describe("Login page: one auth request at a time", () => {
     });
 
     it("'Send a new code' pressed twice from the keyboard sends one code and shows no wait error", async () => {
-        const resends = counting("/auth/login-otp-resends", () => HttpResponse.json(challengeDocument({ resendsLeft: 2 })));
+        const resends = counting("/auth/login-otp-resends", () =>
+            HttpResponse.json(challengeDocument({ resendsLeft: 2 }))
+        );
         server.use(http.post(`${API}/auth/login`, () => challengeResponse({ resendInMs: 0 })));
         renderWithProviders(<LoginPage />, { route: "/auth/login" });
         await submit("demo@example.com", "password123");

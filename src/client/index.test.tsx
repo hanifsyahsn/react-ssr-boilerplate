@@ -20,7 +20,12 @@ setupMswServer();
  * Puts server-rendered HTML + preloaded state into the page, like the HTML shell does.
  * The session is resolved like the server does: logged in, a guest, or "checking".
  */
-function serverRender(url: string, session: boolean | "checking" = false, pageData: Record<string, unknown> = {}, missing?: string) {
+function serverRender(
+    url: string,
+    session: boolean | "checking" = false,
+    pageData: Record<string, unknown> = {},
+    missing?: string
+) {
     const store = createStore(); // starts CHECKING
     if (session === true) store.dispatch(setAuthUser({ user: TEST_USER }));
     if (session === false) store.dispatch(setAuthUnauthenticated());
@@ -83,7 +88,9 @@ describe("client entry (hydration)", () => {
         expect(serverNodes.length).toBeGreaterThan(0);
         expect(serverNodes.every((node) => node.isConnected)).toBe(true);
         expect(reported).toEqual([]);
-        expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual([]);
+        expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual(
+            []
+        );
     });
 
     it("hydrates the login page rendered in mock mode with the demo hint, using window.__APP_CONFIG__ (AD-29)", async () => {
@@ -106,7 +113,9 @@ describe("client entry (hydration)", () => {
 
         expect(hint.isConnected).toBe(true); // the server's node was adopted, not replaced
         expect(reported).toEqual([]);
-        expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual([]);
+        expect(consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))).toEqual(
+            []
+        );
     });
 
     /** Boots the client over the server's HTML and returns what React had to complain about. */
@@ -119,7 +128,10 @@ describe("client entry (hydration)", () => {
         } finally {
             window.removeEventListener("error", onError);
         }
-        return [...reported, ...consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" ")))];
+        return [
+            ...reported,
+            ...consoleError.mock.calls.filter((args: unknown[]) => /hydrat/i.test(args.map(String).join(" "))),
+        ];
     }
 
     it("hydrates a page with the data the server loaded: the same nodes, and no second request for it", async () => {
@@ -133,7 +145,10 @@ describe("client entry (hydration)", () => {
     });
 
     it("hydrates a page the server could not get the data for, and loads it then", async () => {
-        vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ title: "loaded in the browser" }) })));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({ ok: true, json: async () => ({ title: "loaded in the browser" }) }))
+        );
         serverRender("/about");
         const heading = screen.getByRole("heading", { level: 1 });
         expect(await hydrationProblems()).toEqual([]);
@@ -257,7 +272,9 @@ describe("client entry (hydration)", () => {
         await bootClient();
 
         expect(await screen.findByLabelText("Sign-in code")).toBeInTheDocument(); // step 2: the backend accepted them
-        expect(sent).toEqual([{ data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123" } } }]);
+        expect(sent).toEqual([
+            { data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123" } } },
+        ]);
         server.events.removeAllListeners();
     });
 
@@ -276,7 +293,12 @@ describe("client entry (hydration)", () => {
 
         expect(await screen.findByLabelText("Sign-in code")).toBeInTheDocument();
         expect(sent).toEqual([
-            { data: { type: "sessions", attributes: { email: "demo@example.com", password: "password123", trust_device: true } } },
+            {
+                data: {
+                    type: "sessions",
+                    attributes: { email: "demo@example.com", password: "password123", trust_device: true },
+                },
+            },
         ]);
         server.events.removeAllListeners();
     });

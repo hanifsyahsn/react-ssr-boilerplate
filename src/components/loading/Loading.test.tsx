@@ -7,8 +7,12 @@ function Toggle() {
     const ctx = useLoading();
     return (
         <>
-            <button type="button" onClick={() => ctx?.setLoading(true)}>start</button>
-            <button type="button" onClick={() => ctx?.setLoading(false)}>stop</button>
+            <button type="button" onClick={() => ctx?.setLoading(true)}>
+                start
+            </button>
+            <button type="button" onClick={() => ctx?.setLoading(false)}>
+                stop
+            </button>
         </>
     );
 }

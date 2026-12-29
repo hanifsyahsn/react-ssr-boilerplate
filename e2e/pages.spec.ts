@@ -57,7 +57,9 @@ test("the scripts and the stylesheet travel compressed, at less than half their 
     for (const [name, encoding] of answers) {
         expect(encoding, name).toMatch(/^(br|gzip)$/);
         const size = async (accept: string) =>
-            Number((await page.request.get(name, { headers: { "Accept-Encoding": accept } })).headers()["content-length"]);
+            Number(
+                (await page.request.get(name, { headers: { "Accept-Encoding": accept } })).headers()["content-length"]
+            );
         sent += await size(encoding as string);
         plain += await size("identity");
     }
@@ -76,7 +78,9 @@ test("the code font is downloaded only on the step that shows a code", async ({ 
 
     await submitPassword(page);
     await page.getByLabel("Sign-in code").fill("104568");
-    await expect.poll(() => fonts).toEqual([expect.stringMatching(/^200 \/_app\/jetbrains-mono-latin-wght-normal\.[0-9a-f]{8}\.woff2$/)]);
+    await expect
+        .poll(() => fonts)
+        .toEqual([expect.stringMatching(/^200 \/_app\/jetbrains-mono-latin-wght-normal\.[0-9a-f]{8}\.woff2$/)]);
     // Polled: the answer's headers arrive before the browser has read and unpacked the font.
     await expect.poll(() => page.evaluate(() => document.fonts.check('16px "JetBrains Mono"', "104568"))).toBe(true);
 });
@@ -115,9 +119,9 @@ test.describe("at phone width", () => {
 
 test("the browser gets the icons and the manifest the page names", async ({ page }) => {
     await open(page, "/");
-    const links = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((all) =>
-        all.map((link) => (link as HTMLLinkElement).href)
-    );
+    const links = await page
+        .locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+        .evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
     expect(links).toHaveLength(4);
     const manifest = await (await page.request.get("/manifest.webmanifest")).json();
     for (const url of [...links, ...manifest.icons.map((icon: { src: string }) => icon.src)]) {

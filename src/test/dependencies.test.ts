@@ -23,7 +23,14 @@ function importedPackages(): string[] {
         const later = code.matchAll(/\bimport\(\s*(?:\/\*.*?\*\/\s*)?["']([^"'.][^"']*)["']/g);
         return [...top, ...later].map((match) => match[1]);
     });
-    const packages = names.filter((name) => !name.startsWith("node:")).map((name) => name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/"));
+    const packages = names
+        .filter((name) => !name.startsWith("node:"))
+        .map((name) =>
+            name
+                .split("/")
+                .slice(0, name.startsWith("@") ? 2 : 1)
+                .join("/")
+        );
     return [...new Set(packages)].sort();
 }
 

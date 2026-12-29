@@ -24,7 +24,8 @@ const blocksImplicitSubmit = (el: Element): el is HTMLInputElement =>
     el instanceof HTMLInputElement && IMPLICIT_SUBMIT_TYPES.has(el.type);
 
 const isSubmitButton = (el: Element | null | undefined): el is HTMLButtonElement | HTMLInputElement =>
-    (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) && (el.type === "submit" || el.type === "image");
+    (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) &&
+    (el.type === "submit" || el.type === "image");
 
 /**
  * A password field with its own show / hide button (AD-24), the same in every
@@ -127,7 +128,8 @@ export function PasswordInput({ className, id, name, disabled, ref, ...rest }: P
         // Only a field that has the focus gets it back with its caret: tapping the eye of an unfocused field must not
         // pull the focus in (on a phone that opens the keyboard and scrolls). Don't use event.detail to tell mouse from
         // keyboard: screen readers in browse mode send clicks with detail = 1.
-        const caret = document.activeElement === input ? { start: input.selectionStart, end: input.selectionEnd } : null;
+        const caret =
+            document.activeElement === input ? { start: input.selectionStart, end: input.selectionEnd } : null;
         // Render the new type now, so the caret can be put back right after (switching the type can drop it)
         flushSync(() => setVisible((v) => !v));
         if (caret) {
@@ -161,7 +163,14 @@ export function PasswordInput({ className, id, name, disabled, ref, ...rest }: P
             >
                 {visible ? (
                     // Eye with a slash: the password shows, a click hides it
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
                         <path
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -171,14 +180,26 @@ export function PasswordInput({ className, id, name, disabled, ref, ...rest }: P
                     </svg>
                 ) : (
                     // Open eye: the password is hidden, a click shows it
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg
+                        width="20"
+                        height="20"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
                         <path
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             strokeWidth="1.8"
                             d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
                         />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="1.8"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                        />
                     </svg>
                 )}
             </button>

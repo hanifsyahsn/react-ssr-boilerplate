@@ -23,7 +23,11 @@ describe("serialize (AD-16)", () => {
             data: {
                 type: "notes",
                 attributes: {},
-                relationships: { owner: { data: { type: "users", id: "7" } }, tags: { data: [] }, parent: { data: null } },
+                relationships: {
+                    owner: { data: { type: "users", id: "7" } },
+                    tags: { data: [] },
+                    parent: { data: null },
+                },
             },
         });
     });

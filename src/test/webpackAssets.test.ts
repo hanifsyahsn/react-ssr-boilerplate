@@ -31,8 +31,17 @@ describe("client-assets.json from the emitted files", () => {
     });
 
     it("leaves out what is no script to load: source maps, compressed copies, licenses, fonts, files outside _app/", () => {
-        const extra = ["_app/bundle.3.js.map", "_app/bundle.3.js.br", "_app/bundle.3.js.LICENSE.txt", "_app/mono.7.woff2", "other.js"];
-        expect(clientAssetsManifest({ main: [...MAIN, ...extra] }).js).toEqual(["/_app/vendor.1.js", "/_app/bundle.3.js"]);
+        const extra = [
+            "_app/bundle.3.js.map",
+            "_app/bundle.3.js.br",
+            "_app/bundle.3.js.LICENSE.txt",
+            "_app/mono.7.woff2",
+            "other.js",
+        ];
+        expect(clientAssetsManifest({ main: [...MAIN, ...extra] }).js).toEqual([
+            "/_app/vendor.1.js",
+            "/_app/bundle.3.js",
+        ]);
     });
 
     it("names a page's stylesheet and the app's own scripts only once", () => {
@@ -46,19 +55,27 @@ describe("client-assets.json from the emitted files", () => {
     });
 
     it("fails the build when a page has no file of its own, because other code imports it directly", () => {
-        expect(() => clientAssetsManifest({ main: MAIN, "page-home": ["_app/bundle.3.js"] })).toThrow(/page-home has no file of its own/);
+        expect(() => clientAssetsManifest({ main: MAIN, "page-home": ["_app/bundle.3.js"] })).toThrow(
+            /page-home has no file of its own/
+        );
     });
 
     it("fails the build when a page brings a stylesheet of its own: its HTML would show unstyled first", () => {
-        expect(() => clientAssetsManifest({ main: MAIN, "page-home": ["_app/page-home.8.css"] })).toThrow(/expected one _app\/\*\.css, found/);
-        expect(() => clientAssetsManifest({ main: ["_app/bundle.3.js"] })).toThrow(/expected one _app\/\*\.css, found none/);
+        expect(() => clientAssetsManifest({ main: MAIN, "page-home": ["_app/page-home.8.css"] })).toThrow(
+            /expected one _app\/\*\.css, found/
+        );
+        expect(() => clientAssetsManifest({ main: ["_app/bundle.3.js"] })).toThrow(
+            /expected one _app\/\*\.css, found none/
+        );
     });
 });
 
 describe("pages as files of their own", () => {
     it("has one chunk per route, whose name in the import is the one the server looks up", () => {
         const source = readFileSync(path.resolve(__dirname, "../routes.ts"), "utf8");
-        const inImports = [...source.matchAll(/lazyPage\("([^"]+)", \(\) => import\(\/\* webpackChunkName: "page-([^"]+)" \*\//g)];
+        const inImports = [
+            ...source.matchAll(/lazyPage\(\s*"([^"]+)",\s*\(\) => import\(\/\* webpackChunkName: "page-([^"]+)" \*\//g),
+        ];
         for (const [, name, chunkName] of inImports) expect(chunkName).toBe(name);
         expect(routes.map(chunkOf).sort()).toEqual(inImports.map(([, name]) => name).sort());
         expect(new Set(routes.map(chunkOf)).size).toBe(routes.length);

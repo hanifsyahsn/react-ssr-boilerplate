@@ -6,14 +6,7 @@ import ChangePasswordPage from "./ChangePasswordPage";
 import { AuthEnums } from "../../enums/auth";
 import { setStore } from "../../store/storeRef";
 import { PASSWORD_CHANGED } from "../../service/session";
-import {
-    API,
-    TEST_CURRENT_PASSWORD,
-    apiError,
-    fieldError,
-    server,
-    setupMswServer,
-} from "../../test/mswServer";
+import { API, TEST_CURRENT_PASSWORD, apiError, fieldError, server, setupMswServer } from "../../test/mswServer";
 import { authenticated, makeStore, renderWithProviders } from "../../test/render";
 
 // Integration: ChangePasswordPage -> authApi -> axios (with its 401 refresh) -> (fake) backend.

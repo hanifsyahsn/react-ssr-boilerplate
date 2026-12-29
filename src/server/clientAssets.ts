@@ -19,12 +19,20 @@ const isAssetPath = (value: unknown, ext: ".js" | ".css"): value is string =>
     value.endsWith(ext) &&
     /^[\w.-]+$/.test(value.slice(CLIENT_ASSETS_PREFIX.length));
 
-const areScripts = (value: unknown): value is string[] => Array.isArray(value) && value.length > 0 && value.every((file) => isAssetPath(file, ".js"));
+const areScripts = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.length > 0 && value.every((file) => isAssetPath(file, ".js"));
 
 function isClientAssets(value: unknown): value is ClientAssets {
     if (typeof value !== "object" || value === null) return false;
     const { js, css, pages } = value as Record<string, unknown>;
-    return areScripts(js) && isAssetPath(css, ".css") && typeof pages === "object" && pages !== null && !Array.isArray(pages) && Object.values(pages).every(areScripts);
+    return (
+        areScripts(js) &&
+        isAssetPath(css, ".css") &&
+        typeof pages === "object" &&
+        pages !== null &&
+        !Array.isArray(pages) &&
+        Object.values(pages).every(areScripts)
+    );
 }
 
 /**
@@ -39,7 +47,9 @@ export function readClientAssets(file: string): ClientAssets {
         throw new Error(`Cannot read ${file} (run npm run build first): ${(err as Error).message}`);
     }
     if (!isClientAssets(parsed)) {
-        throw new Error(`${file} must be {"js": ["${CLIENT_ASSETS_PREFIX}..."], "css": "${CLIENT_ASSETS_PREFIX}...", "pages": {...}}`);
+        throw new Error(
+            `${file} must be {"js": ["${CLIENT_ASSETS_PREFIX}..."], "css": "${CLIENT_ASSETS_PREFIX}...", "pages": {...}}`
+        );
     }
     return { js: parsed.js, css: parsed.css, pages: parsed.pages };
 }

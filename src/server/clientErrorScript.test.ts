@@ -12,7 +12,9 @@ describe("reporting an error from the page (AD-43)", () => {
     function loadPage() {
         const add = vi.spyOn(window, "addEventListener");
         new Function(CLIENT_ERROR_SCRIPT)();
-        listeners.push(...add.mock.calls.map(([type, listener]) => [type, listener as EventListener] as [string, EventListener]));
+        listeners.push(
+            ...add.mock.calls.map(([type, listener]) => [type, listener as EventListener] as [string, EventListener])
+        );
         add.mockRestore();
     }
 
@@ -31,8 +33,10 @@ describe("reporting an error from the page (AD-43)", () => {
         window.history.replaceState(null, "", "/");
     });
 
-    const throwInPage = (error: unknown, message = "") => window.dispatchEvent(new ErrorEvent("error", { error, message }));
-    const reject = (reason: unknown) => window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
+    const throwInPage = (error: unknown, message = "") =>
+        window.dispatchEvent(new ErrorEvent("error", { error, message }));
+    const reject = (reason: unknown) =>
+        window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
     const reports = () => Promise.all(bodies.map(async (body) => JSON.parse(await body.text())));
 
     it("sends an uncaught error to this site, with the page's path but never its query", async () => {
@@ -72,7 +76,9 @@ describe("reporting an error from the page (AD-43)", () => {
 
     it("sends an error the browser gives only as text, like a script it can't read", async () => {
         throwInPage(null, "Uncaught SyntaxError: Unexpected token '?'");
-        expect(await reports()).toMatchObject([{ kind: "error", message: "Uncaught SyntaxError: Unexpected token '?'" }]);
+        expect(await reports()).toMatchObject([
+            { kind: "error", message: "Uncaught SyntaxError: Unexpected token '?'" },
+        ]);
     });
 
     it("sends the same error once, and at most ten different ones per page load", () => {

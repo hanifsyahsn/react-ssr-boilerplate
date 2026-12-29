@@ -31,7 +31,10 @@ function cookieHeader(res: request.Response): string {
 
 describe("a page navigation with an expired access token (mock session endpoints)", () => {
     it("is sent to the server-side resume with the page it came from, instead of rendering a loader", async () => {
-        const res = await request(testApp()).get("/about?tab=2").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
+        const res = await request(testApp())
+            .get("/about?tab=2")
+            .set("Accept", "text/html")
+            .set("Cookie", EXPIRED_ACCESS);
         expect(res.status).toBe(302);
         expect(res.headers.location).toBe("/api/auth/resume?next=%2Fabout%3Ftab%3D2");
         expect(res.headers["cache-control"]).toBe("no-store");
@@ -50,7 +53,10 @@ describe("a page navigation with an expired access token (mock session endpoints
         expect(cookies["app-refresh-token"]).toMatch(/Path=\/api\/auth/);
         expect(cookies["app-resumed"]).toMatch(/Max-Age=15;.*HttpOnly/);
 
-        const page = await request(app).get("/about?tab=2").set("Accept", "text/html").set("Cookie", cookieHeader(resumed));
+        const page = await request(app)
+            .get("/about?tab=2")
+            .set("Accept", "text/html")
+            .set("Cookie", cookieHeader(resumed));
         expect(page.status).toBe(200);
         expect(page.headers["cache-control"]).toBe("no-store");
         expect(preloadedState(page.text).data.auth.status).toBe(AuthEnums.AUTHENTICATED);
@@ -60,7 +66,9 @@ describe("a page navigation with an expired access token (mock session endpoints
 
     it("keeps 'Remember this device' through the resume: a remembered session stays remembered, any other stays not", async () => {
         const resume = (refresh: string) =>
-            request(testApp()).get("/api/auth/resume?next=%2F").set("Cookie", `${EXPIRED_ACCESS}; app-refresh-token=${refresh}`);
+            request(testApp())
+                .get("/api/auth/resume?next=%2F")
+                .set("Cookie", `${EXPIRED_ACCESS}; app-refresh-token=${refresh}`);
 
         const trusted = setCookies(await resume("mock-refresh.1.trusted"));
         expect(trusted["app-access-token"]).toMatch(/^app-access-token=mock-access\.\d+\.trusted;/);
@@ -73,7 +81,10 @@ describe("a page navigation with an expired access token (mock session endpoints
 
     it("resumes again for a token that expires soon after a successful resume (the marker doesn't linger)", async () => {
         const app = testApp();
-        const signedIn = await request(app).get("/about").set("Accept", "text/html").set("Cookie", `${VALID_ACCESS}; ${RESUMED}`);
+        const signedIn = await request(app)
+            .get("/about")
+            .set("Accept", "text/html")
+            .set("Cookie", `${VALID_ACCESS}; ${RESUMED}`);
         expect(setCookies(signedIn)["app-resumed"]).toMatch(/Expires=Thu, 01 Jan 1970/);
 
         const later = await request(app).get("/about").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
@@ -104,14 +115,20 @@ describe("a page navigation with an expired access token (mock session endpoints
     });
 
     it("renders CHECKING instead of redirecting again when even the new token is rejected (never a redirect loop)", async () => {
-        const res = await request(testApp()).get("/about").set("Accept", "text/html").set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
+        const res = await request(testApp())
+            .get("/about")
+            .set("Accept", "text/html")
+            .set("Cookie", `${EXPIRED_ACCESS}; ${RESUMED}`);
         expect(res.status).toBe(200);
         expect(res.headers["cache-control"]).toBe("no-store");
         expect(preloadedState(res.text).data.auth.status).toBe(AuthEnums.CHECKING);
     });
 
     it("leaves requests that aren't page navigations (favicon, scripts) alone: no refresh for them", async () => {
-        const res = await request(testApp()).get("/favicon.ico").set("Accept", "image/avif,image/*").set("Cookie", EXPIRED_ACCESS);
+        const res = await request(testApp())
+            .get("/favicon.ico")
+            .set("Accept", "image/avif,image/*")
+            .set("Cookie", EXPIRED_ACCESS);
         expect(res.status).not.toBe(302);
     });
 
@@ -155,7 +172,9 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
             handler(req, res, next);
         });
         const url = await new Promise<string>((resolve) => {
-            backend = api.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(backend!.address() as AddressInfo).port}`));
+            backend = api.listen(0, "127.0.0.1", () =>
+                resolve(`http://127.0.0.1:${(backend!.address() as AddressInfo).port}`)
+            );
         });
         return testApp({ mockAuth: false, apiBaseUrl: url, ssrMeTimeoutMs });
     }
@@ -191,8 +210,12 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
         expect(res.status).toBe(302);
         expect(res.headers.location).toBe("/notes/5");
         const cookies = setCookies(res);
-        expect(cookies["app-access-token"]).toBe("app-access-token=new; Path=/; Max-Age=604799; HttpOnly; SameSite=Lax");
-        expect(cookies["app-refresh-token"]).toBe("app-refresh-token=newr; Path=/api/auth; Max-Age=604799; HttpOnly; SameSite=Lax");
+        expect(cookies["app-access-token"]).toBe(
+            "app-access-token=new; Path=/; Max-Age=604799; HttpOnly; SameSite=Lax"
+        );
+        expect(cookies["app-refresh-token"]).toBe(
+            "app-refresh-token=newr; Path=/api/auth; Max-Age=604799; HttpOnly; SameSite=Lax"
+        );
     });
 
     it("is never forwarded to the backend as GET /api/auth/resume: the FE answers it", async () => {
@@ -298,26 +321,45 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
 
     it.each([
         ["a 500", (_req: express.Request, res: express.Response) => void res.status(500).json({ errors: [] })],
-        ["a 502 page from a proxy (not JSON)", (_req: express.Request, res: express.Response) => void res.status(502).send("<html>Bad Gateway</html>")],
-        ["a 401 with an unexpected code", (_req: express.Request, res: express.Response) => void res.status(401).json(sessionError("unauthorized"))],
-    ])("returns to the page on %s (a backend hiccup never logs anyone out; the page then renders CHECKING)", async (_case, handler) => {
-        const app = await appWithBackend(handler);
-        const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
-        expect(res.status).toBe(302);
-        expect(res.headers.location).toBe("/notes");
-        expect(setCookies(res)["app-resumed"]).toBeDefined();
-    });
+        [
+            "a 502 page from a proxy (not JSON)",
+            (_req: express.Request, res: express.Response) => void res.status(502).send("<html>Bad Gateway</html>"),
+        ],
+        [
+            "a 401 with an unexpected code",
+            (_req: express.Request, res: express.Response) => void res.status(401).json(sessionError("unauthorized")),
+        ],
+    ])(
+        "returns to the page on %s (a backend hiccup never logs anyone out; the page then renders CHECKING)",
+        async (_case, handler) => {
+            const app = await appWithBackend(handler);
+            const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
+            expect(res.status).toBe(302);
+            expect(res.headers.location).toBe("/notes");
+            expect(setCookies(res)["app-resumed"]).toBeDefined();
+        }
+    );
 
     it.each([
         ["it refreshed", (_req: express.Request, res: express.Response) => void res.json({ meta: {} })],
-        ["the session ended", (_req: express.Request, res: express.Response) => void res.status(401).json(sessionError("session_expired"))],
-        ["the backend hiccups", (_req: express.Request, res: express.Response) => void res.status(500).json({ errors: [] })],
-    ])("is never stored by a caching proxy (Cache-Control: no-store) when %s: every answer carries Set-Cookie", async (_case, handler) => {
-        const app = await appWithBackend(handler);
-        const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
-        expect(res.headers["cache-control"]).toBe("no-store");
-        expect(res.headers["set-cookie"]).toBeDefined();
-    });
+        [
+            "the session ended",
+            (_req: express.Request, res: express.Response) =>
+                void res.status(401).json(sessionError("session_expired")),
+        ],
+        [
+            "the backend hiccups",
+            (_req: express.Request, res: express.Response) => void res.status(500).json({ errors: [] }),
+        ],
+    ])(
+        "is never stored by a caching proxy (Cache-Control: no-store) when %s: every answer carries Set-Cookie",
+        async (_case, handler) => {
+            const app = await appWithBackend(handler);
+            const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
+            expect(res.headers["cache-control"]).toBe("no-store");
+            expect(res.headers["set-cookie"]).toBeDefined();
+        }
+    );
 
     it("is never stored by a caching proxy even when the backend can't be reached", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});

@@ -130,7 +130,11 @@ export function createApp(config: AppConfig): Express {
     app.use(
         CLIENT_ASSETS_PREFIX,
         servePrecompressed(path.join(config.clientDir, CLIENT_ASSETS_PREFIX)),
-        express.static(path.join(config.clientDir, CLIENT_ASSETS_PREFIX), { immutable: true, maxAge: "1y", index: false }),
+        express.static(path.join(config.clientDir, CLIENT_ASSETS_PREFIX), {
+            immutable: true,
+            maxAge: "1y",
+            index: false,
+        }),
         (_req: Request, res: Response) => {
             // Set when a compressed copy was promised and has gone since the server started
             res.removeHeader("Content-Encoding");
@@ -162,7 +166,9 @@ export function createApp(config: AppConfig): Express {
     // the mock and the proxy: the one /api/auth path that is never forwarded.
     app.all(
         RESUME_PATH,
-        createResumeHandler(config.mockAuth ? mockRefresher : backendRefresher(config.apiBaseUrl, config.ssrMeTimeoutMs))
+        createResumeHandler(
+            config.mockAuth ? mockRefresher : backendRefresher(config.apiBaseUrl, config.ssrMeTimeoutMs)
+        )
     );
 
     if (config.mockAuth) {
@@ -185,7 +191,9 @@ export function createApp(config: AppConfig): Express {
     app.use((req: Request, res: Response, next) => {
         if (req.path !== "/api" && !req.path.startsWith("/api/")) return next();
         if (config.isDev) {
-            console.warn(`[api] not forwarded (not in src/server/apiAllowlist.ts): ${req.method} ${JSON.stringify(req.path)}`);
+            console.warn(
+                `[api] not forwarded (not in src/server/apiAllowlist.ts): ${req.method} ${JSON.stringify(req.path)}`
+            );
         }
         res.status(404).type("application/vnd.api+json").send(NOT_FORWARDED_BODY);
     });
@@ -203,7 +211,8 @@ export function createApp(config: AppConfig): Express {
             : backendMeFetcher(config.apiBaseUrl, visitorOf(req), config.ssrMeTimeoutMs);
 
     // With the mock a page's data comes through this server itself, which knows what the mock answers and what it doesn't.
-    const readFrom = (req: Request) => (config.mockAuth ? `http://127.0.0.1:${req.socket.localPort}` : config.apiBaseUrl);
+    const readFrom = (req: Request) =>
+        config.mockAuth ? `http://127.0.0.1:${req.socket.localPort}` : config.apiBaseUrl;
 
     const mayLogSessionCheck = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
         log("WARN", "[ssr] too many failed session checks, the rest of this minute is not logged")
@@ -225,7 +234,8 @@ export function createApp(config: AppConfig): Express {
             // Resolve the session before the first render (see ssrSession.ts):
             // a user, a guest, "expired" or "checking".
             const session = await resolveSsrSession(req.cookies?.[ACCESS_COOKIE], meFetcherFor(req), (status, err) => {
-                if (mayLogSessionCheck()) log("ERROR", "[ssr] session check failed", { request_id: requestIdOf(req), status }, err);
+                if (mayLogSessionCheck())
+                    log("ERROR", "[ssr] session check failed", { request_id: requestIdOf(req), status }, err);
             });
 
             // Expired access token on a page navigation: refresh on the server
@@ -289,7 +299,13 @@ export function createApp(config: AppConfig): Express {
                     timeoutMs: config.pageDataTimeoutMs,
                     onFailure: (err) => {
                         // The path only: the page still looks fine, the browser asks for the data itself.
-                        if (mayLogPageData()) log("ERROR", "[ssr] page data failed", { request_id: requestIdOf(req), path: req.path }, err);
+                        if (mayLogPageData())
+                            log(
+                                "ERROR",
+                                "[ssr] page data failed",
+                                { request_id: requestIdOf(req), path: req.path },
+                                err
+                            );
                     },
                 });
             }

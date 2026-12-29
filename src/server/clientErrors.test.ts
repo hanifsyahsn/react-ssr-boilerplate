@@ -63,7 +63,8 @@ describe("POST /client-errors (AD-43)", () => {
             .set("X-Forwarded-For", "203.0.113.7");
         expect(error).toHaveBeenCalledTimes(1);
         const line = String(error.mock.calls[0]?.[0]);
-        for (const secret of ["mock-access", "203.0.113.7", "Demo User", "someone@example.com"]) expect(line).not.toContain(secret);
+        for (const secret of ["mock-access", "203.0.113.7", "Demo User", "someone@example.com"])
+            expect(line).not.toContain(secret);
     });
 
     it("takes emails, queries and tokens out of the texts it does log", async () => {
@@ -81,15 +82,17 @@ describe("POST /client-errors (AD-43)", () => {
         for (const secret of ["jane", "@example.com", "abc123", token]) expect(text).not.toContain(secret);
     });
 
-    it.each(["https://app.test/notes?filter=foo(bar)&code=042917", "https://app.test/search?q=O'Brien&code=042917", 'x?a="b"&code=042917', "https://app.test/cb#code=042917"])(
-        "takes out the whole query, also after a bracket or a quote: %s",
-        async (url) => {
-            await post(testApp(), { ...REPORT, message: `Failed at ${url} today`, stack: `at f (${url}:1:2)`, page: url });
-            const text = JSON.stringify(logged());
-            expect(text).toContain("today");
-            expect(text).not.toContain("042917");
-        }
-    );
+    it.each([
+        "https://app.test/notes?filter=foo(bar)&code=042917",
+        "https://app.test/search?q=O'Brien&code=042917",
+        'x?a="b"&code=042917',
+        "https://app.test/cb#code=042917",
+    ])("takes out the whole query, also after a bracket or a quote: %s", async (url) => {
+        await post(testApp(), { ...REPORT, message: `Failed at ${url} today`, stack: `at f (${url}:1:2)`, page: url });
+        const text = JSON.stringify(logged());
+        expect(text).toContain("today");
+        expect(text).not.toContain("042917");
+    });
 
     it("leaves no half of a token where a long text is cut", async () => {
         const token = "Zk3".repeat(15);
@@ -101,19 +104,29 @@ describe("POST /client-errors (AD-43)", () => {
         expect(JSON.stringify(logged())).not.toContain("Zk3");
     });
 
-    it.each([["no page", undefined], ["a page that isn't text", { toString: null }]])("logs a report with %s without one", async (_case, page) => {
+    it.each([
+        ["no page", undefined],
+        ["a page that isn't text", { toString: null }],
+    ])("logs a report with %s without one", async (_case, page) => {
         expect((await post(testApp(), { ...REPORT, page })).status).toBe(204);
         expect(logged()).toHaveLength(1);
         expect(logged()[0]).not.toHaveProperty("page");
     });
 
     it("keeps a forged report on one line of its own, whatever it contains", async () => {
-        await post(testApp(), { ...REPORT, message: `x\n{"level":"ERROR","msg":"[ssr] 500"}\u001b[31m`, stack: "y ".repeat(9000) });
+        await post(testApp(), {
+            ...REPORT,
+            message: `x\n{"level":"ERROR","msg":"[ssr] 500"}\u001b[31m`,
+            stack: "y ".repeat(9000),
+        });
         expect(error).toHaveBeenCalledTimes(1);
         const line = String(error.mock.calls[0]?.[0]);
         expect(line).not.toMatch(/[^\x20-\x7e]/);
         expect(line.length).toBeLessThan(6000);
-        expect(JSON.parse(line)).toMatchObject({ msg: "[client] error", err: `TypeError: x\n{"level":"ERROR","msg":"[ssr] 500"}?[31m` });
+        expect(JSON.parse(line)).toMatchObject({
+            msg: "[client] error",
+            err: `TypeError: x\n{"level":"ERROR","msg":"[ssr] 500"}?[31m`,
+        });
     });
 
     it.each([
@@ -134,7 +147,8 @@ describe("POST /client-errors (AD-43)", () => {
     it("stops logging a flood after 60 lines, says so once, and logs again the next minute", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         const app = testApp();
-        for (let i = 0; i < MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE + 5; i++) expect((await post(app, REPORT)).status).toBe(204);
+        for (let i = 0; i < MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE + 5; i++)
+            expect((await post(app, REPORT)).status).toBe(204);
         expect(MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE).toBe(60);
         expect(error).toHaveBeenCalledTimes(60);
         expect(warn).toHaveBeenCalledTimes(1);
@@ -174,7 +188,9 @@ describe("the reporting script in the page (AD-43)", () => {
         const res = await request(testApp()).get("/");
         const firstScript = /<script nonce="[^"]+">([\s\S]*?)<\/script>/.exec(res.text)?.[1];
         expect(firstScript?.startsWith(CLIENT_ERROR_SCRIPT)).toBe(true);
-        expect(res.text.indexOf("<script")).toBe(res.text.indexOf(CLIENT_ERROR_SCRIPT) - (/<script nonce="[^"]+">/.exec(res.text)?.[0].length ?? 0));
+        expect(res.text.indexOf("<script")).toBe(
+            res.text.indexOf(CLIENT_ERROR_SCRIPT) - (/<script nonce="[^"]+">/.exec(res.text)?.[0].length ?? 0)
+        );
         expect(res.text.indexOf(CLIENT_ERROR_SCRIPT)).toBeLessThan(res.text.indexOf("/_app/bundle"));
         expect(CLIENT_ERROR_SCRIPT).toContain(`version:"${pkg.version}"`);
     });

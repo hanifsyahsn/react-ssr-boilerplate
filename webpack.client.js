@@ -1,6 +1,6 @@
 // webpack.client.js
 const path = require("node:path");
-const MiniCssExtractPlugin  = require("mini-css-extract-plugin");
+const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const { DefinePlugin } = require("webpack");
 const { version } = require("./package.json");
 const { ClientAssetsManifestPlugin } = require("./webpack.assets");
@@ -19,7 +19,8 @@ module.exports = {
     output: {
         path: path.resolve(__dirname, "dist/client"),
         // AD-10: hashed names under /_app/, cached for a year by the server (see webpack.assets.js)
-        filename: ({ chunk }) => (chunk.name === "sw" ? "sw.js" : `_app/${chunk.name === "main" ? "bundle" : "[name]"}.[contenthash:8].js`),
+        filename: ({ chunk }) =>
+            chunk.name === "sw" ? "sw.js" : `_app/${chunk.name === "main" ? "bundle" : "[name]"}.[contenthash:8].js`,
         // A page's own file (src/routes.ts)
         chunkFilename: "_app/[name].[contenthash:8].js",
         clean: true,
@@ -30,9 +31,19 @@ module.exports = {
             cacheGroups: {
                 // The packages apart from the app: a deploy that changes only our own code leaves this file, by far the
                 // largest, in the browser's cache. Not for the service worker, which is one file.
-                vendor: { test: /[\\/]node_modules[\\/].*\.[cm]?js$/, name: "vendor", chunks: ({ name }) => name === "main", enforce: true },
+                vendor: {
+                    test: /[\\/]node_modules[\\/].*\.[cm]?js$/,
+                    name: "vendor",
+                    chunks: ({ name }) => name === "main",
+                    enforce: true,
+                },
                 // One stylesheet for all pages, see webpack.assets.js
-                styles: { type: "css/mini-extract", name: "styles", chunks: ({ name }) => name !== "sw", enforce: true },
+                styles: {
+                    type: "css/mini-extract",
+                    name: "styles",
+                    chunks: ({ name }) => name !== "sw",
+                    enforce: true,
+                },
             },
         },
     },
@@ -45,11 +56,7 @@ module.exports = {
             },
             {
                 test: /\.css$/,
-                use: [
-                    MiniCssExtractPlugin.loader,
-                    "css-loader",
-                    "postcss-loader",
-                ],
+                use: [MiniCssExtractPlugin.loader, "css-loader", "postcss-loader"],
             },
             {
                 // Fonts named in the CSS (AD-35): hashed names next to the bundle, so cached for a year like it

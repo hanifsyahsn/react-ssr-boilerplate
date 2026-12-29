@@ -96,7 +96,10 @@ describe("Reset password page", () => {
         renderPage("/reset-password");
 
         expect(screen.getByRole("alert")).toHaveTextContent(INVALID_LINK);
-        expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute("href", "/auth/forgot-password");
+        expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute(
+            "href",
+            "/auth/forgot-password"
+        );
         expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
     });
 
@@ -109,7 +112,10 @@ describe("Reset password page", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "This link is invalid or has expired. Ask for a new one."
         );
-        expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute("href", "/auth/forgot-password");
+        expect(screen.getByRole("link", { name: "Ask for a new link" })).toHaveAttribute(
+            "href",
+            "/auth/forgot-password"
+        );
         expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
         expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
     });

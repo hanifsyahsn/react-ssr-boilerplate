@@ -25,7 +25,7 @@ module.exports = {
             {
                 test: /\.css$/,
                 loader: "ignore-loader",
-            }
+            },
         ],
     },
     plugins: [

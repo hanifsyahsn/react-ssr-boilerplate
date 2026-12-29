@@ -7,7 +7,10 @@ import { expect, open, test } from "./fixtures";
 
 /** The `[client]` lines of the server's log that hold `text`, once there is one. */
 async function loggedErrors(output: () => string, text: string): Promise<Record<string, string>[]> {
-    const lines = () => output().split("\n").filter((line) => line.includes("[client]") && line.includes(text));
+    const lines = () =>
+        output()
+            .split("\n")
+            .filter((line) => line.includes("[client]") && line.includes(text));
     await expect.poll(() => lines().length).toBeGreaterThan(0);
     return lines().map((line) => JSON.parse(line));
 }
@@ -25,13 +28,23 @@ const throwLater = (page: Page, message: string) =>
         });
     }, message);
 
-test("an error in the page ends up in the server's log once, without the page's query", async ({ page, server, problems }) => {
+test("an error in the page ends up in the server's log once, without the page's query", async ({
+    page,
+    server,
+    problems,
+}) => {
     await open(page, "/auth/login?next=/account/devices");
     await sendDirectly(page);
     await throwLater(page, "e2e uncaught");
     const lines = await loggedErrors(server.output, "e2e uncaught");
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ level: "ERROR", msg: "[client] error", kind: "error", err: "Error: e2e uncaught", page: "/auth/login" });
+    expect(lines[0]).toMatchObject({
+        level: "ERROR",
+        msg: "[client] error",
+        kind: "error",
+        err: "Error: e2e uncaught",
+        page: "/auth/login",
+    });
     expect(lines[0]?.request_id).toBeTruthy();
     expect(lines[0]?.browser).toContain("Mozilla");
     // The error was on purpose: the guard in the fixture must have seen it, and nothing else.

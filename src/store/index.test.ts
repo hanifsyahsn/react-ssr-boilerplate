@@ -23,7 +23,9 @@ import { TEST_USER, makeStore, authenticated, checking } from "../test/render";
 
 /** What authApi throws when the backend answers with an error (AD-16). */
 function backendError(detail: string, code: string, retryAfterSeconds?: number): JsonApiError {
-    return new JsonApiError(422, [{ status: "422", code, title: "Unprocessable Entity", detail }], { retryAfterSeconds });
+    return new JsonApiError(422, [{ status: "422", code, title: "Unprocessable Entity", detail }], {
+        retryAfterSeconds,
+    });
 }
 
 describe("store: initial state", () => {
@@ -268,19 +270,26 @@ describe("verifyLoginCodeThunk (login step 2, AD-26)", () => {
 
         const result = await store.dispatch(verifyLoginCodeThunk({ code: "000000" }));
 
-        expect(result.payload).toEqual({ message: "That code is incorrect.", code: "wrong_code", retryAfterSeconds: undefined });
+        expect(result.payload).toEqual({
+            message: "That code is incorrect.",
+            code: "wrong_code",
+            retryAfterSeconds: undefined,
+        });
         expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
         expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
     });
 
-    it.each(["invalid_challenge", "account_inactive"])("`%s` ends the pending login (back to the password step)", async (code) => {
-        vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(backendError("gone", code));
-        const store = makeStore({ loginChallenge: CHALLENGE });
+    it.each(["invalid_challenge", "account_inactive"])(
+        "`%s` ends the pending login (back to the password step)",
+        async (code) => {
+            vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(backendError("gone", code));
+            const store = makeStore({ loginChallenge: CHALLENGE });
 
-        await store.dispatch(verifyLoginCodeThunk({ code: "123456" }));
+            await store.dispatch(verifyLoginCodeThunk({ code: "123456" }));
 
-        expect(store.getState().data.loginChallenge).toBeNull();
-    });
+            expect(store.getState().data.loginChallenge).toBeNull();
+        }
+    );
 
     it("a 429 keeps the challenge and passes Retry-After on", async () => {
         vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue(
@@ -307,13 +316,17 @@ describe("verifyLoginCodeThunk (login step 2, AD-26)", () => {
 
         const result = await store.dispatch(verifyLoginCodeThunk({ code: "123456" }));
 
-        expect(result.payload).toEqual({ message: "Can't reach the server. Please check your connection and try again." });
+        expect(result.payload).toEqual({
+            message: "Can't reach the server. Please check your connection and try again.",
+        });
         expect(store.getState().data.loginChallenge).toEqual(CHALLENGE);
     });
 
     it("falls back to a fixed text when the failure is not an API error", async () => {
         vi.spyOn(authApi, "verifyLoginCode").mockRejectedValue("weird");
-        const result = await makeStore({ loginChallenge: CHALLENGE }).dispatch(verifyLoginCodeThunk({ code: "123456" }));
+        const result = await makeStore({ loginChallenge: CHALLENGE }).dispatch(
+            verifyLoginCodeThunk({ code: "123456" })
+        );
         expect(result.payload).toEqual({ message: "Failed to verify the code" });
     });
 });

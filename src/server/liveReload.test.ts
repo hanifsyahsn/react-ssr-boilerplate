@@ -25,7 +25,9 @@ describe("resolveLiveReloadMode (LIVE_RELOAD env var)", () => {
     it("falls back to the environment default with a warning for an unknown value", () => {
         const result = resolveLiveReloadMode("sometimes", false);
         expect(result.mode).toBe("prompt");
-        expect(result.warning).toBe('Unknown LIVE_RELOAD="sometimes", falling back to "prompt" (use auto | prompt | off)');
+        expect(result.warning).toBe(
+            'Unknown LIVE_RELOAD="sometimes", falling back to "prompt" (use auto | prompt | off)'
+        );
     });
 });
 
@@ -138,12 +140,18 @@ describe("live reload client script in development: a stream", () => {
         expect(banner()).toHaveTextContent("A new version is available.");
     });
 
-    it.each([["auto", 1, false], ["prompt", 0, true]] as const)("%s mode: notices a new version that arrived before the page's first message", (mode, reloads, hasBanner) => {
-        const { reload, latest } = runScript(mode);
-        latest().emit("build-2");
-        expect(reload).toHaveBeenCalledTimes(reloads);
-        expect(banner() !== null).toBe(hasBanner);
-    });
+    it.each([
+        ["auto", 1, false],
+        ["prompt", 0, true],
+    ] as const)(
+        "%s mode: notices a new version that arrived before the page's first message",
+        (mode, reloads, hasBanner) => {
+            const { reload, latest } = runScript(mode);
+            latest().emit("build-2");
+            expect(reload).toHaveBeenCalledTimes(reloads);
+            expect(banner() !== null).toBe(hasBanner);
+        }
+    );
 
     it("prompt mode: shows only one banner for several new builds", () => {
         const { latest } = runScript("prompt");
@@ -247,7 +255,10 @@ describe("live reload client script in production: a question now and then", () 
     });
 
     function runInProduction(mode: LiveReloadMode = "prompt") {
-        const server = { build: "build-1", answer: () => Promise.resolve(new Response(`retry: 1\ndata: ${server.build}\n\n`)) };
+        const server = {
+            build: "build-1",
+            answer: () => Promise.resolve(new Response(`retry: 1\ndata: ${server.build}\n\n`)),
+        };
         const ask = vi.fn((_url: string, _init: RequestInit) => server.answer());
         const reload = vi.fn();
         const page = new EventTarget();
@@ -357,7 +368,10 @@ describe("live reload client script in production: a question now and then", () 
 
     it.each([
         ["offline", () => Promise.reject(new TypeError("Failed to fetch"))],
-        ["nginx's page while the server starts again", () => Promise.resolve(new Response("data: build-9", { status: 502 }))],
+        [
+            "nginx's page while the server starts again",
+            () => Promise.resolve(new Response("data: build-9", { status: 502 })),
+        ],
         ["something else entirely", () => Promise.resolve(new Response("<h1>Welcome</h1>"))],
     ])("takes no answer for a new version (%s) and asks again later", async (_case, answer) => {
         const { server, pass } = runInProduction();

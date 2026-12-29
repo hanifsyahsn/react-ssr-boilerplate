@@ -28,10 +28,13 @@ describe.each(PRODUCTION)("start-up guards (AD-39): %s", (_name, nodeEnv, builtF
         expect(errors).toEqual([expect.stringMatching(/MOCK_AUTH=true.*ALLOW_MOCK_AUTH_IN_PRODUCTION=true/)]);
     });
 
-    it.each(["", "1", "yes", "TRUE", "false"])("still refuses the mock when the flag is %j, not exactly true", (flag) => {
-        const { errors } = start({ API_BASE_URL: API, MOCK_AUTH: "true", ALLOW_MOCK_AUTH_IN_PRODUCTION: flag });
-        expect(errors).toHaveLength(1);
-    });
+    it.each(["", "1", "yes", "TRUE", "false"])(
+        "still refuses the mock when the flag is %j, not exactly true",
+        (flag) => {
+            const { errors } = start({ API_BASE_URL: API, MOCK_AUTH: "true", ALLOW_MOCK_AUTH_IN_PRODUCTION: flag });
+            expect(errors).toHaveLength(1);
+        }
+    );
 
     it("runs the mock when both flags are true, and still warns about it", () => {
         const result = start({ API_BASE_URL: API, MOCK_AUTH: "true", ALLOW_MOCK_AUTH_IN_PRODUCTION: "true" });

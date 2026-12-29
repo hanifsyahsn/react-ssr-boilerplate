@@ -1,5 +1,4 @@
 :root {
-
     /* Base Colors */
     --green: #04be66;
     --orange: #fa9c16;
@@ -16,12 +15,12 @@
     --orange-dark: #d98212;
     --orange-darker: #a6630d;
 
-    --deep-teal: #0A3A40;
+    --deep-teal: #0a3a40;
 
     /* Neutral Colors */
     --white: #ffffff;
     --black: #000000;
-    --gray-50: #F8FAFB;
+    --gray-50: #f8fafb;
     --gray-100: #f1f3f5;
     --gray-200: #e9ecef;
     --gray-300: #dee2e6;
@@ -48,7 +47,7 @@
     --fs-xxs: 10px;
     --fs-xs: 12px;
     --fs-sm: 14px;
-    --fs-base: 16px;   /* default */
+    --fs-base: 16px; /* default */
     --fs-md: 18px;
     --fs-lg: 20px;
     --fs-xl: 24px;

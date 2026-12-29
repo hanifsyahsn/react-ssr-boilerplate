@@ -250,9 +250,13 @@ describe("web push card: the answers", () => {
 
     it("shows the backend's reason, leaves no half-made subscription and can be tried again", async () => {
         server.use(
-            http.post(`${API}/me/push-subscriptions`, () => apiError(422, "unprocessable_entity", "Endpoint refused."), {
-                once: true,
-            })
+            http.post(
+                `${API}/me/push-subscriptions`,
+                () => apiError(422, "unprocessable_entity", "Endpoint refused."),
+                {
+                    once: true,
+                }
+            )
         );
         const { push, start } = open();
         const { user } = start();
@@ -642,7 +646,9 @@ describe("web push switch on the devices page", () => {
     });
 
     it("shows why turning on failed", async () => {
-        server.use(http.post(`${API}/me/push-subscriptions`, () => apiError(422, "unprocessable_entity", "Endpoint refused.")));
+        server.use(
+            http.post(`${API}/me/push-subscriptions`, () => apiError(422, "unprocessable_entity", "Endpoint refused."))
+        );
         const { user } = open({ route: "/account/devices" }).start();
         await user.click(await screen.findByRole("button", { name: "Turn on" }));
         expect(await within(await setting()).findByRole("alert")).toHaveTextContent("Endpoint refused.");

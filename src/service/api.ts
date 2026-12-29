@@ -119,7 +119,7 @@ function refreshOnce(): Promise<RefreshOutcome> {
 }
 
 function endSession(error: JsonApiErrorObject): void {
-    const notice = error.code === ACCOUNT_INACTIVE ? (error.detail || error.title) : null;
+    const notice = error.code === ACCOUNT_INACTIVE ? error.detail || error.title : null;
     storeRef?.dispatch(sessionEnded({ notice }));
 }
 

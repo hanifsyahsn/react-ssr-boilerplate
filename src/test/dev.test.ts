@@ -12,7 +12,12 @@ import pkg from "../../package.json";
 // the server is a stand-in: it notes when it is started and stopped.
 const require = createRequire(import.meta.url);
 const { dev } = require("../../scripts/dev.js") as {
-    dev: (options: { configs: object[]; startServer: () => FakeServer; log: (line: string) => void; failed: () => void }) => () => Promise<void>;
+    dev: (options: {
+        configs: object[];
+        startServer: () => FakeServer;
+        log: (line: string) => void;
+        failed: () => void;
+    }) => () => Promise<void>;
 };
 
 const { PublicFilesPlugin } = require("../../webpack.public.js");
@@ -47,13 +52,20 @@ describe("npm run dev", { timeout: 45_000 }, () => {
     /** As in the real client build: a file whose content changes gets another name, and the old one is cleaned away. */
     const hashed = "main.[contenthash:8].js";
     const files = (name: "browser" | "server") => readdirSync(path.join(folder, "dist", name));
-    const built = (name: "browser" | "server") => files(name).map((file) => readFileSync(path.join(folder, "dist", name, file), "utf8")).join();
+    const built = (name: "browser" | "server") =>
+        files(name)
+            .map((file) => readFileSync(path.join(folder, "dist", name, file), "utf8"))
+            .join();
     const config = (name: string) => ({
         mode: "development",
         devtool: false,
         context: folder,
         entry: `./${name}.js`,
-        output: { path: path.join(folder, "dist", name), clean: true, filename: name === "browser" ? hashed : "main.js" },
+        output: {
+            path: path.join(folder, "dist", name),
+            clean: true,
+            filename: name === "browser" ? hashed : "main.js",
+        },
         plugins: [
             ...(name === "browser" ? ownPlugins : []),
             {
@@ -116,18 +128,21 @@ describe("npm run dev", { timeout: 45_000 }, () => {
         expect(servers).toHaveLength(1);
     });
 
-    it.each(["browser", "server"] as const)("starts the server again after a change for the %s, once the old one is gone and its port is free", async (name) => {
-        run();
-        await started(1);
-        save(name, "console.log('changed')");
-        await vi.waitFor(() => expect(servers[0].disconnect).toHaveBeenCalledTimes(1), WAIT);
-        expect(built(name)).toContain("changed");
-        expect(servers).toHaveLength(1);
-        servers[0].end();
-        await started(2);
-        expect(lines.join("\n")).not.toContain("stopped by itself");
-        expect(servers[0].kill).not.toHaveBeenCalled(); // it could finish what it was answering
-    });
+    it.each(["browser", "server"] as const)(
+        "starts the server again after a change for the %s, once the old one is gone and its port is free",
+        async (name) => {
+            run();
+            await started(1);
+            save(name, "console.log('changed')");
+            await vi.waitFor(() => expect(servers[0].disconnect).toHaveBeenCalledTimes(1), WAIT);
+            expect(built(name)).toContain("changed");
+            expect(servers).toHaveLength(1);
+            servers[0].end();
+            await started(2);
+            expect(lines.join("\n")).not.toContain("stopped by itself");
+            expect(servers[0].kill).not.toHaveBeenCalled(); // it could finish what it was answering
+        }
+    );
 
     it("leaves the next server alone once the one before has stopped as asked", async () => {
         run();

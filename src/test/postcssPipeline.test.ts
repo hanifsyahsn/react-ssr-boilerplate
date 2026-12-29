@@ -54,7 +54,9 @@ function textRulesOverUtilities(root: Root): string[] {
     const found: string[] = [];
     root.walkRules((rule) => {
         if (ancestors(rule).some((a) => a.type === "atrule" && a.name === "layer")) return;
-        const elements = rule.selectors.filter((selector) => /^[a-z][a-z0-9]*$/.test(selector) && !/^(html|body)$/.test(selector));
+        const elements = rule.selectors.filter(
+            (selector) => /^[a-z][a-z0-9]*$/.test(selector) && !/^(html|body)$/.test(selector)
+        );
         if (elements.length === 0) return;
         rule.walkDecls(/^(color|font.*|letter-spacing|line-height|text-.*)$/, (decl) => {
             found.push(`${elements.join(", ")} { ${decl.prop} }`);
@@ -75,9 +77,12 @@ function boxRulesOverUtilities(root: Root): string[] {
             return /^(input|select|textarea|button)\b[^\s.#>+~]*$/.test(bare);
         });
         if (controls.length === 0) return;
-        rule.walkDecls(/^(background|border|box-shadow|cursor|height|min-height|opacity|outline|padding|width)/, (decl) => {
-            found.push(`${controls.join(", ")} { ${decl.prop} }`);
-        });
+        rule.walkDecls(
+            /^(background|border|box-shadow|cursor|height|min-height|opacity|outline|padding|width)/,
+            (decl) => {
+                found.push(`${controls.join(", ")} { ${decl.prop} }`);
+            }
+        );
     });
     return found;
 }
@@ -140,7 +145,11 @@ describe("PostCSS pipeline for older browsers (AD-14)", () => {
         root.walkAtRules("media", (rule) => {
             media.push(rule.params);
         });
-        expect(media).toEqual(["(min-width: 769px)", "(max-width: 480px)", "(min-width: 481px) and (max-width: 768px)"]);
+        expect(media).toEqual([
+            "(min-width: 769px)",
+            "(max-width: 480px)",
+            "(min-width: 481px) and (max-width: 768px)",
+        ]);
     });
 
     it("lifts a media range query nested in a rule out to a plain query", async () => {
@@ -186,7 +195,9 @@ describe("fallbacks for newer CSS units (AD-14)", () => {
     });
 
     it("flags a custom property with a newer unit outside @supports, even after a fallback", () => {
-        expect(check(".r { --fs: 5vw; --fs: clamp(18px, 7.4cqi, 28px); }")).toEqual(["--fs: clamp(18px, 7.4cqi, 28px)"]);
+        expect(check(".r { --fs: 5vw; --fs: clamp(18px, 7.4cqi, 28px); }")).toEqual([
+            "--fs: clamp(18px, 7.4cqi, 28px)",
+        ]);
     });
 
     it("flags negative values, upper-case units and the min / max viewport units too (review B1)", () => {
@@ -216,7 +227,9 @@ describe("the look of plain text never beats a utility", () => {
         const check = (css: string) => textRulesOverUtilities(postcss.parse(css));
         expect(check("p, .hint { color: red; margin: 0; }")).toEqual(["p { color }"]);
         expect(check("@media print { span { font-weight: 600; } }")).toEqual(["span { font-weight }"]);
-        expect(check("@layer base { p { color: red; } } html, body { font-weight: 400; } .hint { color: red; }")).toEqual([]);
+        expect(
+            check("@layer base { p { color: red; } } html, body { font-weight: 400; } .hint { color: red; }")
+        ).toEqual([]);
     });
 
     it.each(sourceStylesheets().map((file) => [path.relative(ROOT, file).split(path.sep).join("/"), file]))(
@@ -232,10 +245,16 @@ describe("the look of fields and buttons never beats a page's own", () => {
     it("flags a box given to a bare field or button outside a layer, and only that", () => {
         const check = (css: string) => boxRulesOverUtilities(postcss.parse(css));
         expect(check("button { padding: 8px; color: red; }")).toEqual(["button { padding }"]);
-        expect(check('input[type="text"]:focus, .field { border: 1px solid; }')).toEqual(['input[type="text"]:focus { border }']);
+        expect(check('input[type="text"]:focus, .field { border: 1px solid; }')).toEqual([
+            'input[type="text"]:focus { border }',
+        ]);
         const narrowed = 'input:where(:not([type="checkbox"], [type="radio"]))';
         expect(check(`${narrowed} { padding: 8px; }`)).toEqual([`${narrowed} { padding }`]);
-        expect(check("@layer base { button { padding: 8px; } } .menu > button { padding: 0; } button.wide { width: 100%; }")).toEqual([]);
+        expect(
+            check(
+                "@layer base { button { padding: 8px; } } .menu > button { padding: 0; } button.wide { width: 100%; }"
+            )
+        ).toEqual([]);
     });
 
     it.each(sourceStylesheets().map((file) => [path.relative(ROOT, file).split(path.sep).join("/"), file]))(

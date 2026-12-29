@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The linter (no warnings), the types, all tests with the coverage thresholds of vitest.config.mts, the build.
+  # The linter (no warnings), the formatting, the types, all tests with the coverage thresholds of vitest.config.mts, the build.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -32,6 +32,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run build

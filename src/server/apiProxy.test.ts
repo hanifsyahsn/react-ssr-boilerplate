@@ -24,7 +24,8 @@ const startBackend = (handler: http.RequestListener) => listen(http.createServer
 /** Nothing listens here. A fixed low port: one that was free a moment ago may be another test's server by now. */
 const DEAD_BACKEND = "http://127.0.0.1:2";
 
-const lines = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.map((call: unknown[]) => JSON.parse(String(call[0])));
+const lines = (spy: ReturnType<typeof vi.spyOn>) =>
+    spy.mock.calls.map((call: unknown[]) => JSON.parse(String(call[0])));
 
 let info: ReturnType<typeof vi.spyOn>;
 let warn: ReturnType<typeof vi.spyOn>;
@@ -81,10 +82,14 @@ describe("/api while the backend has a problem", () => {
         const apiBaseUrl = await startBackend(() => {});
         const site = await listen(http.createServer(testApp({ mockAuth: false, apiBaseUrl, apiTimeoutMs: 80 })));
         const status = await new Promise((resolve, reject) => {
-            const call = http.request(`${site}/api/auth/login`, { method: "POST", headers: { Expect: "100-continue" } }, (res) => {
-                res.resume();
-                resolve(res.statusCode);
-            });
+            const call = http.request(
+                `${site}/api/auth/login`,
+                { method: "POST", headers: { Expect: "100-continue" } },
+                (res) => {
+                    res.resume();
+                    resolve(res.statusCode);
+                }
+            );
             call.on("continue", () => call.end("{}")).on("error", reject);
         });
         expect(status).toBe(504);
@@ -123,10 +128,14 @@ describe("/api while the backend has a problem", () => {
         // server closes at once, and the network may then drop the answer on its way.)
         const refusal = '{"errors":[{"code":"request_too_large"}]}';
         const backend = net.createServer({ allowHalfOpen: true }, (socket) => {
-            socket.on("error", () => {}).once("data", () => {
-                socket.pause();
-                socket.end(`HTTP/1.1 413 Too Large\r\nContent-Length: ${refusal.length}\r\nConnection: close\r\n\r\n${refusal}`);
-            });
+            socket
+                .on("error", () => {})
+                .once("data", () => {
+                    socket.pause();
+                    socket.end(
+                        `HTTP/1.1 413 Too Large\r\nContent-Length: ${refusal.length}\r\nConnection: close\r\n\r\n${refusal}`
+                    );
+                });
             onTestFinished(() => void socket.destroy());
         });
         await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
@@ -143,7 +152,9 @@ describe("/api while the backend has a problem", () => {
             received += text;
         });
         const part = "x".repeat(200_000);
-        browser.write(`POST /api/auth/login HTTP/1.1\r\nHost: localhost\r\nContent-Length: ${21 * part.length}\r\n\r\n${part}`);
+        browser.write(
+            `POST /api/auth/login HTTP/1.1\r\nHost: localhost\r\nContent-Length: ${21 * part.length}\r\n\r\n${part}`
+        );
         await vi.waitFor(() => expect(received).toMatch(/^HTTP\/1\.1 413 /));
         await vi.waitFor(() => expect(received).toContain(refusal));
         for (let i = 0; i < 20; i++) browser.write(part);
@@ -167,7 +178,9 @@ describe("/api while the backend has a problem", () => {
             res.write("first ");
             setTimeout(() => res.end("last"), 300);
         });
-        const res = await request(testApp({ mockAuth: false, apiBaseUrl, apiTimeoutMs: 80 })).get("/api/me").buffer(true);
+        const res = await request(testApp({ mockAuth: false, apiBaseUrl, apiTimeoutMs: 80 }))
+            .get("/api/me")
+            .buffer(true);
         expect(res.status).toBe(200);
         expect(res.text ?? String(res.body)).toBe("first last");
     });
@@ -176,27 +189,34 @@ describe("/api while the backend has a problem", () => {
         ["closes", "POST", (socket: net.Socket) => void socket.destroy()],
         ["resets", "GET", (socket: net.Socket) => void socket.resetAndDestroy()],
         ["resets, in the middle of an upload,", "POST", (socket: net.Socket) => void socket.resetAndDestroy()],
-    ])("breaks the answer off when the backend %s its connection half-way, instead of leaving the browser waiting", async (_how, method, end) => {
-        let breakOff = () => {};
-        const apiBaseUrl = await startBackend((req, res) => {
-            breakOff = () => end(req.socket);
-            res.writeHead(200, { "Content-Length": "1000" });
-            res.write("half");
-        });
-        const site = await listen(http.createServer(testApp({ mockAuth: false, apiBaseUrl })));
-        const path = method === "GET" ? "/api/me" : "/api/auth/login";
-        const ended = await new Promise((resolve, reject) => {
-            const call = http.request(site + path, { method }, (res) => {
-                res.on("data", () => breakOff());
-                res.on("error", (err) => resolve(err.message)).on("end", () => resolve("ended as if it were whole"));
+    ])(
+        "breaks the answer off when the backend %s its connection half-way, instead of leaving the browser waiting",
+        async (_how, method, end) => {
+            let breakOff = () => {};
+            const apiBaseUrl = await startBackend((req, res) => {
+                breakOff = () => end(req.socket);
+                res.writeHead(200, { "Content-Length": "1000" });
+                res.write("half");
             });
-            call.on("error", reject);
-            if (method === "GET") call.end();
-            else call.write("an upload that is still coming");
-        });
-        expect(ended).toBe("aborted");
-        expect(lines(error)).toEqual([expect.objectContaining({ msg: "[api] backend broke off its answer", path, status: 200 })]);
-    });
+            const site = await listen(http.createServer(testApp({ mockAuth: false, apiBaseUrl })));
+            const path = method === "GET" ? "/api/me" : "/api/auth/login";
+            const ended = await new Promise((resolve, reject) => {
+                const call = http.request(site + path, { method }, (res) => {
+                    res.on("data", () => breakOff());
+                    res.on("error", (err) => resolve(err.message)).on("end", () =>
+                        resolve("ended as if it were whole")
+                    );
+                });
+                call.on("error", reject);
+                if (method === "GET") call.end();
+                else call.write("an upload that is still coming");
+            });
+            expect(ended).toBe("aborted");
+            expect(lines(error)).toEqual([
+                expect.objectContaining({ msg: "[api] backend broke off its answer", path, status: 200 }),
+            ]);
+        }
+    );
 
     it("doesn't mix an answer of its own with the backend's headers when the backend breaks off right after them", async () => {
         let breakOff = () => {};
@@ -248,7 +268,11 @@ describe("/api while the backend has a problem", () => {
         });
         call.on("error", () => {});
         await vi.waitFor(() => expect(ended).toHaveBeenCalled());
-        await vi.waitFor(() => expect(lines(info).concat(lines(warn))).toEqual([expect.objectContaining({ msg: "request", cancelled: true })]));
+        await vi.waitFor(() =>
+            expect(lines(info).concat(lines(warn))).toEqual([
+                expect.objectContaining({ msg: "request", cancelled: true }),
+            ])
+        );
         expect(error).not.toHaveBeenCalled();
     });
 
@@ -296,7 +320,8 @@ describe("the log while the backend has a problem", () => {
         ["[resume]", "/api/auth/resume?next=/", "[resume] too many failures, the rest of this minute is not logged"],
     ])("stops after 60 %s lines in a minute and says so once", async (_area, url, last) => {
         const app = testApp({ mockAuth: false, apiBaseUrl: DEAD_BACKEND });
-        for (let i = 0; i < MAX_FAILURES_LOGGED_PER_MINUTE + 3; i++) await request(app).get(url).set("Cookie", VALID_ACCESS);
+        for (let i = 0; i < MAX_FAILURES_LOGGED_PER_MINUTE + 3; i++)
+            await request(app).get(url).set("Cookie", VALID_ACCESS);
         expect(MAX_FAILURES_LOGGED_PER_MINUTE).toBe(60);
         expect(error).toHaveBeenCalledTimes(60);
         expect(lines(warn).map(({ msg }: { msg: string }) => msg)).toEqual([last]);
@@ -361,7 +386,9 @@ describe("the log while the backend has a problem", () => {
         const apiBaseUrl = await startBackend((_req, res) => {
             res.writeHead(status).end(body);
         });
-        await request(testApp({ mockAuth: false, apiBaseUrl })).get("/").set("Cookie", VALID_ACCESS);
+        await request(testApp({ mockAuth: false, apiBaseUrl }))
+            .get("/")
+            .set("Cookie", VALID_ACCESS);
         expect(lines(error)).toEqual([expect.objectContaining({ msg: "[ssr] session check failed", status })]);
     });
 
@@ -369,7 +396,9 @@ describe("the log while the backend has a problem", () => {
         const apiBaseUrl = await startBackend((_req, res) => {
             res.writeHead(401).end('{"errors":[{"code":"session_ended"}]}');
         });
-        await request(testApp({ mockAuth: false, apiBaseUrl })).get("/").set("Cookie", VALID_ACCESS);
+        await request(testApp({ mockAuth: false, apiBaseUrl }))
+            .get("/")
+            .set("Cookie", VALID_ACCESS);
         expect(error).not.toHaveBeenCalled();
     });
 
@@ -422,7 +451,9 @@ describe("the request line in production", () => {
 
     it("is an error for a 5xx", async () => {
         await request(testApp({ ...production, mockAuth: false, apiBaseUrl: DEAD_BACKEND })).get("/api/me");
-        await vi.waitFor(() => expect(lines(error)).toContainEqual(expect.objectContaining({ msg: "request", status: 502 })));
+        await vi.waitFor(() =>
+            expect(lines(error)).toContainEqual(expect.objectContaining({ msg: "request", status: 502 }))
+        );
         expect(info).not.toHaveBeenCalled();
     });
 
@@ -433,7 +464,9 @@ describe("the request line in production", () => {
         const call = http.get(`${site}/api/me`).on("error", () => {});
         await vi.waitFor(() => expect(arrived).toHaveBeenCalled());
         call.destroy();
-        await vi.waitFor(() => expect(lines(warn)).toEqual([expect.objectContaining({ msg: "request", cancelled: true })]));
+        await vi.waitFor(() =>
+            expect(lines(warn)).toEqual([expect.objectContaining({ msg: "request", cancelled: true })])
+        );
     });
 
     it.each(["/healthz", "/_app/gone.js"])("leaves out %s, which would only be noise", async (url) => {

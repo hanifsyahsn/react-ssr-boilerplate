@@ -14,7 +14,10 @@ export async function buildLayersPage(folder: string): Promise<{ js: string; css
         output: { path: folder, filename: "layers.js", assetModuleFilename: "[name][ext]", publicPath: "/" },
         module: rules,
         resolve,
-        plugins: [new MiniCssExtractPlugin({ filename: "layers.css" }), new webpack.DefinePlugin({ __APP_VERSION__: '"e2e"' })],
+        plugins: [
+            new MiniCssExtractPlugin({ filename: "layers.css" }),
+            new webpack.DefinePlugin({ __APP_VERSION__: '"e2e"' }),
+        ],
     };
     await new Promise<void>((done, failed) => {
         webpack(config, (error, stats) => {

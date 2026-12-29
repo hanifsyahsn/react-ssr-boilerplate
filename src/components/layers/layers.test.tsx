@@ -69,7 +69,12 @@ function PageWithOpener() {
     const opener = useRef<HTMLButtonElement>(null);
     return (
         <>
-            <button type="button" ref={opener} onMouseDown={(event) => event.preventDefault()} onClick={() => setOpen(true)}>
+            <button
+                type="button"
+                ref={opener}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setOpen(true)}
+            >
                 Open
             </button>
             <Dialog open={open} onClose={() => setOpen(false)} title="Title" returnFocusRef={opener}>
@@ -131,7 +136,9 @@ describe("floating menu (AD-34)", () => {
         expect(button("Account")).toHaveAttribute("aria-expanded", "false");
         await user.click(button("Account"));
         expect(button("Account")).toHaveAttribute("aria-expanded", "true");
-        expect(document.getElementById(button("Account").getAttribute("aria-controls") as string)).toContainElement(menuItem());
+        expect(document.getElementById(button("Account").getAttribute("aria-controls") as string)).toContainElement(
+            menuItem()
+        );
         await user.click(button("Account"));
         expect(menuItem()).toBeNull();
     });
@@ -403,7 +410,12 @@ describe("stacked layers (AD-34)", () => {
 });
 
 describe("confirm dialog", () => {
-    const props = { open: true, title: "Delete it?", confirmLabel: "Delete for good", children: "This can't be undone." };
+    const props = {
+        open: true,
+        title: "Delete it?",
+        confirmLabel: "Delete for good",
+        children: "This can't be undone.",
+    };
     const show = (more: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) => {
         const onConfirm = vi.fn();
         const onCancel = vi.fn();

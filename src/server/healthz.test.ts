@@ -20,11 +20,7 @@ function deployScriptExpects(version: string): string | undefined {
         .split("\n")
         .map((l) => l.trim())
         .find((l) => l.startsWith("HEALTHY_META="));
-    return line
-        ?.slice('HEALTHY_META="'.length, -1)
-        .split('\\"')
-        .join('"')
-        .replace("$VERSION", version);
+    return line?.slice('HEALTHY_META="'.length, -1).split('\\"').join('"').replace("$VERSION", version);
 }
 
 let backend: http.Server | undefined;
@@ -95,10 +91,7 @@ describe("GET /healthz (liveness)", () => {
     });
 
     it("never redirects a browser navigation with an expired session to the resume route", async () => {
-        const res = await request(testApp())
-            .get("/healthz")
-            .set("Accept", "text/html")
-            .set("Cookie", EXPIRED_ACCESS);
+        const res = await request(testApp()).get("/healthz").set("Accept", "text/html").set("Cookie", EXPIRED_ACCESS);
 
         expect(res.status).toBe(200);
         expect(res.headers.location).toBeUndefined();

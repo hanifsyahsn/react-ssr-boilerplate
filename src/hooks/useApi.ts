@@ -35,7 +35,11 @@ const NOTHING = { key: null, data: undefined, error: null };
  * `load` gets a signal that ends when its answer isn't wanted any more (left the page, another key, a newer reload);
  * passing it on to axios is optional: a late answer is dropped either way.
  */
-export function useApi<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, { keepData = false, initial }: UseApiOptions<T> = {}): ApiState<T> {
+export function useApi<T>(
+    key: string | null,
+    load: (signal: AbortSignal) => Promise<T>,
+    { keepData = false, initial }: UseApiOptions<T> = {}
+): ApiState<T> {
     const [answer, setAnswer] = useState<Answer<T>>(initial ? { key, data: initial.data, error: null } : NOTHING);
     const [loading, setLoading] = useState(key !== null && !initial);
     // Until another key is shown; a ref, because React's strict mode runs the first effect twice.
@@ -77,6 +81,7 @@ export function useApi<T>(key: string | null, load: (signal: AbortSignal) => Pro
     }, [key, reload]);
 
     // The first render with another key comes before its request: the old answer must not show for even that one.
-    if (answer.key !== key) return { data: keepData && key !== null ? answer.data : undefined, error: null, loading: key !== null, reload };
+    if (answer.key !== key)
+        return { data: keepData && key !== null ? answer.data : undefined, error: null, loading: key !== null, reload };
     return { data: answer.data, error: answer.error, loading: key !== null && loading, reload };
 }

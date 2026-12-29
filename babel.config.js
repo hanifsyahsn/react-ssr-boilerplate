@@ -7,5 +7,5 @@ module.exports = {
         // The classic default emits React.createElement and breaks every page with "React is not defined".
         ["@babel/preset-react", { runtime: "automatic" }],
         "@babel/preset-typescript",
-    ]
-}
+    ],
+};

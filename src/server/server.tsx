@@ -34,7 +34,9 @@ if (warning) console.warn(warning);
 // AD-40: only the exact "true" turns blocking off, so a typo leaves the page policy enforced.
 const cspReportOnly = process.env.CSP_REPORT_ONLY === "true";
 if (cspReportOnly) {
-    console.warn("CSP_REPORT_ONLY=true: the page policy only reports ([csp] lines), nothing is blocked. Remove it once the log is quiet.");
+    console.warn(
+        "CSP_REPORT_ONLY=true: the page policy only reports ([csp] lines), nothing is blocked. Remove it once the log is quiet."
+    );
 }
 
 // AD-10: names of the hashed client files; fails at startup when the build is missing.

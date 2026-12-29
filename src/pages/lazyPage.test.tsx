@@ -230,7 +230,8 @@ describe("a page whose code is a file of its own", () => {
     it("listens for leaving only while a file is on its way, so the browser can keep the page for the back button", async () => {
         const added = vi.spyOn(window, "addEventListener");
         const removed = vi.spyOn(window, "removeEventListener");
-        const count = (spy: typeof added | typeof removed) => spy.mock.calls.filter(([type]) => type === "beforeunload").length;
+        const count = (spy: typeof added | typeof removed) =>
+            spy.mock.calls.filter(([type]) => type === "beforeunload").length;
         const { load, answers } = heldFile();
         const loaded = lazyPage("x", load).preload();
         expect([count(added), count(removed)]).toEqual([1, 0]);

@@ -88,7 +88,13 @@ function rememberCaret(): () => void {
 export function syncTypedValues(root: ParentNode): number {
     const changed = Array.from(root.querySelectorAll<Field>("input, textarea, select"))
         .filter(typedBeforeReact)
-        .map((field) => [field, field instanceof HTMLSelectElement ? Array.from(field.options, (o) => o.selected) : field.value] as const);
+        .map(
+            (field) =>
+                [
+                    field,
+                    field instanceof HTMLSelectElement ? Array.from(field.options, (o) => o.selected) : field.value,
+                ] as const
+        );
     if (changed.length === 0) return 0;
     const putCaretBack = rememberCaret();
     for (const [field, typed] of changed) handOver(field, typed);

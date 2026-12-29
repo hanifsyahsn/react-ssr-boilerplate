@@ -279,16 +279,13 @@ describe("api client: 401 that ends the session on any request", () => {
         "/auth/register",
         "/auth/refresh",
         "/auth/logout",
-    ])(
-        "never refreshes for a 401 from %s (a wrong password is not an expired session)",
-        async (path) => {
-            const calls = track();
-            server.use(http.post(`${API}${path.split("?")[0]}`, () => apiError(401, "unauthorized")));
+    ])("never refreshes for a 401 from %s (a wrong password is not an expired session)", async (path) => {
+        const calls = track();
+        server.use(http.post(`${API}${path.split("?")[0]}`, () => apiError(401, "unauthorized")));
 
-            await expect(api.post(path)).rejects.toMatchObject({ response: { status: 401 } });
-            expect(calls["POST /api/auth/refresh"] ?? 0).toBe(path === "/auth/refresh" ? 1 : 0);
-        }
-    );
+        await expect(api.post(path)).rejects.toMatchObject({ response: { status: 401 } });
+        expect(calls["POST /api/auth/refresh"] ?? 0).toBe(path === "/auth/refresh" ? 1 : 0);
+    });
 });
 
 describe("api client: one refresh across tabs (Web Locks)", () => {

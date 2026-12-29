@@ -5,7 +5,9 @@
    utility. A browser downloads it only on a page that shows such text. */
 @theme {
     --font-sans: "Segoe UI", Arial, Helvetica, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-mono:
+        "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+        monospace;
     /* No ligatures: a code is read character by character, and this font draws "->" or "--" as one sign */
     --font-mono--font-feature-settings: "calt" 0;
 }
@@ -16,7 +18,8 @@
     font-weight: 100 800;
     font-display: swap;
     src: url("../assets/fonts/jetbrains-mono/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    unicode-range:
+        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -25,10 +28,12 @@
     font-weight: 100 800;
     font-display: swap;
     src: url("../assets/fonts/jetbrains-mono/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-html, body {
+html,
+body {
     margin: 0;
     padding: 0;
     width: 100%;
@@ -48,7 +53,8 @@ html, body {
         color: var(--deep-teal);
     }
 
-    p, button {
+    p,
+    button {
         font-weight: 500;
         color: var(--deep-teal);
     }
@@ -57,7 +63,12 @@ html, body {
 /* Headings and links (form-look.md): the reset makes them plain text too. Both take the colour of the text around them, so
    they can be read on any background; a link is told by its line, not by a colour. */
 @layer base {
-    h1, h2, h3, h4, h5, h6 {
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
         font-weight: 600;
         line-height: 1.25;
         /* A very long word wraps, in a flex row too. Not `anywhere`: next to a long text it cuts "Settings" in two. */
@@ -82,7 +93,13 @@ html, body {
         text-underline-offset: 2px;
     }
 
-    a span, h1 span, h2 span, h3 span, h4 span, h5 span, h6 span {
+    a span,
+    h1 span,
+    h2 span,
+    h3 span,
+    h4 span,
+    h5 span,
+    h6 span {
         color: inherit;
     }
 
@@ -91,7 +108,8 @@ html, body {
         text-decoration: none;
     }
 
-    nav a:hover, nav a[aria-current="page"] {
+    nav a:hover,
+    nav a[aria-current="page"] {
         text-decoration: underline;
     }
 }
@@ -114,21 +132,26 @@ html, body {
         font-size: var(--fs-base); /* smaller, and an iPhone zooms in on the field */
     }
 
-    input[type="checkbox"], input[type="radio"] {
+    input[type="checkbox"],
+    input[type="radio"] {
         flex-shrink: 0;
         width: 18px;
         height: 18px;
         accent-color: var(--deep-teal);
     }
 
-    button, input[type="submit"], input[type="button"], input[type="reset"] {
+    button,
+    input[type="submit"],
+    input[type="button"],
+    input[type="reset"] {
         padding: 8px 16px;
         color: var(--deep-teal);
         cursor: pointer;
     }
 
     /* The one that sends the form */
-    button[type="submit"], input[type="submit"] {
+    button[type="submit"],
+    input[type="submit"] {
         border-color: var(--deep-teal);
         background-color: var(--deep-teal);
         color: var(--white);
@@ -142,20 +165,27 @@ html, body {
         border-color: var(--danger);
     }
 
-    input:disabled, select:disabled, textarea:disabled {
+    input:disabled,
+    select:disabled,
+    textarea:disabled {
         background-color: var(--gray-200);
         color: var(--gray-700);
         cursor: not-allowed;
     }
 
     /* `aria-disabled`: off, but keeps the focus (ConfirmDialog) */
-    button:disabled, button[aria-disabled="true"] {
+    button:disabled,
+    button[aria-disabled="true"] {
         opacity: 0.6;
         cursor: not-allowed;
     }
 
     /* Two rings: the dark one shows on a light page, the white one on a dark page */
-    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
         outline: 2px solid var(--deep-teal);
         outline-offset: 2px;
         box-shadow: 0 0 0 2px var(--white);
@@ -179,19 +209,27 @@ html, body {
 }
 
 /* They get the focus from the app, never from the Tab key (`PageChange`): nothing to act on, so no ring. */
-main:focus, main h1:focus {
+main:focus,
+main h1:focus {
     outline: none;
 }
 
 /* AD-24: PasswordInput has its own eye, so Edge shows only that one */
-input::-ms-reveal, input[type="password"]::-ms-clear {
+input::-ms-reveal,
+input[type="password"]::-ms-clear {
     display: none;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
-button, a, nav, div, * {
+button,
+a,
+nav,
+div,
+* {
     -webkit-tap-highlight-color: transparent;
 }

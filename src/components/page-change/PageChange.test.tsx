@@ -11,7 +11,10 @@ import { MAIN_ID, PageChange } from "./index";
 
 beforeAll(loadAllPages);
 beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: "todo" }) })));
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ title: "todo" }) }))
+    );
     vi.mocked(window.scrollTo).mockClear();
     document.title = "title from the server";
 });
@@ -94,7 +97,9 @@ describe("going to another page inside the app", () => {
         renderWithProviders(<App />);
         expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
         await click("link", "About");
-        await waitFor(() => expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page"));
+        await waitFor(() =>
+            expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page")
+        );
         expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
     });
 });

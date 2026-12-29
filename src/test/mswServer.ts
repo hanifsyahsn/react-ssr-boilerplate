@@ -32,7 +32,12 @@ export const challengeDocument = ({
     resendInMs = 60 * 1000,
     resendsLeft = 3,
     token = TEST_CHALLENGE_TOKEN,
-}: { expiresInMs?: number; resendInMs?: number; resendsLeft?: number; token?: string } = {}) => ({
+}: {
+    expiresInMs?: number;
+    resendInMs?: number;
+    resendsLeft?: number;
+    token?: string;
+} = {}) => ({
     data: {
         type: "login-challenges",
         id: "c1",
@@ -192,7 +197,12 @@ export const defaultHandlers = [
         const body = (await request.json()) as { data?: { attributes?: { challenge_token?: string; code?: string } } };
         const { challenge_token: token, code } = body.data?.attributes ?? {};
         if (token !== TEST_CHALLENGE_TOKEN) {
-            return apiError(422, "invalid_challenge", "This sign-in has expired. Please sign in again.", "Unprocessable Entity");
+            return apiError(
+                422,
+                "invalid_challenge",
+                "This sign-in has expired. Please sign in again.",
+                "Unprocessable Entity"
+            );
         }
         if (code !== TEST_LOGIN_CODE) {
             return apiError(422, "wrong_code", "That code is incorrect.", "Unprocessable Entity");

@@ -62,7 +62,10 @@ describe("authApi.login", () => {
         await login({ email: "a@b.c", password: "pw", trustDevice: true });
         await login({ email: "a@b.c", password: "pw", trustDevice: false });
 
-        expect(bodies).toEqual([{ email: "a@b.c", password: "pw", trust_device: true }, { email: "a@b.c", password: "pw" }]);
+        expect(bodies).toEqual([
+            { email: "a@b.c", password: "pw", trust_device: true },
+            { email: "a@b.c", password: "pw" },
+        ]);
     });
 
     it("a 202 login-challenges answer means a code was emailed: returns the challenge with times as epoch ms", async () => {
@@ -87,7 +90,16 @@ describe("authApi.login", () => {
         server.use(
             http.post(`${API}/auth/login`, () =>
                 HttpResponse.json(
-                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Too many wrong attempts." }] },
+                    {
+                        errors: [
+                            {
+                                status: "429",
+                                code: "too_many_requests",
+                                title: "Too Many Requests",
+                                detail: "Too many wrong attempts.",
+                            },
+                        ],
+                    },
                     { status: 429, headers: { "Retry-After": "120" } }
                 )
             )
@@ -96,7 +108,11 @@ describe("authApi.login", () => {
         const err = await login({ email: "a", password: "b" }).catch((e) => e);
 
         expect(err).toBeInstanceOf(JsonApiError);
-        expect(err).toMatchObject({ message: "Too many wrong attempts.", code: "too_many_requests", retryAfterSeconds: 120 });
+        expect(err).toMatchObject({
+            message: "Too many wrong attempts.",
+            code: "too_many_requests",
+            retryAfterSeconds: 120,
+        });
     });
 
     it("ignores a Retry-After that isn't a positive number of seconds", async () => {
@@ -206,7 +222,10 @@ describe("authApi.verifyLoginCode (login step 2, AD-26)", () => {
 
         await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, "042917")).resolves.toEqual(TEST_USER);
         expect(body).toEqual({
-            data: { type: "login-otp-verifications", attributes: { challenge_token: TEST_CHALLENGE_TOKEN, code: "042917" } },
+            data: {
+                type: "login-otp-verifications",
+                attributes: { challenge_token: TEST_CHALLENGE_TOKEN, code: "042917" },
+            },
         });
     });
 
@@ -214,21 +233,27 @@ describe("authApi.verifyLoginCode (login step 2, AD-26)", () => {
         ["wrong_code", "That code is incorrect."],
         ["invalid_challenge", "This sign-in has expired. Please sign in again."],
     ])("a 422 `%s` rejects with that code and the backend's detail", async (code, detail) => {
-        server.use(http.post(`${API}/auth/login-otp-verifications`, () => apiError(422, code, detail, "Unprocessable Entity")));
+        server.use(
+            http.post(`${API}/auth/login-otp-verifications`, () => apiError(422, code, detail, "Unprocessable Entity"))
+        );
         await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, "000000")).rejects.toMatchObject({ code, message: detail });
     });
 
     it("a 401 `account_inactive` is rejected as-is: no refresh, no retry", async () => {
         let refreshed = false;
         server.use(
-            http.post(`${API}/auth/login-otp-verifications`, () => apiError(401, "account_inactive", "Your account is no longer active.")),
+            http.post(`${API}/auth/login-otp-verifications`, () =>
+                apiError(401, "account_inactive", "Your account is no longer active.")
+            ),
             http.post(`${API}/auth/refresh`, () => {
                 refreshed = true;
                 return HttpResponse.json({ meta: {} });
             })
         );
 
-        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toMatchObject({ code: "account_inactive" });
+        await expect(verifyLoginCode(TEST_CHALLENGE_TOKEN, TEST_LOGIN_CODE)).rejects.toMatchObject({
+            code: "account_inactive",
+        });
         expect(refreshed).toBe(false);
     });
 
@@ -252,7 +277,9 @@ describe("authApi.resendLoginCode (AD-26)", () => {
 
         const challenge = await resendLoginCode(TEST_CHALLENGE_TOKEN);
 
-        expect(body).toEqual({ data: { type: "login-otp-resends", attributes: { challenge_token: TEST_CHALLENGE_TOKEN } } });
+        expect(body).toEqual({
+            data: { type: "login-otp-resends", attributes: { challenge_token: TEST_CHALLENGE_TOKEN } },
+        });
         expect(challenge).toMatchObject({ token: TEST_CHALLENGE_TOKEN, resendsLeft: 1 });
     });
 
@@ -260,12 +287,24 @@ describe("authApi.resendLoginCode (AD-26)", () => {
         server.use(
             http.post(`${API}/auth/login-otp-resends`, () =>
                 HttpResponse.json(
-                    { errors: [{ status: "429", code: "too_many_requests", title: "Too Many Requests", detail: "Please wait a moment before asking for a new code." }] },
+                    {
+                        errors: [
+                            {
+                                status: "429",
+                                code: "too_many_requests",
+                                title: "Too Many Requests",
+                                detail: "Please wait a moment before asking for a new code.",
+                            },
+                        ],
+                    },
                     { status: 429, headers: { "Retry-After": "42" } }
                 )
             )
         );
-        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toMatchObject({ code: "too_many_requests", retryAfterSeconds: 42 });
+        await expect(resendLoginCode(TEST_CHALLENGE_TOKEN)).rejects.toMatchObject({
+            code: "too_many_requests",
+            retryAfterSeconds: 42,
+        });
     });
 
     it("says the server can't be reached on a network error", async () => {
@@ -385,7 +424,9 @@ describe("authApi.register", () => {
                 return HttpResponse.json({ meta: {} });
             })
         );
-        await expect(register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" })).rejects.toThrow("Nope");
+        await expect(register({ name: "Jane", email: "jane@example.com", password: "Passw0rd!" })).rejects.toThrow(
+            "Nope"
+        );
         expect(refreshes).toBe(0);
     });
 
@@ -432,7 +473,9 @@ describe("authApi.verifyEmail", () => {
     });
 
     it("falls back to its own text when the backend's error has no JSON:API body", async () => {
-        server.use(http.post(`${API}/auth/email-verifications`, () => new HttpResponse("Bad Gateway", { status: 502 })));
+        server.use(
+            http.post(`${API}/auth/email-verifications`, () => new HttpResponse("Bad Gateway", { status: 502 }))
+        );
         await expect(verifyEmail(TEST_VERIFY_TOKEN)).rejects.toThrow("Failed to verify the email");
     });
 });
@@ -449,7 +492,10 @@ describe("authApi.changePassword", () => {
 
         await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).resolves.toBeUndefined();
         expect(body).toEqual({
-            data: { type: "password-changes", attributes: { current_password: TEST_CURRENT_PASSWORD, password: "N3w-Passw0rd" } },
+            data: {
+                type: "password-changes",
+                attributes: { current_password: TEST_CURRENT_PASSWORD, password: "N3w-Passw0rd" },
+            },
         });
     });
 
@@ -462,7 +508,9 @@ describe("authApi.changePassword", () => {
 
     it("falls back to its own text when the backend's error has no JSON:API body", async () => {
         server.use(http.post(`${API}/auth/password-changes`, () => new HttpResponse("Bad Gateway", { status: 502 })));
-        await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).rejects.toThrow("Failed to change the password");
+        await expect(changePassword(TEST_CURRENT_PASSWORD, "N3w-Passw0rd")).rejects.toThrow(
+            "Failed to change the password"
+        );
     });
 });
 

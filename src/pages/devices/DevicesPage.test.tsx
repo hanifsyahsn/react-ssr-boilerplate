@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import DevicesPage, { LOADING_DEVICES, NO_OTHER_DEVICES, alreadySignedOutMessage, signedOutMessage } from "./DevicesPage";
+import DevicesPage, {
+    LOADING_DEVICES,
+    NO_OTHER_DEVICES,
+    alreadySignedOutMessage,
+    signedOutMessage,
+} from "./DevicesPage";
 import { AuthEnums } from "../../enums/auth";
 import { setStore } from "../../store/storeRef";
 import { API, TEST_DEVICES, apiError, devicesResponse, server, setupMswServer } from "../../test/mswServer";
@@ -129,7 +134,9 @@ describe("DevicesPage: the list", () => {
         let fail = true;
         server.use(
             http.get(`${API}/me/sessions`, () =>
-                fail ? apiError(500, "internal_error", "Something went wrong.", "Internal Server Error") : devicesResponse()
+                fail
+                    ? apiError(500, "internal_error", "Something went wrong.", "Internal Server Error")
+                    : devicesResponse()
             )
         );
         renderPage();
@@ -260,8 +267,8 @@ describe("DevicesPage: signing a device out", () => {
     it("the Sign out button is described by its device's name", async () => {
         renderPage();
 
-        expect(within(await row("Safari on iPhone")).getByRole("button", { name: "Sign out" })).toHaveAccessibleDescription(
-            /Safari on iPhone/
-        );
+        expect(
+            within(await row("Safari on iPhone")).getByRole("button", { name: "Sign out" })
+        ).toHaveAccessibleDescription(/Safari on iPhone/);
     });
 });

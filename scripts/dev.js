@@ -73,10 +73,13 @@ function dev({ configs, startServer, log, failed }) {
             else broken.delete(compilation.compiler);
             if (compilation.emittedAssets.size > 0) changed = true;
             files.set(compilation.compiler, Object.keys(compilation.assets));
-            if (stats.hasErrors() || stats.hasWarnings()) log(stats.toString({ preset: "errors-warnings", colors: Boolean(process.stdout.isTTY) }));
+            if (stats.hasErrors() || stats.hasWarnings())
+                log(stats.toString({ preset: "errors-warnings", colors: Boolean(process.stdout.isTTY) }));
         }
         if (broken.size > 0) {
-            log(`[dev] not built. ${server ? "The last version that worked keeps running." : "The server starts once this is fixed."}`);
+            log(
+                `[dev] not built. ${server ? "The last version that worked keeps running." : "The server starts once this is fixed."}`
+            );
             return;
         }
         if (server && !changed) return;
@@ -102,7 +105,11 @@ if (require.main === module) {
     process.env.NODE_ENV = "development";
     const close = dev({
         configs: [require("../webpack.client.js"), require("../webpack.server.js")],
-        startServer: () => spawn(process.execPath, ["dist/server/server.js"], { cwd: root, stdio: ["inherit", "inherit", "inherit", "ipc"] }),
+        startServer: () =>
+            spawn(process.execPath, ["dist/server/server.js"], {
+                cwd: root,
+                stdio: ["inherit", "inherit", "inherit", "ipc"],
+            }),
         log: console.log,
         failed: () => process.exit(1),
     });

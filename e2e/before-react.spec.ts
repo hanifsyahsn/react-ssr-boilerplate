@@ -37,7 +37,9 @@ test("the page can be read at once: only a thin line at the top says it is still
     await expect(line(page)).toHaveCount(0);
 });
 
-test("signing in before the scripts are there works: what was typed, ticked and tapped is not lost", async ({ page }) => {
+test("signing in before the scripts are there works: what was typed, ticked and tapped is not lost", async ({
+    page,
+}) => {
     const release = await openWithoutScripts(page);
     await page.getByLabel("Email").fill(DEMO.email);
     await page.getByRole("textbox", { name: "Password" }).fill(DEMO.password);
@@ -46,7 +48,11 @@ test("signing in before the scripts are there works: what was typed, ticked and 
     await expect(page).toHaveURL(/\/auth\/login$/); // no reload, and nothing typed in the address
     const sent = page.waitForRequest("**/api/auth/login");
     release();
-    expect((await sent).postDataJSON().data.attributes).toEqual({ email: DEMO.email, password: DEMO.password, trust_device: true });
+    expect((await sent).postDataJSON().data.attributes).toEqual({
+        email: DEMO.email,
+        password: DEMO.password,
+        trust_device: true,
+    });
     await expect(page.getByLabel("Sign-in code")).toBeVisible();
 });
 

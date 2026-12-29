@@ -28,14 +28,16 @@ describe("compressed JS and CSS", () => {
             ["_app/styles.1.css", STYLES],
         ] as const) {
             write(name, content);
-            for (const [extension, copy] of compressedCopies(name, Buffer.from(content))) write(`${name}${extension}`, copy);
+            for (const [extension, copy] of compressedCopies(name, Buffer.from(content)))
+                write(`${name}${extension}`, copy);
         }
         write("_app/plain.1.js", BUNDLE); // a development build: no copies
         write("sw.js", BUNDLE);
     });
     afterAll(() => rmSync(clientDir, { recursive: true, force: true }));
 
-    const get = (url: string, accept: string) => request(testApp({ clientDir })).get(url).set("Accept-Encoding", accept);
+    const get = (url: string, accept: string) =>
+        request(testApp({ clientDir })).get(url).set("Accept-Encoding", accept);
 
     it.each([
         ["Brotli to a browser that offers it, even when it names gzip first", "gzip, deflate, br, zstd", "br"],
@@ -134,9 +136,12 @@ describe("the copies the build makes", () => {
         for (const copy of Object.values(copies)) expect(copy.length).toBeLessThan(content.length);
     });
 
-    it.each(["sw.js", "_app/font.1.woff2", "_app/bundle.1.js.map", "_app/bundle.1.js.LICENSE.txt"])("leave out %s", (name) => {
-        expect(compressedCopies(name, content)).toEqual([]);
-    });
+    it.each(["sw.js", "_app/font.1.woff2", "_app/bundle.1.js.map", "_app/bundle.1.js.LICENSE.txt"])(
+        "leave out %s",
+        (name) => {
+            expect(compressedCopies(name, content)).toEqual([]);
+        }
+    );
 
     it("leave out a file that compression would make larger", () => {
         expect(compressedCopies("_app/tiny.1.js", Buffer.from("a"))).toEqual([]);

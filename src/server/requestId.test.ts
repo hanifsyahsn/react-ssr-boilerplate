@@ -12,14 +12,19 @@ import { RESUME_PATH } from "./resumeSession";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("X-Request-ID (AD-43)", () => {
-    it.each(["/", "/no-such-page", "/healthz", "/_app/gone.js", "/api/me", "/api/not-listed"])("is on the answer of %s", async (url) => {
-        const res = await request(testApp()).get(url);
-        expect(res.headers["x-request-id"]).toMatch(UUID);
-    });
+    it.each(["/", "/no-such-page", "/healthz", "/_app/gone.js", "/api/me", "/api/not-listed"])(
+        "is on the answer of %s",
+        async (url) => {
+            const res = await request(testApp()).get(url);
+            expect(res.headers["x-request-id"]).toMatch(UUID);
+        }
+    );
 
     it("is another one for every request", async () => {
         const app = testApp();
-        const ids = await Promise.all([1, 2, 3].map(async () => (await request(app).get("/healthz")).headers["x-request-id"]));
+        const ids = await Promise.all(
+            [1, 2, 3].map(async () => (await request(app).get("/healthz")).headers["x-request-id"])
+        );
         expect(new Set(ids).size).toBe(3);
     });
 
@@ -47,7 +52,9 @@ describe("X-Request-ID (AD-43)", () => {
             seen = {};
             backend = http.createServer((req, res) => {
                 seen[String(req.url)] = req.headers["x-request-id"];
-                res.writeHead(req.url === "/api/auth/refresh" ? 200 : 401, { "Content-Type": "application/vnd.api+json" });
+                res.writeHead(req.url === "/api/auth/refresh" ? 200 : 401, {
+                    "Content-Type": "application/vnd.api+json",
+                });
                 res.end(JSON.stringify({ errors: [{ code: "session_expired" }] }));
             });
             await new Promise<void>((resolve) => backend.listen(0, resolve));

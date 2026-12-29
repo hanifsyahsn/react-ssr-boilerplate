@@ -9,7 +9,12 @@ import pkg from "../../package.json";
 // npm's answer is faked here: tests never ask the real registry.
 const require = createRequire(import.meta.url);
 const { run } = require("../../scripts/audit.js") as {
-    run: (options: { audit: () => string; exceptions: () => string; today: string; log: (line: string) => void }) => number;
+    run: (options: {
+        audit: () => string;
+        exceptions: () => string;
+        today: string;
+        log: (line: string) => void;
+    }) => number;
 };
 
 const TODAY = "2026-12-27";
@@ -129,11 +134,23 @@ describe("dependency audit: accepted advisories (AD-38)", () => {
 
 describe("dependency audit: npm itself fails (AD-38)", () => {
     it.each([
-        ["npm's error answer (registry down)", JSON.stringify({ message: "connect ETIMEDOUT", error: { summary: "" } }), /ETIMEDOUT/],
+        [
+            "npm's error answer (registry down)",
+            JSON.stringify({ message: "connect ETIMEDOUT", error: { summary: "" } }),
+            /ETIMEDOUT/,
+        ],
         ["text that isn't JSON", "<html>502</html>", /no JSON/],
-        ["a report format it doesn't know", JSON.stringify({ auditReportVersion: 3, vulnerabilities: {} }), /no report/],
+        [
+            "a report format it doesn't know",
+            JSON.stringify({ auditReportVersion: 3, vulnerabilities: {} }),
+            /no report/,
+        ],
         ["a report without the list", JSON.stringify({ auditReportVersion: 2 }), /no report/],
-        ["a report whose list has another shape", JSON.stringify({ auditReportVersion: 2, vulnerabilities: [] }), /no report/],
+        [
+            "a report whose list has another shape",
+            JSON.stringify({ auditReportVersion: 2, vulnerabilities: [] }),
+            /no report/,
+        ],
     ])("never passes on %s", (_case, npmOutput, message) => {
         const { code, output } = audit(npmOutput);
         expect(code).toBe(2);
@@ -172,7 +189,8 @@ describe("dependency audit: this repo's setup (AD-38)", () => {
 
     it("runs in CI on every push and pull request and once a week", () => {
         const workflow = read(".github/workflows/audit.yml");
-        for (const trigger of ["push", "pull_request", "schedule"]) expect(workflow).toMatch(new RegExp(`^ {2}${trigger}:`, "m"));
+        for (const trigger of ["push", "pull_request", "schedule"])
+            expect(workflow).toMatch(new RegExp(`^ {2}${trigger}:`, "m"));
         expect(workflow).toMatch(/^\s+- cron: "\d+ \d+ \* \* \d"/m);
         expect(workflow).toMatch(/^\s+- run: npm run audit:prod$/m);
         expect(pkg.scripts["audit:prod"]).toBe("node scripts/audit.js");

@@ -8,7 +8,9 @@ import pkg from "../../package.json";
 // Node than the one that serves the pages, and nothing else notices.
 const read = (file: string) => readFileSync(path.resolve(__dirname, "../..", file), "utf8");
 const dockerfile = read("Dockerfile");
-const productionMajor = Number(/^ARG NODE_IMAGE=node:(\d+)\.\d+\.\d+-alpine[\d.]+@sha256:[0-9a-f]{64}\s*$/m.exec(dockerfile)?.[1]);
+const productionMajor = Number(
+    /^ARG NODE_IMAGE=node:(\d+)\.\d+\.\d+-alpine[\d.]+@sha256:[0-9a-f]{64}\s*$/m.exec(dockerfile)?.[1]
+);
 
 describe("Node version (AD-36)", () => {
     // A tag alone can point to another image tomorrow: then a server builds on something CI has never run.
@@ -23,7 +25,9 @@ describe("Node version (AD-36)", () => {
     });
 
     it("is the same major in every CI workflow, and every setup-node step names it", () => {
-        const workflows = readdirSync(path.resolve(__dirname, "../../.github/workflows")).filter((f) => /\.ya?ml$/.test(f));
+        const workflows = readdirSync(path.resolve(__dirname, "../../.github/workflows")).filter((f) =>
+            /\.ya?ml$/.test(f)
+        );
         const jobs = workflows.map((file) => {
             const yaml = read(`.github/workflows/${file}`);
             const setups = yaml.match(/uses: actions\/setup-node@/g) ?? [];

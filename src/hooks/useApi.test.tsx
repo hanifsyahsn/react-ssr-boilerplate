@@ -5,10 +5,18 @@ import { useApi } from "./useApi";
 
 /** A backend whose answers the test gives, one by one. */
 function backend() {
-    const requests: { signal: AbortSignal; answer: (data: string) => Promise<void>; fail: (error: unknown) => Promise<void> }[] = [];
+    const requests: {
+        signal: AbortSignal;
+        answer: (data: string) => Promise<void>;
+        fail: (error: unknown) => Promise<void>;
+    }[] = [];
     const load = (signal: AbortSignal) =>
         new Promise<string>((resolve, reject) => {
-            requests.push({ signal, answer: (data) => act(async () => resolve(data)), fail: (error) => act(async () => reject(error)) });
+            requests.push({
+                signal,
+                answer: (data) => act(async () => resolve(data)),
+                fail: (error) => act(async () => reject(error)),
+            });
         });
     return { requests, load };
 }

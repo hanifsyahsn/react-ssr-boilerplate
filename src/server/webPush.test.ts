@@ -18,7 +18,9 @@ describe("GET /sw.js", () => {
     });
 
     it("is a plain uncached 404 when the build has none, never the page HTML", async () => {
-        const res = await request(testApp({ clientDir: path.resolve(__dirname, "../test/fixtures/none") })).get("/sw.js");
+        const res = await request(testApp({ clientDir: path.resolve(__dirname, "../test/fixtures/none") })).get(
+            "/sw.js"
+        );
         expect(res.status).toBe(404);
         expect(res.headers["cache-control"]).toBe("no-store");
         expect(res.text).toBe("Not found");

@@ -119,9 +119,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         const attributes = req.body?.data?.attributes ?? {};
 
         if (attributes.email !== DUMMY_CREDENTIALS.email || attributes.password !== password) {
-            res.status(401).json(
-                apiError(401, "unauthorized", "Unauthorized", "The email or password is incorrect.")
-            );
+            res.status(401).json(apiError(401, "unauthorized", "Unauthorized", "The email or password is incorrect."));
             return;
         }
 
@@ -191,7 +189,12 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         if (waitMs > 0) {
             res.setHeader("Retry-After", String(Math.ceil(waitMs / 1000)));
             res.status(429).json(
-                apiError(429, "too_many_requests", "Too Many Requests", "Please wait a moment before asking for a new code.")
+                apiError(
+                    429,
+                    "too_many_requests",
+                    "Too Many Requests",
+                    "Please wait a moment before asking for a new code."
+                )
             );
             return;
         }
@@ -235,7 +238,9 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         const unprocessable = (detail: string, field: string) =>
             res
                 .status(422)
-                .json(apiError(422, "unprocessable_entity", "Unprocessable Entity", detail, `/data/attributes/${field}`));
+                .json(
+                    apiError(422, "unprocessable_entity", "Unprocessable Entity", detail, `/data/attributes/${field}`)
+                );
 
         if (typeof token !== "string" || !token || token.length > 64) {
             unprocessable("Token cannot be blank.", "token");
@@ -267,7 +272,8 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         const trimmedEmail = typeof email === "string" ? email.trim() : "";
         const problems = [];
         if (!trimmedName) problems.push(fieldProblem("name", "Name cannot be blank."));
-        else if (trimmedName.length > 255) problems.push(fieldProblem("name", "Name must be at most 255 characters long."));
+        else if (trimmedName.length > 255)
+            problems.push(fieldProblem("name", "Name must be at most 255 characters long."));
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) || trimmedEmail.length > 255) {
             problems.push(fieldProblem("email", "Email must be a valid email address."));
         }
@@ -285,9 +291,7 @@ export function createAuthRouter(latencyMs: number = MOCK_LATENCY_MS, now: () =>
         // Same answer for a new and a taken email; only the "email" (here: the console) differs.
         const account = trimmedEmail.toLowerCase();
         if (registered.has(account)) {
-            console.info(
-                `[mock] "You already have an account" email for ${account}: sign in or use "Forgot password"`
-            );
+            console.info(`[mock] "You already have an account" email for ${account}: sign in or use "Forgot password"`);
         } else {
             registered.add(account);
             const token = crypto.randomBytes(32).toString("base64url");

@@ -14,7 +14,9 @@ type WebpackConfig = { plugins?: object[] };
 
 function definedVersion(configFile: string): unknown {
     const config = require(configFile) as WebpackConfig;
-    const define = (config.plugins ?? []).find((p) => p.constructor.name === "DefinePlugin") as DefinePlugin | undefined;
+    const define = (config.plugins ?? []).find((p) => p.constructor.name === "DefinePlugin") as
+        | DefinePlugin
+        | undefined;
     return define?.definitions.__APP_VERSION__;
 }
 

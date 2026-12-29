@@ -15,7 +15,14 @@ const focusableIn = (panel: HTMLElement) =>
 export function LayerBackdrop({ onClose }: { onClose: () => void }) {
     // Esc is the keyboard's way (useDismissLayer).
     // mousedown: the focus stays in the layer, or Tab would go on in the page behind when `onClose` decides not to close
-    return <div className="layer-backdrop" aria-hidden="true" onMouseDown={(event) => event.preventDefault()} onClick={onClose} />;
+    return (
+        <div
+            className="layer-backdrop"
+            aria-hidden="true"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClose}
+        />
+    );
 }
 
 export interface DialogProps {
