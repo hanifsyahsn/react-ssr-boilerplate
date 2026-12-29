@@ -1,0 +1,6 @@
+# False alarms of `npm run check:secrets`, one fingerprint each (.claude/rules/ci.md). Never a real secret: revoke that.
+# A made-up public push key, not a key of anything
+b195fb7438a032b8c7a8beb4b6087c287736cebe:src/components/web-push/webPush.test.tsx:generic-api-key:26
+# Made-up passwords the tests of the built-in mock change to
+072d35ff38944818b510bd1090d812492ee08f9b:src/server/authRoutes.test.ts:generic-api-key:667
+7b44cfd60b17bcf0338932204a4b938c185bbd44:src/server/authRoutes.test.ts:generic-api-key:392

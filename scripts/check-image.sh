@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# AD-04 / AD-18: builds and deploys the image with the real build.sh and deploy.sh, on the mock backend, and checks what
+# only a running container shows. So a broken Dockerfile stops here and not on a server.
+# Works on a copy of the files git tracks (never this folder's .env) and removes everything it made.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Compose prefers these over .env: one left in the shell would rebuild and replace the container it names.
+unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
+
+PORT=${CHECK_IMAGE_PORT:-3987}
+NAME="image-check-$$"
+COPY=$(mktemp -d)
+
+cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ]; then docker logs --tail 30 "$NAME" 2>&1 || true; fi
+    docker rm -f "$NAME" >/dev/null 2>&1 || true
+    docker images -q "$NAME" | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
+    docker network rm "$NAME" >/dev/null 2>&1 || true
+    rm -rf "$COPY"
+    exit "$status"
+}
+trap cleanup EXIT
+
+ok() { echo "✅ $1"; }
+fail() {
+    echo "❌ $1" >&2
+    exit 1
+}
+
+git ls-files -z | while IFS= read -r -d '' file; do
+    if [ -f "$file" ]; then printf '%s\0' "$file"; fi # one that was just deleted is still in git's list
+done | tar --null -T - -cf - | tar -xf - -C "$COPY"
+cd "$COPY"
+cat >.env <<EOF
+APP_NAME=$NAME
+COMPOSE_PROJECT_NAME=$NAME
+LOCAL_PORT=$PORT
+DOCKER_NETWORK=$NAME
+API_BASE_URL=http://localhost:9
+MOCK_AUTH=true
+ALLOW_MOCK_AUTH_IN_PRODUCTION=true
+EOF
+docker network create "$NAME" >/dev/null
+
+bash ./build.sh
+bash ./deploy.sh # passes only when /healthz reports this version
+ok "build.sh and deploy.sh"
+
+FIRST=$(docker inspect -f '{{.Id}}' "$NAME")
+bash ./deploy.sh
+[ "$FIRST" != "$(docker inspect -f '{{.Id}}' "$NAME")" ] || fail "a second deploy kept the old container"
+ok "a second deploy replaces the container"
+
+[ "$(docker exec "$NAME" id -u)" = 10001 ] || fail "the app doesn't run as user 10001"
+for folder in /app /app/dist /app/dist/client /app/dist/server; do # one by one: a refusal of one must not hide the other
+    if docker exec "$NAME" sh -c "touch $folder/x" 2>/dev/null; then fail "the app can change its own files in $folder"; fi
+done
+ok "runs as user 10001, which can't change the app's files"
+
+LEFT=$(docker exec "$NAME" sh -c 'cd /app && find . -path ./node_modules -prune -o \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -name "*.map" -o -name "*.ts" -o -name "*.tsx" \) -print')
+[ -z "$LEFT" ] || fail "in the image, but doesn't belong there: $LEFT"
+ok "no settings, keys, source code or source maps in the image"
+
+docker port "$NAME" | grep -q . || fail "no port is published"
+if docker port "$NAME" | grep -vq -- '-> 127\.0\.0\.1:'; then fail "the port is open to other machines: $(docker port "$NAME")"; fi
+ok "the port is published on 127.0.0.1 only"
+
+SITE="http://127.0.0.1:$PORT"
+PAGE=$(curl -fsS "$SITE/auth/login")
+grep -q 'demo@example.com' <<<"$PAGE" || fail "the login page isn't rendered on the server"
+FILES=$(grep -oE '/_app/[A-Za-z0-9._-]+\.(js|css)' <<<"$PAGE" | sort -u)
+[ "$(wc -l <<<"$FILES")" -ge 3 ] || fail "the login page names too few files: $FILES"
+for file in $FILES /favicon.ico /manifest.webmanifest /sw.js; do
+    curl -fsS -o answer "$SITE$file" || fail "$file is missing in the image"
+done
+ok "the login page, and every script and stylesheet it names"
+
+docker stop --time 20 "$NAME" >/dev/null
+CODE=$(docker inspect -f '{{.State.ExitCode}}' "$NAME")
+[ "$CODE" = 0 ] || fail "stopping the app ended with code $CODE (137: it had to be killed)"
+ok "stops by itself when asked to"

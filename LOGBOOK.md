@@ -10,6 +10,16 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.39 · 2026-12-29 · enhance · AD-04
+
+- **CI now builds the Docker image and runs it** with the real `build.sh` and `deploy.sh`, on the mock backend: the page with its files, the user it runs as, the port, a clean stop. A broken `Dockerfile` used to show only on the server.
+- **CI looks for passwords, keys and tokens in every commit.** The whole history was searched: three hits, all made-up test data, listed with what they are.
+- **A CI run can only read the code,** and the actions it uses are pinned to one exact commit, so a hijacked action can't change this repo. Jobs have a time limit, and a newer push cancels the older run.
+- **CI is mandatory for every repo** made from this one, and a red job blocks the merge. The blocking itself is a setting of the Git server, described in `ci.md`. Every check is a script, so another CI server can run the same.
+- Nothing changes in the app itself.
+- Tests: 17 for the workflow files, and each of 11 rules was broken once to see its test fail. The image check was tried on a `Dockerfile` that runs as root, one that leaves source code in the image, one whose files the app can change, and a port open to other machines: it refuses all four.
+- Review round 1 (AD-23, Neon medium): three findings, right and fixed: the check for changeable files looked at two folders as one, a container name left in the shell could have replaced a real container, and a waiting run on `master` could be dropped. Three backlog lines done. Round 2 (only the fixes): nothing found.
+
 ## 1.0.38 · 2026-12-29 · enhance · AD-38
 
 - **New major versions of ten packages:** Babel 8, webpack-cli 8, Vitest 5, MSW 3, jsdom 31, jest-dom 8, dotenv 18, path-to-regexp 9, postcss-custom-media 12, postcss-import 17. Nothing changes for users.

@@ -5,7 +5,7 @@ paths:
 ---
 # Testing (mandatory)
 
-CI (`.github/workflows/ci.yml`) runs typecheck, `test:coverage` and build on every push and PR, and fails below the thresholds in `vitest.config.mts` (95% lines/statements/functions, 90% branches). Repos started from this boilerplate keep this rule.
+CI (`ci.md`) runs typecheck, `test:coverage` and build on every push and PR, and fails below the thresholds in `vitest.config.mts` (95% lines/statements/functions, 90% branches). Repos started from this boilerplate keep this rule.
 
 - **Every behaviour gets a test that asserts the outcome** (rendered text, store state, HTTP status/body/cookies, navigation), not one that only executes the code. Name tests after the behaviour in plain words (`"redirects an unauthenticated user to /auth/login"`) so a failure reads as the rule that broke. A new page, endpoint, reducer, thunk or edge case ships with its tests in the same change.
 - **Coverage is supporting evidence, not the goal.** Never lower a threshold to make a change pass; add the missing behaviour test. When a change breaks existing tests, first report which behaviours broke and why, then change code or tests.

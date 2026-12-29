@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.38",
+  "version": "1.0.39",
   "main": "index.js",
   "scripts": {
     "devx": "cross-env NODE_ENV=development nodemon --watch src --exec \"npm run build && node dist/server/server.js\"",
@@ -17,6 +17,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "cross-env NODE_ENV=production npm run build && playwright test",
     "audit:prod": "node scripts/audit.js",
+    "check:image": "bash scripts/check-image.sh",
+    "check:secrets": "bash scripts/check-secrets.sh",
     "check": "npm run lint && npm run typecheck && npm run test:coverage"
   },
   "keywords": [],

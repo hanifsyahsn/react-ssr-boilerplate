@@ -1,0 +1,27 @@
+---
+paths:
+  - ".github/workflows/**"
+  - "scripts/**"
+  - "src/test/ci.test.ts"
+  - ".gitleaksignore"
+  - "Jenkinsfile"
+---
+# CI (AD-04)
+
+**Mandatory (owner, 2026-12-28):** a repo isn't done without a CI that runs on its own Git server, and a red job blocks the merge. GitHub Actions runs only for this public repo; a repo on another Git server calls the same scripts from that server's CI (Jenkins is planned for 2027). So **every check is a script in `package.json`**, and the CI file only calls it.
+
+| Job | Script | What it catches |
+|---|---|---|
+| `check` | `lint`, `typecheck`, `test:coverage`, `build` | the code (`npm run check` is the first three) |
+| `e2e` | `test:e2e` | the production build in real browsers (`e2e.md`) |
+| `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
+| `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history |
+| `audit` (`audit.yml`) | `audit:prod` | a known hole in a package (`build.md`), also weekly |
+
+**The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
+
+**Blocking a merge is a setting of the Git server, not of these files.** On GitHub: Settings → Branches → rule for `master`, "Require status checks to pass": `check`, `e2e`, `image`, `secrets`, `audit`, and "Do not allow bypassing". Work then goes to a branch first; once its commit is green, it can be merged.
+
+**When `secrets` fails:** a real secret in a public repo is known from the moment it was pushed. Revoke or change it first; removing it from the code changes nothing. A false alarm (test data) goes into `.gitleaksignore` with its fingerprint from the output and a comment that says what it is. Never ignore a whole file or folder.
+
+**Decided against, for now:** an image scan (its findings are mostly in Alpine and npm's own files, fixed by building on the current base image, not by a change here); CodeQL / Semgrep (one runs only on GitHub, both mostly repeat what Biome, the CSP and the reviews cover); running the browser tests on a schedule (every version in them is pinned, so nothing changes by itself); a bot for updates (they are taken by hand, `build.md`).

@@ -1,17 +1,31 @@
 name: CI
 
-# Tests are mandatory: every push and pull request must pass the linter (no warnings), the typecheck,
-# all tests and the coverage thresholds in vitest.config.mts, and must build.
+# AD-04: every push and pull request must pass all of these jobs; a red one blocks the merge.
+# Each step is a script of this repo, so another CI server runs the same checks (.claude/rules/ci.md).
 on:
   push:
   pull_request:
 
+# The token of a run can read the code and nothing else, whatever a package or an action tries with it.
+permissions:
+  contents: read
+
+# A newer push makes the run of the older one pointless. Not on master, where every commit keeps its result: a group of
+# its own per run, since GitHub also drops a run that still waits when the next one arrives in the same group.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # The linter (no warnings), the types, all tests with the coverage thresholds of vitest.config.mts, the build.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24 # AD-36: the same major as the Dockerfile
           cache: npm
@@ -26,8 +40,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24 # AD-36: the same major as the Dockerfile
           cache: npm
@@ -35,9 +51,30 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       # Every step of a failed test, to open with `npx playwright show-trace`
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-traces
           path: test-results/
           retention-days: 7
+
+  # AD-18: the Docker files work: build.sh, deploy.sh, and the app in the container.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm run check:image
+
+  # No password, key or token in any commit.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history
+          persist-credentials: false
+      - run: npm run check:secrets
