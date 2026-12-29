@@ -2,10 +2,10 @@ import path from "node:path";
 import express from "express";
 import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
-import { createProxyMiddleware } from "http-proxy-middleware";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
 import { matchRoute } from "../matchRoute";
 import { chunkOf, loadPage } from "../pages/lazyPage";
+import { createApiProxy } from "./apiProxy";
 import { createAuthRouter } from "./authRoutes";
 import { mockMe } from "./mockAuth";
 import { backendMeFetcher, forwardedFor, resolveSsrSession, type MeFetcher } from "./ssrSession";
@@ -30,8 +30,9 @@ import { errorPageHtml } from "./errorPage";
 import { createNonce, registerCspReport, setPagePolicy } from "./csp";
 import { registerClientErrors } from "./clientErrors";
 import { registerHealthz } from "./healthz";
-import { log } from "./log";
+import { MAX_FAILURES_LOGGED_PER_MINUTE, log, perMinute } from "./log";
 import { registerRequestId, requestIdOf } from "./requestId";
+import { registerRequestLog } from "./requestLog";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
@@ -60,6 +61,8 @@ export interface AppConfig {
     authLatencyMs?: number;
     /** How long the server waits for the backend on a page request (`/api/me`, resume's refresh). */
     ssrMeTimeoutMs?: number;
+    /** How long the backend may stay silent on a proxied `/api` call. */
+    apiTimeoutMs?: number;
 }
 
 /**
@@ -144,6 +147,9 @@ export function createApp(config: AppConfig): Express {
     // No `index`: an index.html among the files must not take the place of the home page.
     app.use(express.static(config.clientDir, { index: false }));
 
+    // AD-43: production only; in development every reload would fill the terminal.
+    if (!config.isDev) registerRequestLog(app);
+
     // No body parser at app level: the /api proxy must forward request bodies
     // untouched (a parsed body is a consumed stream). The mock parses per route.
     app.use(cookieParser());
@@ -160,16 +166,13 @@ export function createApp(config: AppConfig): Express {
         app.use("/api", createAuthRouter(config.authLatencyMs));
     }
 
-    // Whole /api path forwarded as-is (the backend's routes start with /api),
-    // with X-Forwarded-For / -Host / -Proto so the backend sees the visitor's IP
-    // (it trusts them only from TRUSTED_PROXIES). AD-17: only the method + path
-    // pairs in apiAllowlist.ts; the rest never reaches the backend.
+    // Whole /api path forwarded as-is (the backend's routes start with /api). AD-17: only
+    // the method + path pairs in apiAllowlist.ts; the rest never reaches the backend.
     app.use(
-        createProxyMiddleware({
-            target: config.apiBaseUrl,
-            pathFilter: (path, req) => isApiPath(path) && isAllowedApiRequest(req.method ?? "", path),
-            changeOrigin: true,
-            xfwd: true,
+        createApiProxy({
+            apiBaseUrl: config.apiBaseUrl,
+            shouldForward: (path, req) => isApiPath(path) && isAllowedApiRequest(req.method ?? "", path),
+            timeoutMs: config.apiTimeoutMs,
         })
     );
 
@@ -197,6 +200,10 @@ export function createApp(config: AppConfig): Express {
                   config.ssrMeTimeoutMs
               );
 
+    const mayLogSessionCheck = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
+        log("WARN", "[ssr] too many failed session checks, the rest of this minute is not logged")
+    );
+
     app.get(/.*/, async (req: Request, res: Response) => {
         // Before the session check and any route matching: see MAX_PAGE_PATH_LENGTH.
         if (req.path.length > MAX_PAGE_PATH_LENGTH) {
@@ -209,7 +216,9 @@ export function createApp(config: AppConfig): Express {
 
             // Resolve the session before the first render (see ssrSession.ts):
             // a user, a guest, "expired" or "checking".
-            const session = await resolveSsrSession(req.cookies?.[ACCESS_COOKIE], meFetcherFor(req));
+            const session = await resolveSsrSession(req.cookies?.[ACCESS_COOKIE], meFetcherFor(req), (status, err) => {
+                if (mayLogSessionCheck()) log("ERROR", "[ssr] session check failed", { request_id: requestIdOf(req), status }, err);
+            });
 
             // Expired access token on a page navigation: refresh on the server
             // first (AD-25), so the HTML comes back already signed in. Right

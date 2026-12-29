@@ -10,6 +10,17 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.41 · 2026-12-29 · enhance · AD-43
+
+- **A backend that hangs no longer leaves a page waiting for good.** After 30 seconds of silence the visitor gets a clear message, and the same at once when the backend is down. Before, a hanging call was never answered (tried: 20 seconds without an answer), and a backend that was down gave a plain text the app couldn't read.
+- **The server's log now says so.** A backend that is down, silent or failing left no line at all, also when a page's session check failed and the page only looked fine.
+- **One line per page and API call in production,** with the status and how long it took, in the backend's shape: a slow or failing request can be found in both logs by its id. No query, nothing about who the visitor is.
+- **A visitor who leaves ends the call at the backend too,** and an answer that breaks off half-way ends in the browser as well, instead of loading forever. Both were found by the new tests.
+- An app with an upload or a report that takes longer than 40 seconds gives that call its own time limit.
+- **A file or form the backend refuses as too big** now gives the visitor the backend's own message. The browser could be cut off or left hanging in the middle of sending it.
+- Tests: 36 new ones; each of 32 rules was broken once to see its test fail. No existing test had to change.
+- Review round 1 (AD-23, Neon high): three findings, right and fixed, all in rare moments: a call that announces its upload first had no time limit, a visitor who had already left still started a call, and the refused upload above. Round 2: one right and fixed (a broken-off answer could get our own message mixed in), one declined with a test that proves it doesn't happen. Round 3: one, about a second failure of the same call, fixed. Round 4: nothing found.
+
 ## 1.0.40 · 2026-12-29 · enhance · AD-04
 
 - **A repo that deploys has two branches to protect, `development` and `production`.** The rule named only `master`, the one branch here. Now a red CI blocks the merge into both, and there too every commit keeps its CI result: before, a second push soon after the first would have cancelled the first one's run.

@@ -11,9 +11,17 @@ import {
     firstApiError,
 } from "./session";
 
+/**
+ * No call may wait for good: a refresh that never ends would also hold the lock every other tab waits for. Longer than
+ * the server's own limit on the backend (`BACKEND_TIMEOUT_MS`), whose answer says more. It counts the whole call, so an
+ * upload that may take longer passes its own `timeout`.
+ */
+export const API_TIMEOUT_MS = 40_000;
+
 const config: CreateAxiosDefaults = {
     baseURL: "/api",
     withCredentials: true,
+    timeout: API_TIMEOUT_MS,
     // The backend speaks JSON:API only: a body sent as anything else is a 415.
     headers: { Accept: JSON_API, "Content-Type": JSON_API },
 };

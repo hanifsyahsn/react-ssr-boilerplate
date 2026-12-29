@@ -10,7 +10,7 @@ import {
 import { LOGIN_PATH, loginUrl, safeNext } from "../service/loginNext";
 import { clearSession, isTrustedRefreshToken, isValidRefreshToken, issueSession, apiError } from "./mockAuth";
 import { forwardedFor, SSR_ME_TIMEOUT_MS } from "./ssrSession";
-import { log } from "./log";
+import { MAX_FAILURES_LOGGED_PER_MINUTE, log, perMinute } from "./log";
 import { requestIdOf } from "./requestId";
 import type { JsonApiErrorResponse } from "../types/jsonApi";
 
@@ -105,6 +105,9 @@ export const mockRefresher: Refresher = async (req, res) => {
  *   makes that page render CHECKING, so a backend hiccup never logs anyone out.
  */
 export function createResumeHandler(refresh: Refresher): RequestHandler {
+    const mayLog = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
+        log("WARN", "[resume] too many failures, the rest of this minute is not logged")
+    );
     return async (req, res, nextHandler) => {
         // Exact-case / exact-path match only: browser cookie Path=/api/auth is case-sensitive,
         // so /API/auth/resume would arrive without app-refresh-token and log the user out.
@@ -134,7 +137,7 @@ export function createResumeHandler(refresh: Refresher): RequestHandler {
         try {
             result = await refresh(req, res);
         } catch (err) {
-            log("ERROR", "[resume] refresh failed", { request_id: requestIdOf(req) }, err);
+            if (mayLog()) log("ERROR", "[resume] refresh failed", { request_id: requestIdOf(req) }, err);
             return res.redirect(302, next);
         }
 
@@ -143,6 +146,9 @@ export function createResumeHandler(refresh: Refresher): RequestHandler {
         const code = (result.body as Partial<JsonApiErrorResponse> | null)?.errors?.[0]?.code;
         if (result.status === 401 && code && TERMINAL_SESSION_CODES.has(code)) {
             return res.redirect(302, loginUrl(next, code === ACCOUNT_INACTIVE ? code : undefined));
+        }
+        if (result.status >= 500 && mayLog()) {
+            log("ERROR", "[resume] refresh failed", { request_id: requestIdOf(req), status: result.status });
         }
         return res.redirect(302, next);
     };

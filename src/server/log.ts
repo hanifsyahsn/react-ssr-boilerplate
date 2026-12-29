@@ -2,7 +2,7 @@
 // `level`, `msg`, `request_id`, then the event's own fields), so one tool reads both logs and one request id finds a
 // request in both. In development plain text, with an error's stack on lines of its own.
 
-type Level = "WARN" | "ERROR";
+type Level = "INFO" | "WARN" | "ERROR";
 type Fields = Record<string, unknown>;
 
 let json = false;
@@ -21,7 +21,7 @@ function errorFields(err: unknown): Fields {
 
 /** Never put a query string, a cookie or a user's own data in `msg` or `fields`: logs are kept and read by others. */
 export function log(level: Level, msg: string, { request_id, ...fields }: Fields = {}, err?: unknown): void {
-    const write = level === "ERROR" ? console.error : console.warn;
+    const write = { INFO: console.info, WARN: console.warn, ERROR: console.error }[level];
     if (json) {
         const failure = err === undefined ? {} : errorFields(err);
         write(JSON.stringify({ time: new Date().toISOString(), level, msg, request_id, ...fields, ...failure }));
@@ -31,6 +31,9 @@ export function log(level: Level, msg: string, { request_id, ...fields }: Fields
     if (err === undefined) write(text);
     else write(text, err);
 }
+
+/** For a failing backend: enough to see it, not one line for every visitor. */
+export const MAX_FAILURES_LOGGED_PER_MINUTE = 60;
 
 /**
  * At most `max` lines a minute for something anyone on the internet can trigger: a flood must not push the real logs

@@ -42,21 +42,28 @@ function toUser(body: unknown): User | null {
  *   alive) → expired: the page resumes it through /api/auth/resume;
  * - anything else (a 5xx, a timeout, an unexpected answer) → checking: the
  *   browser holds the refresh cookie and decides. A backend hiccup never logs
- *   a signed-in user out.
+ *   a signed-in user out. The page still looks fine then, so `onFailure` is told.
  */
-export async function resolveSsrSession(accessToken: string | undefined, fetchMe: MeFetcher): Promise<SsrSession> {
+export async function resolveSsrSession(
+    accessToken: string | undefined,
+    fetchMe: MeFetcher,
+    onFailure: (status?: number, err?: unknown) => void = () => {}
+): Promise<SsrSession> {
     if (!accessToken) return { kind: "guest" };
 
     let res: MeResponse;
     try {
         res = await fetchMe();
-    } catch {
+    } catch (err) {
+        onFailure(undefined, err);
         return { kind: "checking" };
     }
 
     if (res.status === 200) {
         const user = toUser(res.body);
-        return user ? { kind: "user", user } : { kind: "checking" };
+        if (user) return { kind: "user", user };
+        onFailure(res.status);
+        return { kind: "checking" };
     }
 
     const error = (res.body as Partial<JsonApiErrorResponse> | null)?.errors?.[0];
@@ -65,6 +72,7 @@ export async function resolveSsrSession(accessToken: string | undefined, fetchMe
         return error.code === ACCOUNT_INACTIVE ? { kind: "guest", notice: error.detail || error.title } : { kind: "guest" };
     }
     if (res.status === 401 && error?.code === UNAUTHORIZED) return { kind: "expired" };
+    onFailure(res.status);
     return { kind: "checking" };
 }
 
