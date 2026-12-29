@@ -3,19 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEV_API_BASE_URL } from "./startupEnv";
 
 // The process entry itself (AD-39): the guards only protect a server if it stops on them before it listens.
-const { createApp, createShutdown, listen, loadDotenv, shutdown } = vi.hoisted(() => {
+const { createApp, createMetrics, createShutdown, listen, loadDotenv, serveMetrics, shutdown } = vi.hoisted(() => {
     const listen = vi.fn();
     const shutdown = vi.fn();
     return {
         listen,
         createApp: vi.fn(() => ({ listen })),
         loadDotenv: vi.fn(),
+        createMetrics: vi.fn(() => "the metrics"),
+        serveMetrics: vi.fn(),
         shutdown,
         createShutdown: vi.fn((..._args: unknown[]) => shutdown),
     };
 });
 vi.mock("./shutdown", () => ({ createShutdown }));
 vi.mock("./app", () => ({ createApp }));
+vi.mock("./metrics", () => ({ createMetrics, serveMetrics }));
 vi.mock("./clientAssets", () => ({
     readClientAssets: () => ({ js: ["/_app/bundle.x.js"], css: "/_app/styles.x.css", pages: {} }),
 }));
@@ -31,6 +34,8 @@ async function startServer(env: Record<string, string | undefined>) {
         "ALLOW_MOCK_AUTH_IN_PRODUCTION",
         "LIVE_RELOAD",
         "CSP_REPORT_ONLY",
+        "METRICS_ADDRESS",
+        "PORT",
     ];
     for (const key of keys) vi.stubEnv(key, env[key]);
     vi.spyOn(process, "on").mockReturnValue(process); // no signal handlers left on the test worker
@@ -51,6 +56,8 @@ describe("server start (AD-39)", () => {
         vi.resetModules();
         createApp.mockClear();
         listen.mockClear();
+        createMetrics.mockClear();
+        serveMetrics.mockClear();
         createShutdown.mockClear().mockReturnValue(shutdown);
         shutdown.mockClear();
         return () => vi.unstubAllEnvs();
@@ -205,5 +212,32 @@ describe("server start (AD-39)", () => {
             expect.objectContaining({ mockAuth: false, apiBaseUrl: "http://api:8080" })
         );
         expect(listen).toHaveBeenCalledTimes(1);
+    });
+
+    const PRODUCTION = { NODE_ENV: "production", API_BASE_URL: "http://api:8080" };
+
+    it("keeps no metrics and opens no second port unless METRICS_ADDRESS is set", async () => {
+        await startServer(PRODUCTION);
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ metrics: undefined }));
+        expect(createMetrics).not.toHaveBeenCalled();
+        expect(serveMetrics).not.toHaveBeenCalled();
+    });
+
+    it("serves the metrics the app counts on METRICS_ADDRESS", async () => {
+        await startServer({ ...PRODUCTION, METRICS_ADDRESS: ":9091" });
+        expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ metrics: "the metrics" }));
+        expect(serveMetrics).toHaveBeenCalledExactlyOnceWith("the metrics", { port: 9091 }, expect.any(Function));
+    });
+
+    it.each([
+        ["the app", "PORT=3000", () => listen.mock.lastCall?.[1]],
+        ["the metrics", "METRICS_ADDRESS", () => serveMetrics.mock.lastCall?.[2]],
+    ])("stops with exit code 1 when the port of %s is taken, and logs the key", async (_whose, key, callback) => {
+        const { exit } = await startServer({ ...PRODUCTION, METRICS_ADDRESS: ":9091" });
+        expect(() => callback()(new Error("listen EADDRINUSE"))).toThrow(Exit);
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(vi.mocked(console.error).mock.lastCall?.[0]).toBe(
+            `[server] refusing to start: ${key}: listen EADDRINUSE`
+        );
     });
 });

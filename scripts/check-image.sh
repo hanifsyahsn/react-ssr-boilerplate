@@ -41,6 +41,7 @@ DOCKER_NETWORK=$NAME
 API_BASE_URL=http://localhost:9
 MOCK_AUTH=true
 ALLOW_MOCK_AUTH_IN_PRODUCTION=true
+METRICS_ADDRESS=:9091
 EOF
 docker network create "$NAME" >/dev/null
 
@@ -80,6 +81,14 @@ for file in $FILES /favicon.ico /manifest.webmanifest /sw.js; do
     curl -fsS -o answer "$SITE$file" || fail "$file is missing in the image"
 done
 ok "the login page, and every script and stylesheet it names"
+
+METRICS=$(docker run --rm --network "$NAME" --entrypoint wget "$(docker inspect -f '{{.Image}}' "$NAME")" -T 5 -qO- "http://$NAME:9091/metrics")
+grep -q '^http_requests_total{method="GET",route="/auth/login",status="200"} ' <<<"$METRICS" || fail "the metrics don't count the login page"
+PORTS=$(docker port "$NAME")
+if grep -q '^9091/' <<<"$PORTS"; then fail "the metrics' port is published"; fi
+PUBLIC=$(curl -sS "$SITE/metrics")
+if grep -q http_requests_total <<<"$PUBLIC"; then fail "the metrics are on the port visitors reach"; fi
+ok "the metrics, for other containers on its network only"
 
 for _ in $(seq 1 45); do # Docker asks for the first time after 30 s
     HEALTH=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no HEALTHCHECK{{end}}' "$NAME")

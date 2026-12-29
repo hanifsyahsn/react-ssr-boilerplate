@@ -50,7 +50,7 @@ export function redact(value: unknown, maxLength: number): string | undefined {
 }
 
 /** `POST /client-errors`: one log line per report, then 204. A body that isn't a report gets an empty 4xx, no line. */
-export function registerClientErrors(app: Express): void {
+export function registerClientErrors(app: Express, onReport?: () => void): void {
     const mayLog = perMinute(
         MAX_CLIENT_ERRORS_LOGGED_PER_MINUTE,
         () => log("WARN", "[client] too many reports, not all of this minute are logged"),
@@ -73,6 +73,7 @@ export function registerClientErrors(app: Express): void {
                 res.status(400).end();
                 return;
             }
+            onReport?.();
             if (mayLog(visitorOf(req))) {
                 log("ERROR", "[client] error", {
                     request_id: requestIdOf(req),

@@ -10,6 +10,20 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.54 · 2026-12-30 · feature
+
+**Numbers for Grafana: how many requests, how fast, what fails**
+
+- `METRICS_ADDRESS=:9091` turns on `GET /metrics` for Prometheus. **Off by default:** without the key nothing is counted and no port is opened.
+- Counted: requests and their time per page and per endpoint, the time React needs per page, failed session checks, pages without their data, pages that broke, errors and policy violations reported by browsers, memory, CPU and event loop delay. The first ones have the Go backend's names, so one dashboard reads both.
+- No path, address, user or id is ever in them. They have a port of their own that `docker-compose.yml` doesn't publish: only containers on the app's Docker network reach it.
+- A wrong `METRICS_ADDRESS` stops the start and names the key. **Fixed on the way:** when the app's own port was taken, the server said "running" and then ended without a word; now it says why and exits with code 1.
+- New package: `@prometheus-io/client`, Prometheus's own (`prom-client`, better known, is deprecated).
+- Tests: what is counted and under which name, nothing a visitor sent in the output, off by default, never on the port visitors reach, a taken port. 24 breaks on purpose all seen. `check:image` reads the metrics from another container.
+- Review (AD-23, Neon high): round 1 found one bug: a visitor who left very early stayed "in flight" for ever, and was missing in the request log too. Fixed for both, with six small notes. Round 2: nothing.
+
+---
+
 ## 1.0.53 · 2026-12-30 · development · AD-04
 
 **One command makes a new app from this repo, and CI proves it works**

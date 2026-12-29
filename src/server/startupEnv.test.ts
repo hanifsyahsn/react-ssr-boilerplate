@@ -76,3 +76,42 @@ describe("start-up in development (AD-39)", () => {
         expect(start({}).errors).toEqual([expect.stringContaining("API_BASE_URL is not set")]);
     });
 });
+
+describe("where the metrics are served (METRICS_ADDRESS)", () => {
+    const start = (env: NodeJS.ProcessEnv) =>
+        resolveStartupEnv({ NODE_ENV: "production", API_BASE_URL: API, ...env }, true);
+
+    it.each([undefined, "", "  "])("nowhere when it is %j: they are off unless asked for", (value) => {
+        expect(start({ METRICS_ADDRESS: value })).toMatchObject({ metricsAddress: undefined, errors: [] });
+    });
+
+    it.each([
+        [":9091", { port: 9091 }],
+        ["127.0.0.1:9091", { host: "127.0.0.1", port: 9091 }],
+        ["localhost:9091", { host: "localhost", port: 9091 }],
+        ["[::1]:9091", { host: "::1", port: 9091 }],
+        [" :9091 ", { port: 9091 }],
+    ])("%j is understood", (value, address) => {
+        const { metricsAddress, errors } = start({ METRICS_ADDRESS: value });
+        expect(errors).toEqual([]);
+        expect(metricsAddress).toEqual(address);
+    });
+
+    it.each(["9091", "true", ":0", ":65536", "http://x:9091", ":9091/metrics", "::1:9091"])(
+        "refuses to start with %j, naming the key: a typo must not leave them off unnoticed",
+        (value) => {
+            expect(start({ METRICS_ADDRESS: value }).errors).toEqual([
+                expect.stringContaining(`METRICS_ADDRESS=${value} is not an address`),
+            ]);
+        }
+    );
+
+    it.each([
+        ["the default one", {}, ":3000"],
+        ["the one in PORT", { PORT: "8000" }, "127.0.0.1:8000"],
+    ])("refuses the port of the app itself, %s", (_which, env, value) => {
+        expect(start({ ...env, METRICS_ADDRESS: value }).errors).toEqual([
+            expect.stringContaining("METRICS_ADDRESS has the port of the app itself"),
+        ]);
+    });
+});

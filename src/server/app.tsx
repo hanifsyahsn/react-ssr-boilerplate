@@ -34,6 +34,7 @@ import { registerClientErrors } from "./clientErrors";
 import { registerHealthz } from "./healthz";
 import { MAX_FAILURES_LOGGED_PER_MINUTE, log, perMinute } from "./log";
 import { registerRequestId, requestIdOf } from "./requestId";
+import type { Metrics } from "./metrics";
 import { registerRequestLog } from "./requestLog";
 import { registerSecurityHeaders } from "./securityHeaders";
 import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
@@ -67,6 +68,8 @@ export interface AppConfig {
     pageDataTimeoutMs?: number;
     /** How long the backend may stay silent on a proxied `/api` call. */
     apiTimeoutMs?: number;
+    /** Counts requests, rendering and failures (metrics.ts). Left out, nothing is counted. */
+    metrics?: Metrics;
 }
 
 /**
@@ -115,10 +118,10 @@ export function createApp(config: AppConfig): Express {
     registerHealthz(app);
 
     // AD-40: where browsers report what the page policy (setPagePolicy below) blocked, or would have.
-    registerCspReport(app);
+    registerCspReport(app, () => config.metrics?.countReport("csp"));
 
     // AD-43: where the page's inline script reports an error in the visitor's browser.
-    registerClientErrors(app);
+    registerClientErrors(app, () => config.metrics?.countReport("error"));
 
     if (config.liveReloadMode !== "off") {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);
@@ -157,6 +160,7 @@ export function createApp(config: AppConfig): Express {
 
     // AD-43: production only; in development every reload would fill the terminal.
     if (!config.isDev) registerRequestLog(app);
+    config.metrics?.register(app); // the same requests as the log: pages and /api, no static files
 
     // No body parser at app level: the /api proxy must forward request bodies
     // untouched (a parsed body is a consumed stream). The mock parses per route.
@@ -234,6 +238,7 @@ export function createApp(config: AppConfig): Express {
             // Resolve the session before the first render (see ssrSession.ts):
             // a user, a guest, "expired" or "checking".
             const session = await resolveSsrSession(req.cookies?.[ACCESS_COOKIE], meFetcherFor(req), (status, err) => {
+                config.metrics?.countFailure("session_check");
                 if (mayLogSessionCheck())
                     log("ERROR", "[ssr] session check failed", { request_id: requestIdOf(req), status }, err);
             });
@@ -298,6 +303,7 @@ export function createApp(config: AppConfig): Express {
                     readerFor: (signal) => backendReader(readFrom(req), visitorOf(req), signal),
                     timeoutMs: config.pageDataTimeoutMs,
                     onFailure: (err) => {
+                        config.metrics?.countFailure("page_data");
                         // The path only: the page still looks fine, the browser asks for the data itself.
                         if (mayLogPageData())
                             log(
@@ -310,7 +316,8 @@ export function createApp(config: AppConfig): Express {
                 });
             }
 
-            const appHtml = renderAppHtml(req.url, store, context, runtimeConfig);
+            const render = () => renderAppHtml(req.url, store, context, runtimeConfig);
+            const appHtml = config.metrics ? config.metrics.timeRender(matchedRoute?.path, render) : render();
 
             // Temporary (302) on purpose; see the protected-route redirect above.
             if (context.url) {
@@ -342,6 +349,7 @@ export function createApp(config: AppConfig): Express {
         } catch (err) {
             // AD-28: method + path (never the query: it can carry tokens or `next`) and the
             // error go to the server log; the visitor gets the fixed 500 page, never the stack.
+            config.metrics?.countFailure("render");
             log("ERROR", `[ssr] 500 ${req.method} ${req.path}`, { request_id: requestIdOf(req) }, err);
             setPagePolicy(res, nonce, config.cspReportOnly === true);
             res.status(500).set("Cache-Control", "no-store").type("html").send(errorPageHtml(nonce));

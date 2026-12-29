@@ -24,7 +24,7 @@ npm start             # production server (run build first)
 ./build.sh && ./deploy.sh  # Docker image + deploy on a server (docker-deploy.md)
 ```
 
-`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend; in production, `npm start` included, it also needs `ALLOW_MOCK_AUTH_IN_PRODUCTION=true`, AD-39), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `CSP_REPORT_ONLY` (`true` = the page CSP only reports, AD-40; default: enforced), `PORT` (default 3000). Docker deploy adds `APP_NAME`, `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`.
+`.env` (copy `.env.example`, never commit `.env`): `API_BASE_URL` (the backend `/api/*` is proxied to, path unchanged), `MOCK_AUTH` (`true` = built-in mock session endpoints, runs without the backend; in production, `npm start` included, it also needs `ALLOW_MOCK_AUTH_IN_PRODUCTION=true`, AD-39), `LIVE_RELOAD` (`auto` | `prompt` | `off`), `CSP_REPORT_ONLY` (`true` = the page CSP only reports, AD-40; default: enforced), `METRICS_ADDRESS` (`:9091` = metrics for Prometheus on a port of their own; default: off, `metrics.md`), `PORT` (default 3000). Docker deploy adds `APP_NAME`, `COMPOSE_PROJECT_NAME`, `LOCAL_PORT`, `DOCKER_NETWORK`.
 
 ## Always
 
@@ -40,6 +40,7 @@ npm start             # production server (run build first)
 | `testing.md` | `src/**`, `vitest.config.mts` | test policy, stack, helpers, layers |
 | `e2e.md` | `e2e/**`, `playwright.config.ts`, CI workflow | AD-42: tests in real browsers on the production build, accessibility checks |
 | `ssr-server.md` | `src/server/**`, `src/routes.ts`, `src/client/index.tsx`, `src/pages/App.tsx`, `src/types/routing.ts`, `src/config/**` | request flow, routing, redirects, live reload, hydration, AD-29 runtime config, AD-40 page CSP, AD-43 log lines, request ids, browser error reports |
+| `metrics.md` | `src/server/{metrics,startupEnv,requestLog}*`, `docker-compose.yml`, `.env.example` | numbers for Prometheus and Grafana: what is counted, label rules, own port, off by default |
 | `client-state-api.md` | `src/store/**`, `src/service/**`, `src/client/**`, `src/pages/**`, `src/enums/**` | Redux state, auth, API client, data fetching pattern |
 | `build.md` | `webpack.*.js`, `babel.config.js`, `postcss.config.js`, `tsconfig.json`, `package.json`, `scripts/**`, CI workflows | bundle split and toolchain, AD-36 Node version, AD-38 dependency audit |
 | `ci.md` | CI workflows, `scripts/**`, `.gitleaksignore` | AD-04: what CI checks, pinned actions, blocking a merge, a secret that was found |

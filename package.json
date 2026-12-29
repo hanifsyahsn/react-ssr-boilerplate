@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.53",
+  "version": "1.0.54",
   "main": "index.js",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -30,6 +30,7 @@
   "license": "ISC",
   "description": "Hand-rolled React SSR boilerplate: Express, React 19, React Router 7, Redux Toolkit",
   "dependencies": {
+    "@prometheus-io/client": "^0.16.1",
     "@reduxjs/toolkit": "^2.17.0",
     "axios": "^1.23.0",
     "cookie-parser": "^1.4.7",

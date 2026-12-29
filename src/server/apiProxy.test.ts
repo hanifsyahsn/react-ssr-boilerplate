@@ -8,6 +8,7 @@ import api, { API_TIMEOUT_MS } from "../service/api";
 import { VALID_ACCESS, testApp } from "../test/testApp";
 import { BACKEND_TIMEOUT_MS, createApiProxy } from "./apiProxy";
 import { MAX_FAILURES_LOGGED_PER_MINUTE, logAsJson } from "./log";
+import { registerRequestLog } from "./requestLog";
 
 // What a visitor and the log get when the backend is down, hangs or breaks off.
 
@@ -464,6 +465,19 @@ describe("the request line in production", () => {
         const call = http.get(`${site}/api/me`).on("error", () => {});
         await vi.waitFor(() => expect(arrived).toHaveBeenCalled());
         call.destroy();
+        await vi.waitFor(() =>
+            expect(lines(warn)).toEqual([expect.objectContaining({ msg: "request", cancelled: true })])
+        );
+    });
+
+    it("is written also for a visitor who had left before the app got to it", async () => {
+        const early = express();
+        early.use((_req, res, next) => {
+            res.once("close", () => next());
+            call.destroy();
+        });
+        registerRequestLog(early);
+        const call = http.get(`${await listen(http.createServer(early))}/`).on("error", () => {});
         await vi.waitFor(() =>
             expect(lines(warn)).toEqual([expect.objectContaining({ msg: "request", cancelled: true })])
         );

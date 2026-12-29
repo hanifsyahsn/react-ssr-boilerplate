@@ -26,7 +26,7 @@ paths:
 
 **`HEALTHCHECK`** (since 1.0.45): Docker asks `/healthz` every 30 s, so `docker ps` says `healthy` or `unhealthy` and monitoring can read it. It only shows: neither Docker nor compose restarts an unhealthy container. `deploy.sh` doesn't wait for it, it asks itself and checks the version.
 
-**Compose:** port `127.0.0.1:${LOCAL_PORT}:3000` only: the host nginx is the one public entry (`proxy_pass http://127.0.0.1:<LOCAL_PORT>`). A direct `<server IP>:<port>` hit would skip TLS, headers and limits and reach the API from the trusted Docker gateway with a self-set `X-Forwarded-For`. External network `DOCKER_NETWORK` shared with the API container; its subnet is the API's `TRUSTED_PROXIES`. `stop_grace_period: 30s`, `restart: unless-stopped`, json-file logs capped at 15 × 50 MB.
+**Compose:** port `127.0.0.1:${LOCAL_PORT}:3000` only (the metrics' port stays inside the Docker network, `metrics.md`): the host nginx is the one public entry (`proxy_pass http://127.0.0.1:<LOCAL_PORT>`). A direct `<server IP>:<port>` hit would skip TLS, headers and limits and reach the API from the trusted Docker gateway with a self-set `X-Forwarded-For`. External network `DOCKER_NETWORK` shared with the API container; its subnet is the API's `TRUSTED_PROXIES`. `stop_grace_period: 30s`, `restart: unless-stopped`, json-file logs capped at 15 × 50 MB.
 
 **Line endings:** `.gitattributes` keeps `*.sh`, `Dockerfile`, `.dockerignore` and compose files LF (a CRLF shebang breaks `./build.sh`). Scripts are committed executable (`git add --chmod=+x`).
 

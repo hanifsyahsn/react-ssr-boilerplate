@@ -1,12 +1,29 @@
 /** Used only by a development server that runs the mock without API_BASE_URL (the value in .env.example). */
 export const DEV_API_BASE_URL = "http://localhost:8080";
+export const DEFAULT_PORT = 3000;
+
+/** Where to listen; without a host on every interface (inside a container: the Docker network). */
+export interface ListenAddress {
+    host?: string;
+    port: number;
+}
 
 export interface StartupEnv {
     apiBaseUrl: string;
     mockAuth: boolean;
+    /** Where Prometheus reads the metrics; undefined = none are kept. */
+    metricsAddress?: ListenAddress;
     /** Why the server must not start; empty = start. Each one names the key to fix. */
     errors: string[];
     warnings: string[];
+}
+
+/** `:9091` (like the Go backend's METRICS_ADDRESS), `127.0.0.1:9091` or `[::1]:9091`. */
+function parseListenAddress(value: string): ListenAddress | undefined {
+    const match = /^(?:\[([\da-f:.]+)\]|([\w.-]*)):(\d{1,5})$/i.exec(value);
+    const port = Number(match?.[3]);
+    if (!match || port < 1 || port > 65535) return undefined;
+    return { host: match[1] || match[2] || undefined, port };
 }
 
 /**
@@ -42,5 +59,15 @@ export function resolveStartupEnv(env: NodeJS.ProcessEnv, builtForProduction: bo
         warnings.push("MOCK_AUTH=true: session endpoints are served by the in-process mock, not the backend.");
     }
 
-    return { apiBaseUrl: apiBaseUrl || DEV_API_BASE_URL, mockAuth, errors, warnings };
+    const metrics = env.METRICS_ADDRESS?.trim();
+    const metricsAddress = metrics ? parseListenAddress(metrics) : undefined;
+    if (metrics && !metricsAddress) {
+        errors.push(`METRICS_ADDRESS=${metrics} is not an address to listen on, e.g. :9091 or 127.0.0.1:9091.`);
+    } else if (metricsAddress && metricsAddress.port === Number(env.PORT || DEFAULT_PORT)) {
+        errors.push(
+            "METRICS_ADDRESS has the port of the app itself: the metrics have no login and need one of their own."
+        );
+    }
+
+    return { apiBaseUrl: apiBaseUrl || DEV_API_BASE_URL, mockAuth, metricsAddress, errors, warnings };
 }

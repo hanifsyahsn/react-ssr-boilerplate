@@ -57,24 +57,33 @@ function hasDotSegment(rawPath: string): boolean {
 }
 
 /**
- * Builds the check the proxy uses. Matches the raw path, the same bytes the
+ * Finds the entry a request belongs to, by its own pattern. Matches the raw path, the same bytes the
  * proxy sends, so no decoding here can make it differ from what the backend sees;
  * an encoded variant of a listed path (`/api/%6De`) is simply not listed.
  * HEAD is allowed wherever GET is (it is a GET without the body).
  */
-export function apiAllowlist(routes: readonly ApiRoute[]): (method: string, rawPath: string) => boolean {
+function entryFinder(routes: readonly ApiRoute[]): (method: string, rawPath: string) => string | undefined {
     const matchers = routes.map((route) => ({
-        method: route.method,
+        ...route,
         matches: match(route.path, { decode: false, sensitive: true, trailing: false }),
     }));
     return (method, rawPath) => {
-        if (ENCODED_SEPARATOR.test(rawPath) || hasDotSegment(rawPath)) return false;
+        if (ENCODED_SEPARATOR.test(rawPath) || hasDotSegment(rawPath)) return undefined;
         const asMethod = method === "HEAD" ? "GET" : method;
-        return matchers.some((m) => m.method === asMethod && m.matches(rawPath) !== false);
+        return matchers.find((m) => m.method === asMethod && m.matches(rawPath) !== false)?.path;
     };
 }
 
+/** Builds the check the proxy uses. */
+export function apiAllowlist(routes: readonly ApiRoute[]): (method: string, rawPath: string) => boolean {
+    const entryOf = entryFinder(routes);
+    return (method, rawPath) => entryOf(method, rawPath) !== undefined;
+}
+
 export const isAllowedApiRequest = apiAllowlist(API_ALLOWLIST);
+
+/** The pattern of the endpoint a request is for (`/api/me/sessions/:id`), for the metrics. */
+export const apiRouteOf = entryFinder(API_ALLOWLIST);
 
 /** The answer to an /api request that is not forwarded: JSON:API, like the backend's own errors. */
 export const NOT_FORWARDED_BODY = JSON.stringify({

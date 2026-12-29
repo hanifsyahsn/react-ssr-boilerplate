@@ -7,7 +7,7 @@ A starting point for web apps with a login: React 19 rendered on the server by o
 - **Login pages:** sign in with an email code, sign up, verify email, forgotten password, change password, list of signed-in devices. The session lives in HttpOnly cookies and is renewed without the user noticing.
 - **Security:** a strict script policy (CSP) with a nonce, security headers, only listed API calls reach the backend, no redirect to another site.
 - **Fast pages:** each page is a file of its own, compressed at build time and cached for a year under a hashed name.
-- **Ready for production:** Docker files, health check, clean shutdown, JSON logs with a request id, errors in the visitor's browser reported to the server's own log.
+- **Ready for production:** Docker files, health check, clean shutdown, JSON logs with a request id, errors in the visitor's browser reported to the server's own log, metrics for Prometheus (off until you set `METRICS_ADDRESS`).
 - **Shared pieces:** dialog, confirm dialog, menu, password field, data and polling hooks, web push, error screen.
 - **Tests:** over a thousand in Vitest, and the main flows in Chromium and WebKit with Playwright, accessibility scan included.
 

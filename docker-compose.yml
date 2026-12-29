@@ -13,6 +13,7 @@ services:
     ports:
       # Loopback only: the host nginx is the only public entry (TLS, security headers, limits).
       # Node still listens on every interface inside the container.
+      # The metrics' port (METRICS_ADDRESS) is not published at all: Prometheus reads it over the network below.
       - "127.0.0.1:${LOCAL_PORT:-3000}:3000"
     restart: unless-stopped
     # deploy.sh stops with SIGTERM; the app closes open connections after 5 s (src/server/shutdown.ts)

@@ -74,7 +74,7 @@ const isFromExtension = (value: unknown) => typeof value === "string" && /^[a-z-
  * `POST /csp-report`: logs one line per violation a browser reports and answers 204. Registered before the
  * proxy with its own body parser. A body that is not a report gets an empty 4xx and no log line.
  */
-export function registerCspReport(app: Express): void {
+export function registerCspReport(app: Express, onReport?: () => void): void {
     const mayLog = perMinute(
         MAX_REPORTS_LOGGED_PER_MINUTE,
         () => log("WARN", "[csp] too many reports, not all of this minute are logged"),
@@ -108,8 +108,10 @@ export function registerCspReport(app: Express): void {
                 return;
             }
             const fields = report as Record<string, unknown>;
-            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"]))
+            if (!isFromExtension(fields["source-file"]) && !isFromExtension(fields["blocked-uri"])) {
+                onReport?.();
                 logReport(req, fields);
+            }
             res.status(204).end();
         },
         refuse
