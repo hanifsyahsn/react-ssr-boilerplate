@@ -37,6 +37,8 @@ test("a menu's items are rows of a list, a dialog's field and buttons are boxes"
     const border = (name: string) => button(page, name).evaluate((el) => getComputedStyle(el).borderTopWidth);
     await button(page, "Account").tap();
     expect(await border("Edit")).toBe("0px");
+    const link = page.getByRole("link", { name: "Other page" });
+    expect(await link.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe("none");
     await button(page, "Edit").tap();
     await expect(dialog(page)).toBeVisible();
     expect(await border("Delete")).toBe("1px");

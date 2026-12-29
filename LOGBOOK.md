@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.50 · 2026-12-29 · enhance
+
+**Links and headings look like links and headings**
+
+- The same reset that hid the fields (1.0.49) had made them plain text: "Forgot password?" didn't look like something to tap, and a page's title was as small as its text.
+- Headings are larger and bolder by level. A link in a page is underlined and keeps the colour of the text around it, so it can be read on a dark page too. In the navigation only the page one is on has the line.
+- The keyboard's place on a link shows the same double ring as on a field.
+- **For every derived repo:** it stands in a layer like the rest of the look; a link that is a card or a row takes its line off itself (`form-look.md`).
+- Tests: 6 more in each real browser; each of 8 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found, 2 of its 3 small remarks handled; round 2 found that one of those fixes could cut a short heading inside a word, fixed; round 3: nothing found.
+
+---
+
 ## 1.0.49 · 2026-12-29 · enhance
 
 **Fields and buttons can be seen: every one gets a plain look**

@@ -54,6 +54,48 @@ html, body {
     }
 }
 
+/* Headings and links (form-look.md): the reset makes them plain text too. Both take the colour of the text around them, so
+   they can be read on any background; a link is told by its line, not by a colour. */
+@layer base {
+    h1, h2, h3, h4, h5, h6 {
+        font-weight: 600;
+        line-height: 1.25;
+        /* A very long word wraps, in a flex row too. Not `anywhere`: next to a long text it cuts "Settings" in two. */
+        max-width: 100%;
+        overflow-wrap: break-word;
+    }
+
+    h1 {
+        font-size: var(--fs-xl);
+    }
+
+    h2 {
+        font-size: var(--fs-lg);
+    }
+
+    h3 {
+        font-size: var(--fs-md);
+    }
+
+    a {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    a span, h1 span, h2 span, h3 span, h4 span, h5 span, h6 span {
+        color: inherit;
+    }
+
+    /* A row of links needs no lines: only the page one is on has it */
+    nav a {
+        text-decoration: none;
+    }
+
+    nav a:hover, nav a[aria-current="page"] {
+        text-decoration: underline;
+    }
+}
+
 /* Fields and buttons (form-look.md). Tailwind's reset takes away the look the browser gives them, so this gives every one
    a plain look, also on a page that styles nothing. In a layer: a page's own CSS and any utility win from it. `:where`
    keeps the first rule as weak as a bare `input`, or it would win from the ones for an error and for what is off. */
@@ -113,7 +155,7 @@ html, body {
     }
 
     /* Two rings: the dark one shows on a light page, the white one on a dark page */
-    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
         outline: 2px solid var(--deep-teal);
         outline-offset: 2px;
         box-shadow: 0 0 0 2px var(--white);
