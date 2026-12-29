@@ -62,7 +62,8 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, bui
                 bar.id = "__livereload-prompt";
                 bar.setAttribute("role", "alert");
                 bar.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:8px;background:#111827;color:#f9fafb;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)";
-                bar.innerHTML = '<span>A new version is available.</span>'
+                // Not a span: the app's stylesheet gives those a dark colour, on this dark bar.
+                bar.innerHTML = '<div>A new version is available.</div>'
                     + '<button data-act="reload">Refresh</button>'
                     + '<button data-act="dismiss">Later</button>';
                 bar.querySelector("[data-act=reload]").style.cssText = "padding:4px 10px;border:0;border-radius:6px;background:#f9fafb;color:#111827;cursor:pointer";

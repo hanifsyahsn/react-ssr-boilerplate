@@ -54,6 +54,72 @@ html, body {
     }
 }
 
+/* Fields and buttons (form-look.md). Tailwind's reset takes away the look the browser gives them, so this gives every one
+   a plain look, also on a page that styles nothing. In a layer: a page's own CSS and any utility win from it. `:where`
+   keeps the first rule as weak as a bare `input`, or it would win from the ones for an error and for what is off. */
+@layer base {
+    input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="image"])),
+    select,
+    textarea,
+    button {
+        max-width: 100%;
+        min-height: 44px; /* a finger's size */
+        padding: 8px 12px;
+        border: 1px solid var(--control-border);
+        border-radius: 8px;
+        background-color: var(--white);
+        color: var(--gray-900);
+        font-size: var(--fs-base); /* smaller, and an iPhone zooms in on the field */
+    }
+
+    input[type="checkbox"], input[type="radio"] {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        accent-color: var(--deep-teal);
+    }
+
+    button, input[type="submit"], input[type="button"], input[type="reset"] {
+        padding: 8px 16px;
+        color: var(--deep-teal);
+        cursor: pointer;
+    }
+
+    /* The one that sends the form */
+    button[type="submit"], input[type="submit"] {
+        border-color: var(--deep-teal);
+        background-color: var(--deep-teal);
+        color: var(--white);
+    }
+
+    button span {
+        color: inherit;
+    }
+
+    [aria-invalid="true"] {
+        border-color: var(--danger);
+    }
+
+    input:disabled, select:disabled, textarea:disabled {
+        background-color: var(--gray-200);
+        color: var(--gray-700);
+        cursor: not-allowed;
+    }
+
+    /* `aria-disabled`: off, but keeps the focus (ConfirmDialog) */
+    button:disabled, button[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    /* Two rings: the dark one shows on a light page, the white one on a dark page */
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+        outline: 2px solid var(--deep-teal);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--white);
+    }
+}
+
 /* Out of sight until the Tab key reaches it. Moved, not hidden: a hidden link can't take the focus. */
 .skip-link {
     position: absolute;

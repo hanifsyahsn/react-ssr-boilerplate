@@ -64,11 +64,6 @@
     border-top: 1px solid var(--gray-300);
 }
 
-.dialog-footer button[aria-disabled="true"] {
-    opacity: 0.6;
-    cursor: default;
-}
-
 .dialog-confirm,
 .dialog-error {
     color: var(--danger);
@@ -109,14 +104,16 @@
     right: 0;
 }
 
-/* 44px high: a finger's size. */
+/* Rows of a list, not boxes. 44px high: a finger's size. */
 .menu-panel > a,
 .menu-panel > button {
     display: flex;
     align-items: center;
     min-height: 44px;
     padding: 0 12px;
+    border: 0;
     border-radius: 6px;
+    background: transparent;
     text-align: left;
     color: var(--deep-teal);
 }

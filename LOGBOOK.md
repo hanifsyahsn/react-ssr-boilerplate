@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.49 · 2026-12-29 · enhance
+
+**Fields and buttons can be seen: every one gets a plain look**
+
+- Tailwind's reset had taken away the browser's own look and nothing gave it back: on every form page the fields were invisible boxes and "Log in" looked like a line of text. Now a field has an edge, the button that sends the form is filled, the others have an edge, and each is high enough for a finger.
+- **For every derived repo:** the look stands in a layer in `global.css`, so a page's own CSS and any utility still win. A button that sets only part of its look gets the rest from there: look at each page once when porting (`form-look.md`).
+- The keyboard's place shows as a dark ring with a white one next to it, on light and dark pages. The ring on the password's eye was too pale and changed with it.
+- A field with an error gets a red edge; what is off looks off.
+- **Fixed:** the text "A new version is available." was dark green on a nearly black bar and could hardly be read.
+- The parts of a form stand apart, and on a small phone the fields no longer touch the edge of the screen.
+- Tests: 15 more in each real browser, which measure edge, text, height and focus on every form page; WebKit showed that Safari draws only the dark ring around a tick box (written down). Each of 19 rules was broken once to see its test fail. One old test found the banner's text by its tag and now by its place. A test about the server log no longer fails when a busy computer makes Redux Toolkit print a warning.
+- Review (AD-23, Neon medium): round 1: nothing found; its 3 small remarks were handled, among them the pale button on the page for a server error; round 2: nothing found.
+
+---
+
 ## 1.0.48 · 2026-12-29 · enhance
 
 **A page can be read at once: a thin line at the top instead of a loader over the whole page**

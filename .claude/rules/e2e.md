@@ -22,6 +22,6 @@ paths:
 - No retries: a test that passes only on the second try hides a problem.
 - `/about` is left out: it calls another site during SSR.
 
-**Accessibility** (`accessibility.spec.ts`): axe with the WCAG 2.1 A and AA rules on every page, the code step, an error and the account pages. A new page is added to it. It finds about what a machine can (names, contrast, language), not whether a page makes sense with a screen reader. Text needs 4.5:1 on its background: `--gray-700` or darker on white, never `--gray-600` (3.3:1, fine for an icon).
+**Accessibility** (`accessibility.spec.ts`): axe with the WCAG 2.1 A and AA rules on every page, the code step, an error and the account pages. A new page is added to it. It finds about what a machine can (names, contrast, language), not whether a page makes sense with a screen reader, nor that a field's edge can be seen (`form-look.spec.ts` measures that). Text needs 4.5:1 on its background: `--gray-700` or darker on white, never `--gray-600` (3.3:1, fine for an icon).
 
 **Not covered:** real Safari on a phone, the on-screen keyboard, web push (`web-push.md`), the real Go backend.

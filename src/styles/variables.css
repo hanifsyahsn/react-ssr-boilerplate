@@ -32,6 +32,9 @@
     --gray-800: #343a40;
     --gray-900: #212529;
 
+    /* The edge of a field or a button: at least 3:1 on white and on the page's grey (WCAG 1.4.11) */
+    --control-border: #6c757d;
+
     /* Semantic */
     --success: #04be66;
     --warning: #fa9c16;

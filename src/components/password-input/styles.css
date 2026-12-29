@@ -32,8 +32,9 @@
 }
 
 .password-input-toggle:focus-visible {
-    outline: 2px solid var(--green);
-    outline-offset: -2px;
+    outline: 2px solid var(--deep-teal); /* the green is too pale on white */
+    outline-offset: -4px; /* inside the field's own edge */
+    box-shadow: none;
 }
 
 .password-input-toggle:disabled {

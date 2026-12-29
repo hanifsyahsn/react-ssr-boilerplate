@@ -33,6 +33,16 @@ const button = (page: Page, name: string | RegExp) => page.getByRole("button", {
 const dialog = (page: Page, name: string | RegExp = /^A-title/) => page.getByRole("dialog", { name });
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 
+test("a menu's items are rows of a list, a dialog's field and buttons are boxes", async ({ page }) => {
+    const border = (name: string) => button(page, name).evaluate((el) => getComputedStyle(el).borderTopWidth);
+    await button(page, "Account").tap();
+    expect(await border("Edit")).toBe("0px");
+    await button(page, "Edit").tap();
+    await expect(dialog(page)).toBeVisible();
+    expect(await border("Delete")).toBe("1px");
+    expect(await page.getByLabel("Name").evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+});
+
 test("menu: a tap outside only closes it, the next one presses what is underneath", async ({ page }) => {
     await button(page, "Account").tap();
     await expect(button(page, "Edit")).toBeVisible();

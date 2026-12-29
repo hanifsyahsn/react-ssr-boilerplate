@@ -236,7 +236,9 @@ describe("when the data can't be had, the page goes out without it and the brows
         const app = testApp({ mockAuth: false });
         for (let i = 0; i < MAX_FAILURES_LOGGED_PER_MINUTE + 5; i++) await request(app).get("/notes/7");
         expect(error).toHaveBeenCalledTimes(MAX_FAILURES_LOGGED_PER_MINUTE);
-        expect(warn).toHaveBeenCalledExactlyOnceWith("[ssr] too many pages without their data, the rest of this minute is not logged");
+        // Only the server's own lines: on a busy computer Redux Toolkit warns too that its development checks are slow.
+        const ours = warn.mock.calls.filter(([line]) => String(line).startsWith("[ssr]"));
+        expect(ours).toEqual([["[ssr] too many pages without their data, the rest of this minute is not logged"]]);
     });
 });
 

@@ -63,6 +63,25 @@ function textRulesOverUtilities(root: Root): string[] {
     return found;
 }
 
+/** Rules on a bare field or button that give it a box and stand outside every `@layer`: they win from each utility too. */
+function boxRulesOverUtilities(root: Root): string[] {
+    const found: string[] = [];
+    root.walkRules((rule) => {
+        if (ancestors(rule).some((a) => a.type === "atrule" && a.name === "layer")) return;
+        const controls = rule.selectors.filter((selector) => {
+            // What stands in brackets only narrows it down: `input:where(:not([type="radio"], .wide))` is still a bare field.
+            let bare = selector;
+            while (/\([^()]*\)/.test(bare)) bare = bare.replace(/\([^()]*\)/g, "");
+            return /^(input|select|textarea|button)\b[^\s.#>+~]*$/.test(bare);
+        });
+        if (controls.length === 0) return;
+        rule.walkDecls(/^(background|border|box-shadow|cursor|height|min-height|opacity|outline|padding|width)/, (decl) => {
+            found.push(`${controls.join(", ")} { ${decl.prop} }`);
+        });
+    });
+    return found;
+}
+
 /** `@media` queries in range syntax (`width > 768px`, `480px < width <= 768px`): older browsers drop the block. */
 function rangeQueries(root: Root): string[] {
     const found: string[] = [];
@@ -204,6 +223,25 @@ describe("the look of plain text never beats a utility", () => {
         "%s sets none outside a layer",
         async (_name, file) => {
             expect(textRulesOverUtilities(await compile(fs.readFileSync(file, "utf8"), file))).toEqual([]);
+        },
+        30_000 // Tailwind, on a busy machine
+    );
+});
+
+describe("the look of fields and buttons never beats a page's own", () => {
+    it("flags a box given to a bare field or button outside a layer, and only that", () => {
+        const check = (css: string) => boxRulesOverUtilities(postcss.parse(css));
+        expect(check("button { padding: 8px; color: red; }")).toEqual(["button { padding }"]);
+        expect(check('input[type="text"]:focus, .field { border: 1px solid; }')).toEqual(['input[type="text"]:focus { border }']);
+        const narrowed = 'input:where(:not([type="checkbox"], [type="radio"]))';
+        expect(check(`${narrowed} { padding: 8px; }`)).toEqual([`${narrowed} { padding }`]);
+        expect(check("@layer base { button { padding: 8px; } } .menu > button { padding: 0; } button.wide { width: 100%; }")).toEqual([]);
+    });
+
+    it.each(sourceStylesheets().map((file) => [path.relative(ROOT, file).split(path.sep).join("/"), file]))(
+        "%s gives none outside a layer",
+        async (_name, file) => {
+            expect(boxRulesOverUtilities(await compile(fs.readFileSync(file, "utf8"), file))).toEqual([]);
         },
         30_000 // Tailwind, on a busy machine
     );

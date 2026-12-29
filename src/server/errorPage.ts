@@ -19,7 +19,7 @@ export const errorPageHtml = (nonce: string): string => `<!DOCTYPE html>
             main { max-width: 28rem; margin: 4rem auto; padding: 0 1rem; text-align: center; }
             h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
             p { margin: 0 0 1.5rem; }
-            a { display: inline-block; padding: 0.5rem 1rem; border: 1px solid #adb5bd; border-radius: 0.25rem; background: #fff; color: inherit; text-decoration: none; }
+            a { display: inline-block; padding: 0.75rem 1rem; border: 1px solid #6c757d; border-radius: 0.5rem; background: #fff; color: inherit; text-decoration: none; }
         </style>
     </head>
     <body>

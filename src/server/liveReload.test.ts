@@ -174,7 +174,7 @@ describe("live reload client script", () => {
         const { reload, latest } = runScript("prompt");
         latest().emit("build-1");
         latest().emit("build-2");
-        (banner()!.querySelector("span") as HTMLElement).click();
+        (banner()!.firstElementChild as HTMLElement).click();
         expect(banner()).not.toBeNull();
         expect(reload).not.toHaveBeenCalled();
     });
