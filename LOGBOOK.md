@@ -10,6 +10,18 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.62 · 2026-12-31 · feature · AD-17
+
+**A slow endpoint can have a longer time limit than the others**
+
+- Every `/api` call got 30 s before the visitor saw "not responding", also one the backend itself gives longer, such as a PDF. An endpoint's line in `src/server/apiAllowlist.ts` may now carry `timeoutMs`; all others keep the 30 s, and so does the boilerplate itself.
+- The browser gives up after 40 s, and nginx after 60: a longer limit needs theirs raised too (`ssr-server.md`).
+- **For derived repos with a backend:** only when a call takes over 30 s before it answers.
+- Tests: 7 more; each of 6 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found; of its 2 remarks one became a sentence in a comment, one was declined.
+
+---
+
 ## 1.0.61 · 2026-12-31 · fix · AD-40
 
 **Older Safari changes pages inside the app again, and `npm run build` always makes the production bundles**

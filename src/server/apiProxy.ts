@@ -9,7 +9,8 @@ import { requestIdOf } from "./requestId";
 /**
  * How long the backend may stay silent before it starts to answer: without a limit a backend that hangs leaves every
  * page waiting for good. Longer than any endpoint should need; shorter than the browser's own limit (`API_TIMEOUT_MS`
- * in src/service/api.ts), so the visitor gets this answer, with a request id, and not a bare timeout.
+ * in src/service/api.ts), so the visitor gets this answer, with a request id, and not a bare timeout. An endpoint that
+ * needs more names it in src/server/apiAllowlist.ts.
  */
 export const BACKEND_TIMEOUT_MS = 30_000;
 
@@ -32,6 +33,8 @@ interface ApiProxyOptions {
     /** Which requests go to the backend; every other one is left to the next handler. */
     shouldForward: (path: string, req: IncomingMessage) => boolean;
     timeoutMs?: number;
+    /** A call's own limit instead of `timeoutMs`, by method and path (no query). */
+    timeoutFor?: (method: string, path: string) => number | undefined;
 }
 
 /**
@@ -43,6 +46,7 @@ export function createApiProxy({
     apiBaseUrl,
     shouldForward,
     timeoutMs = BACKEND_TIMEOUT_MS,
+    timeoutFor = () => undefined,
 }: ApiProxyOptions): RequestHandler {
     const mayLog = perMinute(MAX_FAILURES_LOGGED_PER_MINUTE, () =>
         log("WARN", "[api] too many failures, the rest of this minute is not logged")
@@ -84,8 +88,9 @@ export function createApiProxy({
                 // On the socket, not `proxyReq.setTimeout` (nor the library's `proxyTimeout`, which uses it): that one
                 // starts counting only once connected, so a host that drops packets would hold the call for minutes.
                 // Every byte sent starts it anew, so a long upload is not cut off.
-                proxyReq.socket?.setTimeout(timeoutMs, () => {
-                    proxyReq.destroy(Object.assign(new Error(`no answer within ${timeoutMs} ms`), { code: TIMED_OUT }));
+                const limit = timeoutFor(req.method, req.originalUrl.split("?")[0]) ?? timeoutMs;
+                proxyReq.socket?.setTimeout(limit, () => {
+                    proxyReq.destroy(Object.assign(new Error(`no answer within ${limit} ms`), { code: TIMED_OUT }));
                 });
             },
             proxyRes: (proxyRes, req, res) => {

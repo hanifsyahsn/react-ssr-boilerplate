@@ -38,7 +38,7 @@ import { registerRequestId, requestIdOf } from "./requestId";
 import type { Metrics } from "./metrics";
 import { registerRequestLog } from "./requestLog";
 import { registerSecurityHeaders } from "./securityHeaders";
-import { NOT_FORWARDED_BODY, isAllowedApiRequest } from "./apiAllowlist";
+import { NOT_FORWARDED_BODY, apiTimeoutOf, isAllowedApiRequest } from "./apiAllowlist";
 import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
 import { servePrecompressed } from "./precompressed";
 import { SERVICE_WORKER_PATH } from "../serviceWorker/pushWorker";
@@ -193,6 +193,7 @@ export function createApp(config: AppConfig): Express {
             apiBaseUrl: config.apiBaseUrl,
             shouldForward: (path, req) => isApiPath(path) && isAllowedApiRequest(req.method ?? "", path),
             timeoutMs: config.apiTimeoutMs,
+            timeoutFor: apiTimeoutOf,
         })
     );
 

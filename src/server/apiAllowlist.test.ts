@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { apiAllowlist } from "./apiAllowlist";
+import { apiAllowlist, apiTimeouts } from "./apiAllowlist";
 
 // The matcher a derived repo relies on when it adds its own entries (AD-17).
 // The proxy wiring and the app's own list are tested in app.test.ts.
@@ -10,6 +10,23 @@ const allowed = apiAllowlist([
     { method: "PATCH", path: "/api/notes/:id" },
     { method: "POST", path: "/api/imports" },
 ]);
+
+describe("an endpoint's own limit", () => {
+    const limitOf = apiTimeouts([
+        { method: "GET", path: "/api/notes" },
+        { method: "GET", path: "/api/notes/:id/pdf", timeoutMs: 70_000 },
+    ]);
+
+    it.each([
+        ["the endpoint that names one", "GET", "/api/notes/7/pdf", 70_000],
+        ["HEAD on it", "HEAD", "/api/notes/7/pdf", 70_000],
+        ["another method on its path", "POST", "/api/notes/7/pdf", undefined],
+        ["an endpoint that names none", "GET", "/api/notes", undefined],
+        ["a path that isn't listed", "GET", "/api/other", undefined],
+    ])("%s", (_which, method, path, limit) => {
+        expect(limitOf(method, path)).toBe(limit);
+    });
+});
 
 describe("apiAllowlist (AD-17)", () => {
     it("allows a listed method + path, with any value in a :param segment", () => {
