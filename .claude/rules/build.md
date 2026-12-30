@@ -43,6 +43,11 @@ paths:
 - **Overdue:** check the reason against the code again, then move the date. **`unused` line:** npm no longer reports it, delete the entry.
 - A moderate advisory never blocks. Listing one records the verdict, and keeps CI green if its severity is raised later.
 
+**The rest of the Docker image** (since 1.0.60): `npm run audit:image` (`scripts/audit-image.js`, the same workflow, so weekly too) builds the image and lets Grype look for known holes in Alpine's packages and in Node. It fails on a high or critical one **that has a fix**; one without is only named. npm packages are left to `audit:prod`. Needs Docker; the first run downloads about 100 MB (minutes on a slow line), kept in the Docker volume `image-audit-db`.
+- The base image is pinned and lags behind Alpine, so the Dockerfile runs `apk upgrade` in the same step as `npm ci`: that step runs again for every version. A server that builds needs `dl-cdn.alpinelinux.org` besides the npm registry; without it the build stops, and the running container stays.
+- **When it fails:** run `./build.sh` for a new version (Alpine's fixes come by themselves). Still there, or in Node: move `NODE_IMAGE` on (above). Neither helps and the code isn't reached: `scripts/audit-image-exceptions.json`, the same form as the other list, with the CVE or GHSA id.
+- **Grype, not Trivy:** Trivy's own releases and images were taken over in March 2026 (GHSA-69fq-xp46-6x23). Whichever it is, a scanner is pinned by its digest and gets the saved image to read, never the Docker socket or this folder. To update it: newest release of `anchore/grype`, `docker buildx imagetools inspect ghcr.io/anchore/grype:v<x.y.z>`, first `Digest:`.
+
 ## Files of the client build (since 1.0.33)
 
 - **One file per page:** `src/routes.ts` wraps every page in `lazyPage("<name>", () => import(/* webpackChunkName: "page-<name>" */ …))`; the two names must be equal (tested). Never import a page statically anywhere else in client code, or it moves into the bundle.
@@ -55,6 +60,7 @@ paths:
 
 ## Dependency updates
 
+- **The update bot** (Dependabot, `.github/dependabot.yml`, since 1.0.60; works only on GitHub and from `master`): every Monday pull requests for npm packages and the actions of the workflows, a version at least a week old, all small ones together. It never merges. Take one by hand on a branch: the same version changes, a patch bump and a `LOGBOOK.md` entry, then close the bot's. Majors it must not offer are in its file with the reason. Not the Node image: that is `audit:node`. A repo on another Git server runs `npm outdated` once a month instead.
 - Same-major updates: raise each range's floor to the installed version (`^x.y.z`), then `npm audit fix` (never `--force`: it installs majors). Biome stays pinned exact (`linting.md`). A major upgrade is its own change with its own review.
 - Check every advisory left over: does the code path reach this app? Record the verdict in the LOGBOOK entry. Measure a ReDoS on the built server (`curl` timing) instead of guessing.
 - **Accepted:** production advisories, with the reason, are in `scripts/audit-exceptions.json` (AD-38, above): none since React Router v7 (1.0.32).

@@ -15,7 +15,7 @@ npm run format        # Biome formatter writes; format:check only looks
 npm run check         # lint + format:check + typecheck + test:coverage, which is what CI runs (plus build)
 npx vitest run src/pages/login     # one folder/file; add -t "name" for one test
 npm run test:e2e      # production build + tests in Chromium and WebKit (AD-42); own CI job, not in check
-npm run audit:prod    # dependency audit (AD-38), audit:node: a hole in the image's Node (AD-36). Own CI workflow, also weekly; need the network, so not in check
+npm run audit:prod    # dependency audit (AD-38), audit:node: a hole in the image's Node (AD-36), audit:image: in the rest of the image (needs Docker). Own CI workflow, also weekly; need the network, so not in check
 npm run check:size    # production build of the client, then what a visitor downloads against scripts/size-budget.json (build.md)
 npm run check:image   # Docker image built, deployed and checked on the mock; check:secrets: no secret in any commit (ci.md). Own CI jobs, need Docker
 npm run new-repo -- ../my-app --title "My App"   # new repo from this one (new-repo.md); check:new-repo proves it works, own CI job

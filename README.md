@@ -37,7 +37,7 @@ With a real backend, leave `MOCK_AUTH` out and set `API_BASE_URL`: every allowed
 | `npm run test:e2e` | production build and the tests in real browsers (once before: `npx playwright install chromium webkit`) |
 | `npm run build`, then `npm start` | the production server (set `NODE_ENV=production` for the build too) |
 | `npm run check:size` | how much a visitor downloads, against a budget |
-| `npm run audit:prod` | known security problems in the packages that ship |
+| `npm run audit:prod` | known security problems in the packages that ship; `npm run audit:image`: in the Docker image |
 
 `npm start` runs as production, where the mock needs a second key on purpose: see `.env.example`, which explains every setting.
 

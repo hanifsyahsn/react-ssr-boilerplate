@@ -16,7 +16,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,4 +28,7 @@ jobs:
       - run: npm run audit:prod
       # Also after a finding above: both are worth knowing in one run
       - run: npm run audit:node
+        if: ${{ !cancelled() }}
+      # The rest of the Docker image: builds it and looks for known holes
+      - run: npm run audit:image
         if: ${{ !cancelled() }}

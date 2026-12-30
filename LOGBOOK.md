@@ -10,6 +10,20 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.60 · 2026-12-30 · enhance · AD-38
+
+**The whole Docker image is checked for known holes, and a bot tells of newer versions**
+
+- `npm run audit:image` builds the image and looks for holes that have a fix, in Alpine's packages and in Node: on every push and weekly. The first run found three in `busybox`, because the pinned base image lags behind Alpine. The build takes Alpine's fixes now.
+- Two holes are left that nobody has a fix for yet (`busybox`, OpenSSL). They are named in the output and don't block.
+- Dependabot opens pull requests every Monday, for versions at least a week old. It merges nothing.
+- Both had been declined in 1.0.39; `ci.md` says what changed.
+- **For every derived repo with Docker:** take the script and the `apk upgrade` line; the server that builds must reach `dl-cdn.alpinelinux.org`. The bot works only on GitHub.
+- Tests: 22 more; each of 10 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found; its 2 small remarks, about the script and a test, are done.
+
+---
+
 ## 1.0.59 · 2026-12-30 · enhance · AD-04
 
 **A change that makes the pages heavier than agreed is stopped by the CI**

@@ -16,17 +16,17 @@ function isRealDate(value) {
     return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-/** The accepted advisories. Throws on an entry without a GHSA id, a reason or a real review-by date. */
-function parseExceptions(text) {
+/** The accepted advisories. Throws on an entry without an id of the right form, a reason or a real review-by date. */
+function parseExceptions(text, file = "audit-exceptions.json", idForm = GHSA_ID) {
     const entries = JSON.parse(text);
-    if (!Array.isArray(entries)) throw new Error("audit-exceptions.json: expected a list");
+    if (!Array.isArray(entries)) throw new Error(`${file}: expected a list`);
     const seen = new Set();
     for (const entry of entries) {
         const { id, reason, reviewBy } = entry ?? {};
-        if (typeof id !== "string" || !GHSA_ID.test(id)) throw new Error(`audit-exceptions.json: not a GHSA id: ${id}`);
-        if (seen.has(id)) throw new Error(`audit-exceptions.json: ${id} is listed twice`);
-        if (typeof reason !== "string" || !reason.trim()) throw new Error(`audit-exceptions.json: ${id} has no reason`);
-        if (!isRealDate(reviewBy)) throw new Error(`audit-exceptions.json: ${id} needs a reviewBy date (YYYY-MM-DD)`);
+        if (typeof id !== "string" || !idForm.test(id)) throw new Error(`${file}: not a valid id: ${id}`);
+        if (seen.has(id)) throw new Error(`${file}: ${id} is listed twice`);
+        if (typeof reason !== "string" || !reason.trim()) throw new Error(`${file}: ${id} has no reason`);
+        if (!isRealDate(reviewBy)) throw new Error(`${file}: ${id} needs a reviewBy date (YYYY-MM-DD)`);
         seen.add(id);
     }
     return entries;
@@ -58,11 +58,11 @@ function parseReport(text) {
 }
 
 /** `today` is YYYY-MM-DD; an exception still counts on its review-by day. */
-function judge(advisories, exceptions, today) {
+function judge(advisories, exceptions, today, notBlocking = NOT_BLOCKING) {
     const reported = new Set(advisories.map(({ id }) => id));
     const accepted = new Set(exceptions.map(({ id }) => id));
     return {
-        blocking: advisories.filter(({ id, severity }) => !NOT_BLOCKING.includes(severity) && !accepted.has(id)),
+        blocking: advisories.filter(({ id, severity }) => !notBlocking.includes(severity) && !accepted.has(id)),
         overdue: exceptions.filter(({ id, reviewBy }) => reported.has(id) && reviewBy < today),
         unused: exceptions.filter(({ id }) => !reported.has(id)),
         accepted: exceptions.filter(({ id, reviewBy }) => reported.has(id) && reviewBy >= today),
@@ -110,7 +110,7 @@ function run({ audit, exceptions, today, log }) {
     return 1;
 }
 
-module.exports = { run };
+module.exports = { judge, parseExceptions, run };
 
 if (require.main === module) {
     process.exitCode = run({

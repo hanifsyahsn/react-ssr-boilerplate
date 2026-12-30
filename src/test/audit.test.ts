@@ -120,9 +120,9 @@ describe("dependency audit: accepted advisories (AD-38)", () => {
         ["no reason", [exception(HIGH, { reason: " " })], /has no reason/],
         ["no review-by date", [exception(HIGH, { reviewBy: undefined })], /needs a reviewBy date/],
         ["a date that doesn't exist", [exception(HIGH, { reviewBy: "2027-02-30" })], /needs a reviewBy date/],
-        ["an id that isn't a GHSA id", [exception("some-lib")], /not a GHSA id/],
+        ["an id that isn't a GHSA id", [exception("some-lib")], /not a valid id/],
         ["the same id twice", [exception(HIGH), exception(HIGH)], /listed twice/],
-        ["an empty entry", [null], /not a GHSA id/],
+        ["an empty entry", [null], /not a valid id/],
         ["something that isn't a list", {}, /expected a list/],
         ["broken JSON", "[", /could not run/],
     ])("refuses an exceptions file with %s", (_case, exceptions, message) => {

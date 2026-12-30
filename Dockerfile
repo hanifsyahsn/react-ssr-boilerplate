@@ -22,8 +22,11 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 # The server bundle leaves node_modules external, so the runtime still needs the production dependencies
+# Alpine's security fixes since the base image was made (`npm run audit:image`, AD-38). In this step because it runs again
+# for every version: package.json has changed.
 # npm and yarn are only for building: gone afterwards, a break-in finds no tool to install more with
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force \
+RUN apk upgrade --no-cache \
+    && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force \
     && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn* /opt/yarn-* /root/.npm
 COPY --from=builder /app/dist ./dist
 # Set by build.sh from package.json; marks the image only

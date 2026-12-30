@@ -17,7 +17,7 @@ paths:
 | `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
 | `new-repo` | `check:new-repo` | a new repo made from this one that would not install, pass its checks or build (`new-repo.md`; only here, a derived repo has no such job) |
-| `audit` (`audit.yml`) | `audit:prod`, `audit:node` | a known hole in a package or in the Node of the Docker image (`build.md`), also weekly |
+| `audit` (`audit.yml`) | `audit:prod`, `audit:node`, `audit:image` | a known hole in a package, in Node or in the rest of the Docker image (`build.md`), also weekly |
 
 **The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`, `development` and `production`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
 
@@ -27,4 +27,5 @@ paths:
 
 **When `secrets` fails:** a real secret in a public repo is known from the moment it was pushed. Revoke or change it first; removing it from the code changes nothing. A false alarm (test data) gets a comment on its own line, `gitleaks:allow` and what it is, so a repo made from this one has no false alarm either; one in an old commit goes into `.gitleaksignore` with its fingerprint from the output. Never ignore a whole file or folder.
 
-**Decided against, for now:** an image scan (its findings are mostly in Alpine and npm's own files, fixed by moving to the newest base image, which `audit:node` asks for when Node itself has a hole); CodeQL / Semgrep (one runs only on GitHub, both mostly repeat what Biome, the CSP and the reviews cover); running the browser tests on a schedule (every version in them is pinned, so nothing changes by itself); a bot for updates (they are taken by hand, `build.md`).
+**Decided against, for now:** CodeQL / Semgrep (one runs only on GitHub, both mostly repeat what Biome, the CSP and the reviews cover); running the browser tests on a schedule (every version in them is pinned, so nothing changes by itself).
+**Changed in 1.0.60:** the image scan and the update bot, both declined before. npm is no longer in the image, and it was most of the noise; the scan found three holes in Alpine that had a fix.
