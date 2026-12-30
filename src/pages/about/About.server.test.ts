@@ -11,6 +11,7 @@ describe("the About page from the server", () => {
         expect(res.status).toBe(200);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(res.text).toContain("<title>About · ");
+        expect(res.text).toContain('<meta name="description" content="SSR todo" />');
         expect(res.text).toContain("<p>SSR todo</p>");
         expect(preloadedState(res.text).data.pageData).toEqual({ about: { title: "SSR todo" } });
     });

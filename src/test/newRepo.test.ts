@@ -45,9 +45,11 @@ describe("a new repo", () => {
         expect(lock).toMatchObject(own);
         expect(lock.packages[""]).toMatchObject(own);
         expect(read("src/pageTitle.ts")).toContain('SITE_NAME = "Leave Planner"');
+        expect(read("src/pageTitle.ts")).toContain('SITE_DESCRIPTION = "Leave Planner, a web app"');
         expect(JSON.parse(read("public/manifest.webmanifest"))).toMatchObject({
             name: "Leave Planner",
             short_name: "Leave",
+            description: "Leave Planner, a web app",
         });
         expect(read("README.md")).toMatch(/^# Leave Planner\n/);
     });
@@ -154,6 +156,17 @@ describe("a call that is not right writes nothing", () => {
         ["an empty short name", ["some-app", "--title", "Some App", "--short-name", ""], "short name is empty"],
         ["a name npm refuses", ["Some App", "--title", "Some App"], "can't be a package name"],
         ["a title that would need escaping", ["some-app", "--title", 'A "B" <C>'], "leave < > &"],
+        [
+            "a description that would need escaping",
+            ["some-app", "--title", "Some App", "--description", 'For "us"'],
+            'leave " and',
+        ],
+        [
+            "a description too long for one line of code",
+            ["some-app", "--title", "Some App", "--description", "x".repeat(81)],
+            "80 characters at most",
+        ],
+        ["an empty description", ["some-app", "--title", "Some App", "--description", " "], "description is empty"],
         ["a name too long for a home screen", ["some-app", "--title", "Some Longer Name"], "give --short-name"],
         ["an option that doesn't exist", ["some-app", "--title", "Some App", "--tilte", "x"], "--tilte"],
         ["a folder inside this repo", [path.join(source, "some-app"), "--title", "Some App"], "inside this one"],

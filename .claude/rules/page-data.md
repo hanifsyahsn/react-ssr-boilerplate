@@ -17,6 +17,7 @@ The first HTML already holds the page's data; the browser loads it only on a pag
 const Note: PageComponent = () => {
     const { id = "" } = useParams();
     const { data, error, reload } = usePageData(`note:${id}`, (signal) => getNote(id, { signal }));
+    usePageHead({ title: data?.title }); // the tab and link previews (`page-shell.md`)
     ...
 };
 Note.fetchData = async ({ params, api, keep }) => {

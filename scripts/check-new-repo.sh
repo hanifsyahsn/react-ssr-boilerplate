@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 FOLDER=$(mktemp -d)
 trap 'rm -rf "$FOLDER"' EXIT
 
-node scripts/new-repo.js "$FOLDER/check-app" --title "Check App" --as-is
+node scripts/new-repo.js "$FOLDER/check-app" --title "Check App" --description "Who is away & when" --as-is
 cd "$FOLDER/check-app"
 npm ci --prefer-offline --no-audit --no-fund
 npm run check

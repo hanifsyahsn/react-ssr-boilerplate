@@ -2,6 +2,7 @@
     "id": "/",
     "name": "SSR Boilerplate",
     "short_name": "Boilerplate",
+    "description": "A React app rendered on the server.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",

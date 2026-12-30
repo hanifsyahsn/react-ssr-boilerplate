@@ -10,6 +10,20 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.55 · 2026-12-30 · feature
+
+**A page about one record is named after it, in the tab and where its address is shared**
+
+- `usePageHead({ title, description })`: the note of `/notes/7` can call its page "Minutes of Monday" instead of "Note". It is in the first HTML when the server had the data, else as soon as the browser has it.
+- Every page now has a description, and the tags a chat reads for a link preview. A page without its own shows one sentence about the app (`SITE_DESCRIPTION`; `npm run new-repo` fills it in from `--description`).
+- A page that needs a login still shows only the login page's name in a preview: whoever makes the preview isn't signed in, so nothing private gets out.
+- A page can answer with any status now (`context.status`, e.g. 410); before, everything but 404 went out as 200.
+- **For every derived repo:** `htmlDocument` needs a `description`, the manifest has one too.
+- Tests: 18 more; each of 12 rules was broken once to see its test fail. No existing test changed its meaning.
+- Review (AD-23, Neon medium): round 1 found one mistake, in a test only: it failed in a new repo whose description has a `&`. Fixed, with two small remarks.
+
+---
+
 ## 1.0.54 · 2026-12-30 · feature
 
 **Numbers for Grafana: how many requests, how fast, what fails**

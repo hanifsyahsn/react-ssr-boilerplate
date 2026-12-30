@@ -6,6 +6,7 @@ import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import webpack from "webpack";
+import { SITE_DESCRIPTION } from "../pageTitle";
 import { TEST_CLIENT_ASSETS, testApp } from "./testApp";
 
 // What the page's head and the manifest name must be there, or a browser asks the server for a page called /favicon.ico.
@@ -54,9 +55,11 @@ describe("icons and the web app manifest", () => {
         expect(pngSize("apple-touch-icon.png")).toBe("180x180");
     });
 
-    it("the installed app has the name of the page", async () => {
+    it("the installed app has the name and the description of the page", async () => {
         const { text } = await request(testApp()).get("/");
         expect(text).toContain(`<title>${manifest.name}</title>`);
+        expect(manifest.description).toBe(SITE_DESCRIPTION);
+        expect(text).toMatch(/<meta name="description" content="[^"]+" \/>/);
     });
 });
 

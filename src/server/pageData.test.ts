@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SITE_NAME } from "../pageTitle";
+import { SITE_DESCRIPTION, SITE_NAME } from "../pageTitle";
 import { TEST_USER } from "../test/render";
 import { VALID_ACCESS, preloadedState, testApp } from "../test/testApp";
 import { MAX_FAILURES_LOGGED_PER_MINUTE, logAsJson } from "./log";
@@ -135,6 +135,43 @@ describe("a page that loads its data on the server", () => {
         const res = await request(testApp()).get("/sessions").set("Cookie", VALID_ACCESS);
         expect(res.text).toContain("sessions page");
         expect(preloadedState(res.text).data.pageData.sessions.data).toHaveLength(3);
+    });
+});
+
+describe("a page named after its data", () => {
+    const head = (res: request.Response) => ({
+        title: /<title>(.*)<\/title>/.exec(res.text)?.[1],
+        description: /<meta name="description" content="(.*)" \/>/.exec(res.text)?.[1],
+        shared: [
+            /<meta property="og:title" content="(.*)" \/>/.exec(res.text)?.[1],
+            /<meta property="og:description" content="(.*)" \/>/.exec(res.text)?.[1],
+        ],
+    });
+    const both = (title: string, description: string) => ({ title, description, shared: [title, description] });
+
+    it("has them in the first HTML, for link previews and search engines too", async () => {
+        const res = await request(await appWith(answerNote)).get("/named/7");
+        expect(head(res)).toEqual(both(`Note 7 · ${SITE_NAME}`, "All about Note 7"));
+    });
+
+    it("has the route's when the data could not be had", async () => {
+        const app = await appWith((_req, res) => void res.status(500).json(problem(500, "internal_error")));
+        expect(head(await request(app).get("/named/7"))).toEqual(
+            both(`Named note · ${SITE_NAME}`, "A note with a name of its own.")
+        );
+    });
+
+    it("tells nothing of itself when the record doesn't exist", async () => {
+        const app = await appWith((_req, res) => void res.status(404).json(problem(404, "not_found")));
+        expect(head(await request(app).get("/named/9"))).toEqual(
+            both(`Page not found · ${SITE_NAME}`, SITE_DESCRIPTION)
+        );
+    });
+
+    it("leaves its name to no other visitor's page", async () => {
+        const app = await appWith(answerNote);
+        await request(app).get("/named/7");
+        expect(head(await request(app).get("/one-time"))).toEqual(both(SITE_NAME, SITE_DESCRIPTION));
     });
 });
 

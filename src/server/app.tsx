@@ -4,7 +4,7 @@ import type { Express, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import { createStore, sessionEnded, setAuthUnauthenticated, setAuthUser } from "../store";
 import { matchPage, pageAddress } from "../matchRoute";
-import { pageTitle } from "../pageTitle";
+import { pageDescription, pageTitle } from "../pageTitle";
 import { chunkOf, loadPage } from "../pages/lazyPage";
 import { createApiProxy } from "./apiProxy";
 import { createAuthRouter } from "./authRoutes";
@@ -325,9 +325,7 @@ export function createApp(config: AppConfig): Express {
             }
 
             const status = context.status || 200;
-            if (status === 404) {
-                res.status(status);
-            }
+            res.status(status);
 
             // AD-10: the HTML names this build's hashed files, so a browser must ask again
             // (revalidate) every time; signed-in pages already said no-store above.
@@ -338,7 +336,8 @@ export function createApp(config: AppConfig): Express {
                 htmlDocument({
                     appHtml,
                     state: store.getState(),
-                    title: pageTitle(matchedRoute, status),
+                    title: pageTitle(matchedRoute, status, context.head?.title),
+                    description: pageDescription(matchedRoute, status, context.head?.description),
                     liveReloadScript,
                     nonce,
                     assets: config.clientAssets,

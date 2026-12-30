@@ -12,7 +12,7 @@ npm run new-repo -- ../my-app --title "My App" [--short-name "My App"] [--descri
 
 Since 1.0.53 (before that a checklist done by hand). `scripts/new-repo.js` copies the tracked files of the current commit, gives them the app's name and version 0.0.1, drops the About demo page and the script itself, writes a new `LOGBOOK.md` and `README.md`, makes the notes for AI tools local (gitignored there), and stages it all on `development`. It commits nothing.
 
-**Ask the owner first:** folder and repo name, git remote (empty?), title in the browser tab, which backend (derived from the Go backend boilerplate?), served at a sub-path (AD-19), open sign-up or not, does it need push and are there iPhone users (AD-41), another language than English.
+**Ask the owner first:** folder and repo name, one sentence on what the app is for (`--description`: every page without one of its own shows it in link previews), git remote (empty?), title in the browser tab, which backend (derived from the Go backend boilerplate?), served at a sub-path (AD-19), open sign-up or not, does it need push and are there iPhone users (AD-41), another language than English.
 
 **What the script leaves:** it writes them as a list into the new repo, `.claude/rules/boilerplate-alignment.md` (icons, backend, language, push, CI on its own Git server, rules that still speak as the boilerplate). By hand as well: copy `.agent/rules/code-review.md` and an inherited `docs/review/review-backlog.md` (both local); list in `boilerplate-architecture.md` which conditional decisions apply. Never copy `derived-repos.md`.
 

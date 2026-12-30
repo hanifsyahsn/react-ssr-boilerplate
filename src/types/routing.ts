@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Params } from "react-router";
+import type { PageHead } from "../pageTitle";
 import type { ApiReader } from "../service/apiReader";
 import type { AppStore } from "../store";
 import type { User } from "./auth";
@@ -30,8 +31,12 @@ export type PageComponent = ComponentType<{ context?: RouteContext }> & {
 };
 
 export interface RouteContext {
+    /** Redirect there (302). */
     url?: string;
+    /** Status of the page's answer. Default: 200. */
     status?: number;
+    /** What the page said about itself (`usePageHead`). */
+    head?: PageHead;
 }
 
 export interface AppRoute {
@@ -39,6 +44,8 @@ export interface AppRoute {
     component: PageComponent;
     /** Name of the page in the browser's tab (`pageTitle`). Only the home page has none: it has the app's name alone. */
     title?: string;
+    /** One sentence for search results and link previews (`pageDescription`). Default: what the app is. */
+    description?: string;
     protected?: boolean;
     /**
      * The page's HTML is never stored (`Cache-Control: no-store`), e.g. a page reached by a link that carries a

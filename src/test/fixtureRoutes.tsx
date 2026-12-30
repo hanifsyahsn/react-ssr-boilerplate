@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from "react-router";
 import { usePageData } from "../hooks/usePageData";
+import { usePageHead } from "../hooks/usePageHead";
 import api from "../service/api";
 import type { ReadOptions } from "../service/apiReader";
 import { deserializeOne, toApiError } from "../service/jsonApi";
@@ -72,6 +73,32 @@ Note.fetchData = async ({ params, query, api, keep }) => {
     keep(`note:${id}`, await getNote(id, { api }));
 };
 
+/** Named after the note it shows. */
+const NamedNote: PageComponent = () => {
+    const { id = "" } = useParams();
+    const { data } = usePageData(`note:${id}`, (signal) => getNote(id, { signal }));
+    usePageHead({ title: data?.title, description: data && `All about ${data.title}` });
+    return (
+        <>
+            <h1>{data?.title ?? "Named note"}</h1>
+            <Link to="/named/8">Named 8</Link> <Link to="/named/404">Named 404</Link>
+        </>
+    );
+};
+NamedNote.fetchData = Note.fetchData;
+
+/** Knows its name at once, without any data. */
+const FixedName: PageComponent = () => {
+    usePageHead({ title: "Always the same" });
+    return <p>fixed name page</p>;
+};
+
+/** Answers with a status of its own. */
+const Gone: PageComponent = ({ context }: { context?: RouteContext }) => {
+    if (context) context.status = 410;
+    return <p>gone page</p>;
+};
+
 /** Keeps what its fetchData was told about the request. */
 const Asked: PageComponent = () => <p>asked page</p>;
 Asked.fetchData = async ({ params, query, user, keep }) => keep("asked", { params, tab: query.get("tab"), user });
@@ -91,7 +118,12 @@ AtOnce.fetchData = async ({ api, keep }) => {
 };
 
 /** The home page of these routes, with data. */
-const Start: PageComponent = () => <p>start page</p>;
+const Start: PageComponent = () => (
+    <>
+        <p>start page</p>
+        <Link to="/fixed-name">Fixed name</Link>
+    </>
+);
 Start.fetchData = async ({ query, keep }) => keep("tab", query.get("tab"));
 
 const Sessions: PageComponent = () => <p>sessions page</p>;
@@ -110,6 +142,9 @@ export const routes: AppRoute[] = [
     { path: "/at-once", component: AtOnce },
     { path: "/notes", title: "Notes", component: Note },
     { path: "/notes/:id", title: "Note", component: Note },
+    { path: "/named/:id", title: "Named note", description: "A note with a name of its own.", component: NamedNote },
+    { path: "/fixed-name", component: FixedName },
+    { path: "/gone", component: Gone },
     { path: "/asked/:name", component: Asked },
     { path: "/two-answers/:id", component: TwoAnswers },
     { path: "/sessions", component: Sessions, protected: true },

@@ -1,8 +1,8 @@
 import { type MouseEvent, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { NavigationType, useLocation, useNavigationType } from "react-router";
-import { matchRoute, pageAddress } from "../../matchRoute";
-import { pageTitle } from "../../pageTitle";
+import { showPageHead } from "../../hooks/usePageHead";
+import { pageAddress } from "../../matchRoute";
 import { type AppDispatch, type RootState, pageLeft } from "../../store";
 
 /** Id of the `<main>` around every page. */
@@ -44,7 +44,7 @@ export function PageChange() {
         shown.current = { address, pathname, isMissing };
         if (before.address !== address) dispatch(pageLeft());
         if (before.pathname === pathname && before.isMissing === isMissing) return;
-        document.title = pageTitle(matchRoute(pathname), isMissing ? 404 : 200);
+        showPageHead(pathname, isMissing ? 404 : 200); // after the page's own `usePageHead`, which it takes along
         // Back and forward: the browser puts the page back where it was.
         if (navigationType !== NavigationType.Pop && !hash) window.scrollTo(0, 0);
         const main = document.getElementById(MAIN_ID);

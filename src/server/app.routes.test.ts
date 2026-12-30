@@ -35,6 +35,12 @@ describe("SSR page contract", () => {
         expect(res.headers.location).toBe("/new-home");
     });
 
+    it("answers with the status a page sets during render, whichever it is", async () => {
+        const res = await request(testApp()).get("/gone");
+        expect(res.status).toBe(410);
+        expect(res.text).toContain("gone page");
+    });
+
     it("answers a page that throws while rendering with the 500 error page: fixed text, uncached, never the error (AD-28)", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         const res = await request(testApp()).get("/crash");

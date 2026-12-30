@@ -15,11 +15,13 @@ const USAGE =
 const FIRST_VERSION = "0.0.1";
 /** A home screen cuts longer names. */
 const SHORT_NAME_LENGTH = 12;
+/** So its line in `src/pageTitle.ts` stays the way the formatter writes it. */
+const DESCRIPTION_LENGTH = 80;
 
 const git = (folder, ...args) => execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
 
 /** What is wrong with the call, in words, or nothing. */
-function problemWith({ source, target, title, shortName }) {
+function problemWith({ source, target, title, shortName, description }) {
     const name = path.basename(target);
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(name))
         return `"${name}" can't be a package name: small letters, digits, "-", "_" and "." only`;
@@ -27,6 +29,10 @@ function problemWith({ source, target, title, shortName }) {
     // These need escaping in one of the places the name goes to; one rule for all is easier to remember.
     for (const text of [title, shortName])
         if (/[<>&"'`\\$]|\p{Cc}/u.test(text)) return `leave < > & " ' \` \\ $ out of the name "${text}"`;
+    if (!description.trim()) return "the description is empty";
+    if (/["\\]|\p{Cc}/u.test(description)) return 'leave " and \\ out of the description';
+    if (description.length > DESCRIPTION_LENGTH)
+        return `the description is too long: one sentence, ${DESCRIPTION_LENGTH} characters at most`;
     if (shortName.length > SHORT_NAME_LENGTH)
         return `"${shortName}" is too long for a home screen: give --short-name, ${SHORT_NAME_LENGTH} characters at most`;
     const fromSource = path.relative(source, target);
@@ -89,11 +95,17 @@ function rename({ edit, json }, { name, title, shortName, description }) {
         own(lock);
         own(lock.packages[""]);
     });
-    edit("src/pageTitle.ts", ['SITE_NAME = "SSR Boilerplate"', `SITE_NAME = "${title}"`]);
+    const siteDescription = '"A React app rendered on the server."';
+    edit(
+        "src/pageTitle.ts",
+        ['SITE_NAME = "SSR Boilerplate"', `SITE_NAME = "${title}"`],
+        [siteDescription, `"${description}"`]
+    );
     edit(
         "public/manifest.webmanifest",
         ['"name": "SSR Boilerplate"', `"name": "${title}"`],
-        ['"short_name": "Boilerplate"', `"short_name": "${shortName}"`]
+        ['"short_name": "Boilerplate"', `"short_name": "${shortName}"`],
+        [siteDescription, `"${description}"`]
     );
 }
 
@@ -244,7 +256,7 @@ function firstStage(source, target) {
 }
 
 /** Creates the repo in `target` from the tracked files of `source`, as they are on disk now. */
-function createRepo({ source, target, title, shortName = title, description = `${title}, a web app` }) {
+function createRepo({ source, target, title, shortName, description }) {
     const { version } = JSON.parse(fs.readFileSync(path.join(source, "package.json"), "utf8"));
     const from = `boilerplate ${version} (${git(source, "rev-parse", "--short", "HEAD").trim()})`;
     const app = { source, target, name: path.basename(target), title, shortName, description, from };
@@ -277,7 +289,8 @@ function run({ args, source, cwd, log }) {
         });
         if (positionals.length !== 1 || values.title === undefined)
             throw new Error("the folder or the title is missing");
-        const { title, description, "short-name": shortName = title, "as-is": asIs } = values;
+        const { title, "short-name": shortName = title, "as-is": asIs } = values;
+        const { description = `${title}, a web app` } = values;
         options = { source, target: path.resolve(cwd, positionals[0]), title, shortName, description };
         const problem = problemWith(options);
         if (problem) throw new Error(problem);

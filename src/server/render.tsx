@@ -6,13 +6,14 @@ import App from "../pages/App";
 import { DEFAULT_RUNTIME_CONFIG, RuntimeConfigProvider, type RuntimeConfig } from "../config/runtimeConfig";
 import { Loading } from "../components/loading";
 import { LiftLoader } from "../components/loading/LiftLoader";
+import { PageHeadContext } from "../hooks/usePageHead";
 import type { AppStore } from "../store";
 import type { RouteContext } from "../types/routing";
 import type { ClientAssets } from "./clientAssets";
 import { CLIENT_ERROR_SCRIPT } from "./clientErrors";
 import { BUNDLE_RETRY_SCRIPT, BUNDLE_SCRIPT_CLASS, EARLY_INPUT_SCRIPT, LOADER_CSS, LOADER_HTML } from "./boot";
 
-/** Server-side tree. Must stay structurally identical to src/client/index.tsx. */
+/** Server-side tree. Must render the same HTML as src/client/index.tsx (a context provider adds none). */
 export function renderAppHtml(
     url: string,
     store: AppStore,
@@ -24,7 +25,9 @@ export function renderAppHtml(
             <StaticRouter location={url}>
                 <Provider store={store}>
                     <Loading>
-                        <App context={context} />
+                        <PageHeadContext value={context}>
+                            <App context={context} />
+                        </PageHeadContext>
                     </Loading>
                     <LiftLoader />
                 </Provider>
@@ -38,14 +41,16 @@ export function serializeState(state: unknown): string {
     return serialize(state).replace(/</g, "\\u003c");
 }
 
-/** Text for between two tags, e.g. a title that holds something a user wrote. */
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/** Text for between two tags or in a "quoted" attribute, e.g. a title that holds something a user wrote. */
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 interface HtmlDocumentOptions {
     appHtml: string;
     state: unknown;
     /** `pageTitle()` of the page. */
     title: string;
+    /** `pageDescription()` of the page. */
+    description: string;
     /** Code of the live reload script, "" when it is off. */
     liveReloadScript: string;
     /** AD-40: this response's nonce, on every <script> and <style>. Never add an `on…=` or `style=` attribute: a nonce doesn't cover them. */
@@ -62,6 +67,7 @@ export function htmlDocument({
     appHtml,
     state,
     title,
+    description,
     liveReloadScript,
     nonce,
     assets,
@@ -81,6 +87,11 @@ export function htmlDocument({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
 
         <title>${escapeHtml(title)}</title>
+        <meta name="description" content="${escapeHtml(description)}" />
+        <!-- What a chat shows of a shared address. -->
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="${escapeHtml(title)}" />
+        <meta property="og:description" content="${escapeHtml(description)}" />
 
         <!-- From public/. The .ico is for browsers that don't take the SVG (older Safari). -->
         <link rel="icon" href="/favicon.ico" sizes="32x32" />

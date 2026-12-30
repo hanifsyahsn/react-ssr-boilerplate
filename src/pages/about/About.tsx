@@ -1,5 +1,6 @@
 import { DEFAULT_ERROR_MESSAGE } from "../../service/jsonApi";
 import { usePageData } from "../../hooks/usePageData";
+import { usePageHead } from "../../hooks/usePageHead";
 import type { PageComponent } from "../../types/routing";
 
 /** Public demo data for the About page (no backend needed). Not through /api: that path belongs to the backend. */
@@ -15,6 +16,7 @@ async function loadAbout(signal: AbortSignal): Promise<{ title: string }> {
 
 const About: PageComponent = () => {
     const { data, error } = usePageData(KEY, loadAbout);
+    usePageHead({ description: data?.title });
     return (
         <div>
             <h1>About Page</h1>
