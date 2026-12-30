@@ -87,7 +87,11 @@ describe("npm run dev", { timeout: 45_000 }, () => {
         await vi.waitFor(() => expect(builds[name]).toBeGreaterThan(before), WAIT);
         await quiet();
     }
-    const started = (count: number) => vi.waitFor(() => expect(servers).toHaveLength(count), WAIT);
+    /** With a moment more: webpack starts to watch only after it has said that the build is ready. */
+    async function started(count: number) {
+        await vi.waitFor(() => expect(servers).toHaveLength(count), WAIT);
+        await quiet();
+    }
     const said = (text: string) => vi.waitFor(() => expect(lines.join("\n")).toContain(text), WAIT);
 
     function run() {

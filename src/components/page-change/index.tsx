@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { NavigationType, useLocation, useNavigationType } from "react-router";
+import { focusInReach } from "../../hooks/useInertBehind";
 import { showPageHead } from "../../hooks/usePageHead";
 import { pageAddress } from "../../matchRoute";
 import { type AppDispatch, type RootState, pageLeft } from "../../store";
@@ -54,7 +55,7 @@ export function PageChange() {
         if (focused !== main && main.contains(focused)) return;
         const heading = main.querySelector("h1");
         if (heading) heading.tabIndex = -1; // can take the focus, but the Tab key doesn't stop there
-        (heading ?? main).focus({ preventScroll: true });
+        focusInReach(heading ?? main);
     }, [address, pathname, isMissing, hash, navigationType, dispatch]);
 
     return null;

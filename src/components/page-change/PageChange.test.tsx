@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../pages/App";
+import { useLoading } from "../loading";
 import { SITE_NAME } from "../../pageTitle";
 import { loadAllPages } from "../../test/pages";
 import { renderWithProviders } from "../../test/render";
@@ -15,6 +16,12 @@ beforeEach(() => {
     vi.mocked(window.scrollTo).mockClear();
     document.title = "title from the server";
 });
+
+let setLoading: (loading: boolean) => void = () => {};
+function LoadingSwitch() {
+    setLoading = useLoading()?.setLoading ?? setLoading;
+    return null;
+}
 
 /** The browser's own back button. */
 function Back() {
@@ -77,6 +84,22 @@ describe("going to another page inside the app", () => {
         screen.getByRole("main").focus();
         act(() => screen.getByRole("link", { name: "Login" }).click());
         expect(await screen.findByRole("heading", { level: 1, name: "Login" })).toHaveFocus();
+    });
+
+    it("puts the focus on the heading also when the page changed under the loading overlay", async () => {
+        renderWithProviders(
+            <>
+                <App />
+                <LoadingSwitch />
+            </>
+        );
+        const link = screen.getByRole("link", { name: "Login" });
+        act(() => setLoading(true));
+        act(() => link.click());
+        const heading = await screen.findByRole("heading", { level: 1, name: "Login" });
+        expect(heading).not.toHaveFocus();
+        act(() => setLoading(false));
+        expect(heading).toHaveFocus();
     });
 
     it("says so when the page doesn't exist", async () => {

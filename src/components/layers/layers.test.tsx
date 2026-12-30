@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmDialog, Dialog, Menu } from ".";
@@ -98,6 +98,27 @@ function PageWithDialogOverMenu() {
                 <button type="button" onClick={chosen}>
                     In the dialog
                 </button>
+            </Dialog>
+        </>
+    );
+}
+
+/** After the dialog closes, something of the page wants the focus as early as it can. */
+let reachable: boolean | undefined;
+function TakesFocus() {
+    const field = useRef<HTMLInputElement>(null);
+    useLayoutEffect(() => {
+        reachable = field.current?.closest("[inert]") === null;
+    }, []);
+    return <input ref={field} aria-label="Search" />;
+}
+function PageThatTakesFocusBack() {
+    const [open, setOpen] = useState(true);
+    return (
+        <>
+            <div>{!open && <TakesFocus />}</div>
+            <Dialog open={open} onClose={() => setOpen(false)} title="Title">
+                Text
             </Dialog>
         </>
     );
@@ -406,6 +427,53 @@ describe("stacked layers (AD-34)", () => {
         fireEvent.mouseDown(button("In the dialog"));
         fireEvent.click(button("In the dialog"), { detail: 1 });
         expect(chosen).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("what is behind a dialog (AD-34)", () => {
+    const behind = () => screen.getByText("First page");
+    const outOfReach = (el: Element) => el.closest("[inert]") !== null;
+
+    it("is out of reach while the dialog is open, the dialog itself never is", async () => {
+        const { user } = setup();
+        expect(outOfReach(behind())).toBe(false);
+        await user.click(button("Open dialog"));
+        expect(outOfReach(behind())).toBe(true);
+        expect(outOfReach(button("Open dialog"))).toBe(true);
+        expect(outOfReach(dialog() as Element)).toBe(false);
+        expect(outOfReach(backdrop())).toBe(false); // or a tap beside the dialog would do nothing
+        await user.keyboard("{Escape}");
+        expect(document.querySelector("[inert]")).toBeNull();
+    });
+
+    it("comes back only with the last dialog; the one below a confirm is out of reach too, until it is on top again", async () => {
+        const { user } = setup();
+        await user.click(button("Open dialog"));
+        await user.click(button("Delete"));
+        expect(outOfReach(dialog() as Element)).toBe(true);
+        expect(outOfReach(dialog("Delete it?") as Element)).toBe(false);
+        await user.keyboard("{Escape}");
+        expect(outOfReach(dialog() as Element)).toBe(false);
+        expect(outOfReach(behind())).toBe(true);
+        await user.keyboard("{Escape}");
+        expect(outOfReach(behind())).toBe(false);
+    });
+
+    it("stays out of reach afterwards when the page itself had wanted that", async () => {
+        const own = document.body.appendChild(document.createElement("div"));
+        own.setAttribute("inert", "");
+        const { user } = setup();
+        await user.click(button("Open dialog"));
+        await user.keyboard("{Escape}");
+        expect(own).toHaveAttribute("inert");
+        own.remove();
+    });
+
+    it("is in reach again before the page that a link in the dialog opened takes the focus", async () => {
+        const router = createMemoryRouter([{ path: "/", element: <PageThatTakesFocusBack /> }]);
+        render(<RouterProvider router={router} />);
+        await userEvent.keyboard("{Escape}");
+        expect(reachable).toBe(true);
     });
 });
 

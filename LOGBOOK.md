@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.58 · 2026-12-30 · enhance · AD-34
+
+**Behind an open dialog or the loading overlay nothing can be used any more, by keyboard and screen reader either**
+
+- The overlay used to stop the mouse only: Tab and Enter still reached the page under it.
+- After a request the focus is back where it was. It used to get lost whenever the button that sent the form was off meanwhile.
+- "Reduce motion" on the device: the word "Loading…" instead of the turning circles.
+- **For every derived repo:** code that moves the focus by itself calls `focusInReach(element)`: under a dialog or the overlay `focus()` does nothing, without an error (`layers.md`).
+- **Fixed in the check of the image** (1.0.57): it refused a container with every lock in place on a computer with an older Docker set-up (cgroup v1), and its try to run a program from `/tmp` could never succeed, so it proved nothing. The image itself was right.
+- A test of `npm run dev` failed once on a busy computer: it saved a file before webpack could be watching. It waits a moment now.
+- Tests: 17 more, and 6 in each real browser; each of 18 rules was broken once to see its test fail, and seven containers with one lock missing were refused.
+- Review (AD-23, Neon medium): round 1: four findings on where the focus goes, solved by one list of layers; round 2: one more of the same kind, fixed; round 3: nothing found.
+
+---
+
 ## 1.0.57 · 2026-12-30 · enhance · AD-18
 
 **Whoever breaks into the app finds a container where nothing can be written, installed or gained**

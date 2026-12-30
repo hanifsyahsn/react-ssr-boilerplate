@@ -11,6 +11,7 @@ import {
 import type { AppDispatch, AuthFailure, RootState } from "../../store";
 import { useLoading } from "../../components/loading";
 import { PasswordInput } from "../../components/password-input";
+import { focusInReach } from "../../hooks/useInertBehind";
 import { useRuntimeConfig } from "../../config/runtimeConfig";
 import { afterLoginPath } from "../../service/loginNext";
 import { INFO_NOTICES, WRONG_CODE } from "../../service/session";
@@ -53,7 +54,7 @@ function LoginPage() {
     const [verifyBlockedUntil, setVerifyBlockedUntil] = useState(0);
     const [resendBlockedUntil, setResendBlockedUntil] = useState(0);
     const codeRef = useRef<HTMLInputElement>(null);
-    // One auth request at a time: the loading overlay stops clicks but not a second Enter or Space, and a
+    // One auth request at a time: the loading overlay comes only with the next render, and a
     // second request would burn a code try, hit the resend wait, or start a newer login (AD-26 review R1).
     // The ref catches a repeat before React re-renders; `submitting` turns the buttons off.
     const busy = useRef(false);
@@ -78,7 +79,7 @@ function LoginPage() {
     }, [challenge]);
 
     useEffect(() => {
-        if (challenge?.token) codeRef.current?.focus();
+        if (challenge?.token) focusInReach(codeRef.current);
     }, [challenge?.token]);
 
     // The code stops working at `expires_at`: back to the password step, saying why.
@@ -144,7 +145,7 @@ function LoginPage() {
         setNow(Date.now()); // count the wait from now, not from the last 1 s tick
         if (result.payload?.code === WRONG_CODE) {
             setCode("");
-            codeRef.current?.focus();
+            focusInReach(codeRef.current);
         }
     };
 

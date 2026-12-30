@@ -115,6 +115,23 @@ test("dialog: a tap beside it only closes it, the focus goes back and the page s
     await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
 });
 
+test("dialog: nothing behind it takes the focus or is read out, and it is all back afterwards", async ({ page }) => {
+    const behind = () =>
+        page.evaluate(() => {
+            const pressed = [...document.querySelectorAll("button")].find((el) =>
+                el.textContent?.startsWith("Pressed")
+            );
+            pressed?.focus();
+            return document.activeElement === pressed;
+        });
+    await button(page, "Open dialog").click();
+    expect(await behind()).toBe(false);
+    await expect(dialog(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(button(page, "Open dialog")).toBeFocused();
+    expect(await behind()).toBe(true);
+});
+
 test("a confirm over a dialog: Esc closes one at a time, and the page scrolls only after the last", async ({
     page,
 }) => {

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { useDismissLayer } from "../../hooks/useDismissLayer";
+import { focusInReach, useInertBehind } from "../../hooks/useInertBehind";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import "./styles.css";
 
@@ -41,7 +42,7 @@ export interface DialogProps {
 
 /**
  * A dialog over the page (AD-34). The focus moves into it (to an `autoFocus` element, else to the dialog itself), Tab
- * stays inside, and the page behind doesn't scroll. Render it outside elements with `transform` or `filter`: they would
+ * stays inside, and the page behind is out of reach and doesn't scroll. Render it outside elements with `transform` or `filter`: they would
  * become its frame instead of the screen.
  */
 export function Dialog({ open, ...props }: DialogProps) {
@@ -51,10 +52,12 @@ export function Dialog({ open, ...props }: DialogProps) {
 
 function OpenDialog({ onClose, title, children, footer, returnFocusRef }: Omit<DialogProps, "open">) {
     const titleId = useId();
+    const frame = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLDivElement>(null);
 
     useDismissLayer({ open: true, close: onClose });
     useScrollLock(true);
+    useInertBehind(frame);
 
     // The opener as it was when the dialog appeared. During render, because an `autoFocus` child takes the focus before effects run.
     const opener = useRef<Element | null | undefined>(undefined);
@@ -62,12 +65,12 @@ function OpenDialog({ onClose, title, children, footer, returnFocusRef }: Omit<D
 
     useEffect(() => {
         const element = panel.current;
-        if (element && !element.contains(document.activeElement)) element.focus({ preventScroll: true });
+        if (element && !element.contains(document.activeElement)) focusInReach(element);
         return () => {
             // Only when the focus went down with the dialog: a page that was opened from it keeps its own.
             if (document.activeElement !== document.body && !element?.contains(document.activeElement)) return;
             const target = returnFocusRef?.current ?? opener.current;
-            if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true });
+            if (target instanceof HTMLElement && target.isConnected) focusInReach(target);
         };
     }, [returnFocusRef]);
 
@@ -84,7 +87,7 @@ function OpenDialog({ onClose, title, children, footer, returnFocusRef }: Omit<D
     };
 
     return (
-        <div className="dialog-frame">
+        <div ref={frame} className="dialog-frame">
             <LayerBackdrop onClose={onClose} />
             <div
                 ref={panel}

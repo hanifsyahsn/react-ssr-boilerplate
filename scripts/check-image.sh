@@ -62,12 +62,14 @@ ok "runs as user 10001, which can't change the app's files"
 
 for folder in /tmp /dev/shm /home; do
     # /dev/shm is memory of its own that Docker always adds; nothing in it may run
-    if docker exec "$NAME" sh -c "cp /bin/busybox $folder/x && $folder/x true; tried=\$?; rm -f $folder/x; exit \$tried" 2>/dev/null; then fail "a program can be put into $folder and run"; fi
+    # The copy keeps its name: busybox goes by it, and under another one it would never run anywhere
+    if docker exec "$NAME" sh -c "cp /bin/busybox $folder/ && $folder/busybox true; tried=\$?; rm -f $folder/busybox; exit \$tried" 2>/dev/null; then fail "a program can be put into $folder and run"; fi
 done
 docker exec "$NAME" grep -qE '^[^ ]+ / [^ ]+ ro[, ]' /proc/mounts || fail "the container's files are not read-only"
 RIGHTS=$(docker exec "$NAME" grep -E '^(CapPrm|CapEff|CapBnd|NoNewPrivs):' /proc/1/status | tr -d '\t' | xargs)
 [ "$RIGHTS" = "CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:0000000000000000 NoNewPrivs:1" ] || fail "the app has rights it doesn't need: $RIGHTS"
-[ "$(docker exec "$NAME" cat /sys/fs/cgroup/pids.max)" = 200 ] || fail "nothing limits how many processes it can start"
+# Where the kernel keeps it depends on the machine: cgroup v2, or v1
+[ "$(docker exec "$NAME" sh -c 'cat /sys/fs/cgroup/pids.max 2>/dev/null || cat /sys/fs/cgroup/pids/pids.max')" = 200 ] || fail "nothing limits how many processes it can start"
 FOUND=$(docker exec "$NAME" sh -c 'for tool in npm npx yarn corepack; do command -v $tool; done; ls -d /usr/local/lib/node_modules/* /opt/yarn* 2>/dev/null' || true)
 [ -z "$FOUND" ] || fail "tools to install packages in the image: $FOUND"
 ok "nothing can be written or installed in it, and it has no rights beyond its own"
@@ -82,8 +84,8 @@ TOOLS=$(docker exec "$NAME" sh -c 'cd /app/node_modules && ls -d webpack typescr
 [ -z "$TOOLS" ] || fail "build tools in the image: $TOOLS"
 ok "only the packages the app runs on: $(docker exec "$NAME" sh -c "du -sh /app/node_modules" | cut -f1)"
 
-docker port "$NAME" | grep -q . || fail "no port is published"
-if docker port "$NAME" | grep -vq -- '-> 127\.0\.0\.1:'; then fail "the port is open to other machines: $(docker port "$NAME")"; fi
+[ -n "$(docker port "$NAME")" ] || fail "no port is published"
+if grep -vq -- '-> 127\.0\.0\.1:' <<<"$(docker port "$NAME")"; then fail "the port is open to other machines: $(docker port "$NAME")"; fi
 ok "the port is published on 127.0.0.1 only"
 
 SITE="http://127.0.0.1:$PORT"

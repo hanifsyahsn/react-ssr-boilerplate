@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { useLocation } from "react-router";
+import { focusInReach } from "./useInertBehind";
 
 /** How long to wait for the click of a tap before it counts as one that gets none. */
 const NO_CLICK_MS = 500;
@@ -46,7 +47,7 @@ export function useDismissLayer({ open, close, returnFocusRef, insideRef }: Dism
             if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || !onTop()) return;
             event.preventDefault(); // one Esc, one layer: the next one on top must not take it too
             latest.current.close();
-            returnFocusRef?.current?.focus({ preventScroll: true });
+            focusInReach(returnFocusRef?.current);
         };
 
         const isOutside = (event: Event) => event.target instanceof Node && !insideRef?.current?.contains(event.target);
