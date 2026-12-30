@@ -1,9 +1,10 @@
+import { useEffect } from "react";
 import { hydrateRoot } from "react-dom/client";
 import App from "../pages/App";
 import { RuntimeConfigProvider, browserRuntimeConfig } from "../config/runtimeConfig";
 import { BrowserRouter } from "react-router";
-import { Provider } from "react-redux";
-import { checkSessionThunk, createStore, type PreloadedRootState } from "../store/index";
+import { Provider, useStore } from "react-redux";
+import { type AppStore, checkSessionThunk, createStore, type PreloadedRootState } from "../store/index";
 import { setStore } from "../store/storeRef";
 import { AuthEnums } from "../enums/auth";
 import { Loading } from "../components/loading";
@@ -27,15 +28,22 @@ declare global {
 // browsers show as empty.
 if (typeof __webpack_nonce__ === "string") __webpack_nonce__ = document.currentScript?.nonce;
 
+/**
+ * The server saw a session cookie but couldn't tell whether the session is alive: the browser holds the refresh cookie,
+ * so it finishes the check (refresh + me). In an effect, once React has taken over the page: the answer can be there at
+ * once (offline), and a page that no longer fits the server's HTML is thrown away and drawn anew.
+ */
+function CheckSession() {
+    const store = useStore() as AppStore;
+    useEffect(() => {
+        if (store.getState().data.auth.status === AuthEnums.CHECKING) store.dispatch(checkSessionThunk());
+    }, [store]);
+    return null;
+}
+
 function start(): void {
     const store = createStore(window.__PRELOADED_STATE__);
     setStore(store);
-
-    // The server saw a session cookie but the access token had expired: the
-    // browser holds the refresh cookie, so it finishes the check (refresh + me).
-    if (store.getState().data.auth.status === AuthEnums.CHECKING) {
-        store.dispatch(checkSessionThunk());
-    }
 
     // hydrateRoot attaches React's listeners right away: from here on React handles taps
     // itself, so the HTML shell's early-tap script stops remembering them (AD-11).
@@ -50,6 +58,7 @@ function start(): void {
                     <Loading>
                         <App />
                     </Loading>
+                    <CheckSession />
                     <LiftLoader />
                 </Provider>
             </BrowserRouter>

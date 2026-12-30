@@ -19,7 +19,7 @@ import {
     setAuthUser,
 } from "./index";
 import { AuthEnums } from "../enums/auth";
-import { TEST_USER, makeStore, authenticated, checking } from "../test/render";
+import { TEST_USER, makeStore, authenticated, checkFailed, checking } from "../test/render";
 
 /** What authApi throws when the backend answers with an error (AD-16). */
 function backendError(detail: string, code: string, retryAfterSeconds?: number): JsonApiError {
@@ -137,15 +137,26 @@ describe("loginThunk", () => {
         expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
-    it("rejects with the API error message and marks the session UNAUTHENTICATED when login fails", async () => {
+    it.each([
+        ["a guest", { auth: { user: null, status: AuthEnums.UNAUTHENTICATED } }],
+        ["a user who is still signed in here", authenticated],
+        ["a visitor whose session nobody could check", checkFailed],
+    ])("rejects with the API's message when login fails, and %s stays that", async (_case, state) => {
         vi.spyOn(authApi, "login").mockRejectedValue(new Error("The email or password is incorrect."));
-        const store = makeStore(authenticated);
+        const store = makeStore(state);
 
         const result = await store.dispatch(loginThunk({ email: "x", password: "y" }));
 
         expect(loginThunk.rejected.match(result)).toBe(true);
         expect(result.payload).toBe("The email or password is incorrect.");
-        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(store.getState().data.auth).toEqual(state.auth);
+    });
+
+    it("a guest's old notice is gone after a failed login too", async () => {
+        vi.spyOn(authApi, "login").mockRejectedValue(new Error("The email or password is incorrect."));
+        const store = makeStore({ authNotice: "Your account is no longer active." });
+        await store.dispatch(loginThunk({ email: "x", password: "y" }));
+        expect(store.getState().data.authNotice).toBeNull();
     });
 
     it("falls back to 'Login failed' when the failure is not an Error", async () => {
@@ -166,14 +177,15 @@ describe("logoutThunk", () => {
         expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
     });
 
-    it("still logs the user out locally when the logout API fails", async () => {
+    it("leaves the user signed in when the logout API fails: their cookies are still there", async () => {
         vi.spyOn(authApi, "logout").mockRejectedValue(new Error("network down"));
         const store = makeStore(authenticated);
 
         const result = await store.dispatch(logoutThunk());
 
-        expect(logoutThunk.fulfilled.match(result)).toBe(true);
-        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(logoutThunk.rejected.match(result)).toBe(true);
+        expect(result.payload).toBe("network down");
+        expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 });
 
@@ -197,7 +209,20 @@ describe("checkSessionThunk (server rendered CHECKING)", () => {
         expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
-    it("leaves the user logged out when the check fails", async () => {
+    it("an answer that comes after somebody else signed in meanwhile changes nothing", async () => {
+        const other = { ...TEST_USER, id: "2", name: "Somebody Else" };
+        const store = makeStore(checking);
+        vi.spyOn(authApi, "fetchMe").mockImplementation(async () => {
+            store.dispatch(setAuthUser({ user: other }));
+            return TEST_USER;
+        });
+
+        await store.dispatch(checkSessionThunk());
+
+        expect(store.getState().data.auth.user).toEqual(other);
+    });
+
+    it("says neither signed in nor signed out when the check gets no clear answer", async () => {
         vi.spyOn(authApi, "fetchMe").mockRejectedValue(new Error("Failed to load current user"));
         const store = makeStore(checking);
 
@@ -205,7 +230,19 @@ describe("checkSessionThunk (server rendered CHECKING)", () => {
 
         expect(checkSessionThunk.rejected.match(result)).toBe(true);
         expect(result.payload).toBe("Failed to load current user");
-        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.UNAUTHENTICATED });
+        expect(store.getState().data.auth).toEqual({ user: null, status: AuthEnums.CHECK_FAILED });
+    });
+
+    it("a check that fails after the user signed in meanwhile changes nothing", async () => {
+        const store = makeStore(checking);
+        vi.spyOn(authApi, "fetchMe").mockImplementation(async () => {
+            store.dispatch(setAuthUser({ user: TEST_USER }));
+            throw new Error("network down");
+        });
+
+        await store.dispatch(checkSessionThunk());
+
+        expect(store.getState().data.auth).toEqual({ user: TEST_USER, status: AuthEnums.AUTHENTICATED });
     });
 
     it("keeps the notice when the API client already ended the session during the check", async () => {

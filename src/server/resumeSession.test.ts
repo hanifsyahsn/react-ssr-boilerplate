@@ -382,6 +382,17 @@ describe("GET /api/auth/resume against the real backend contract (MOCK_AUTH off)
         expect(res.headers.location).toBe("/notes");
     });
 
+    it("follows no redirect of the refresh, which would take the refresh cookie elsewhere, and returns to the page", async () => {
+        const asked: string[] = [];
+        const app = await appWithBackend((req, res) => {
+            asked.push(req.path);
+            res.redirect(307, "/elsewhere");
+        });
+        const res = await request(app).get("/api/auth/resume?next=%2Fnotes").set("Cookie", SESSION_COOKIES);
+        expect(asked).toEqual(["/api/auth/refresh"]);
+        expect(res.headers.location).toBe("/notes");
+    });
+
     it("returns to the page with the marker cookie when the backend times out", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         let release: (() => void) | undefined;

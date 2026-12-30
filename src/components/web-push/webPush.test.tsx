@@ -17,7 +17,7 @@ import {
     server,
     setupMswServer,
 } from "../../test/mswServer";
-import { TEST_USER, authenticated, checking, makeStore, renderWithProviders } from "../../test/render";
+import { TEST_USER, authenticated, checkFailed, checking, makeStore, renderWithProviders } from "../../test/render";
 import { MOCK_PUSH_PUBLIC_KEY as KEY } from "../../server/mockAuth";
 import type { DataState } from "../../store";
 
@@ -352,13 +352,21 @@ describe("web push: nobody signed in means no notifications", () => {
         return { ...page, push: opened.push };
     }
 
-    it("a logout drops the subscription and clears the notifications on the screen, even when the logout call fails", async () => {
-        server.use(http.post(`${API}/auth/logout`, () => HttpResponse.error()));
+    it("a logout drops the subscription and clears the notifications on the screen", async () => {
         const { user, push } = await subscribed();
         await user.click(button("Logout"));
         await waitFor(() => expect(push.state.subscription).toBeNull());
         expect(push.state.shown).toEqual([]);
         expect(choice()).toEqual({ optedIn: true }); // back on at this user's next sign-in here
+    });
+
+    it("a logout that didn't work keeps it: the user is still signed in", async () => {
+        server.use(http.post(`${API}/auth/logout`, () => HttpResponse.error()));
+        const { user, push } = await subscribed();
+        await user.click(button("Logout"));
+        expect(await screen.findByText(/^We couldn't log you out/)).toBeInTheDocument();
+        await settle();
+        expect(push.state.subscription).not.toBeNull();
     });
 
     it("so does a session the backend ended", async () => {
@@ -374,8 +382,11 @@ describe("web push: nobody signed in means no notifications", () => {
         await waitFor(() => expect(push.state.subscription).toBeNull());
     });
 
-    it("keeps it while the session is only being checked", async () => {
-        const { push, start } = open({ permission: "granted", data: checking });
+    it.each([
+        ["while the session is only being checked", checking],
+        ["when that check got no answer", checkFailed],
+    ])("keeps it %s", async (_case, data) => {
+        const { push, start } = open({ permission: "granted", data });
         push.alreadySubscribed(KEY);
         start();
         await settle();

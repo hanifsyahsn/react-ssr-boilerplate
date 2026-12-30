@@ -14,7 +14,7 @@ paths:
 |---|---|---|
 | `check` | `lint`, `format:check`, `typecheck`, `test:coverage`, `build`, `check:size` | the code (`npm run check` is the first four), and a page that got too heavy (`build.md`) |
 | `e2e` | `test:e2e` | the production build in real browsers (`e2e.md`) |
-| `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
+| `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; a few minutes |
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
 | `new-repo` | `check:new-repo` | a new repo made from this one that would not install, pass its checks or build (`new-repo.md`; only here, a derived repo has no such job) |
 | `audit` (`audit.yml`) | `audit:prod`, `audit:all`, `audit:node`, `audit:image` | a known hole in a package, in Node or in the rest of the Docker image (`build.md`), also weekly |

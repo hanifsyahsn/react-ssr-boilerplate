@@ -119,6 +119,7 @@ export function backendMeFetcher(apiBaseUrl: string, req: ForwardedRequest, time
     return async () => {
         const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/me`, {
             headers: visitorHeaders(req),
+            redirect: "manual", // the backend's routes don't redirect; the visitor's cookies go nowhere else
             signal: AbortSignal.timeout(timeoutMs),
         });
         const body: unknown = await res.json().catch(() => null);

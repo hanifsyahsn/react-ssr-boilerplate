@@ -54,6 +54,21 @@ describe("the browser takes over a page with data", () => {
         expect(asked).toEqual([]);
     });
 
+    it("keeps it too when the session check says at once that the session is over", async () => {
+        const holder = await import("../store/storeRef");
+        const { sessionEnded } = await import("../store");
+        vi.spyOn(await import("../service/authApi"), "fetchMe").mockImplementation(async () => {
+            holder.storeRef?.dispatch(sessionEnded({ notice: null }));
+            throw new Error("ended");
+        });
+        serverRender("/notes/7", "checking", { "note:7": { title: "loaded on the server" } });
+        const title = screen.getByRole("heading", { name: "loaded on the server" });
+        expect(await hydrationProblems()).toEqual([]);
+        expect(holder.storeRef?.getState().data.auth.status).toBe("UNAUTHENTICATED");
+        expect(title.isConnected).toBe(true);
+        expect(asked).toEqual([]);
+    });
+
     it("loads the data the server could not get", async () => {
         serverRender("/notes/7");
         const heading = screen.getByRole("heading", { level: 1 });

@@ -67,7 +67,11 @@ const dataSlice = createSlice({
             state.authNotice = null;
             state.loginChallenge = null;
         },
-        /** Logged out for an ordinary reason (logout, failed login, failed check): no old notice survives. */
+        /** Nobody could say whether the session is alive: the page offers another try, not the login page. */
+        sessionCheckFailed: (state) => {
+            state.auth.status = AuthEnums.CHECK_FAILED;
+        },
+        /** Logged out for an ordinary reason (logout, failed login): no old notice survives. */
         setAuthUnauthenticated: (state) => {
             state.auth.user = null;
             state.auth.status = AuthEnums.UNAUTHENTICATED;
@@ -114,6 +118,7 @@ export const {
     pageDataTaken,
     pageLeft,
     pageMissing,
+    sessionCheckFailed,
     sessionEnded,
     setAuthChecking,
     setAuthUser,
@@ -141,7 +146,7 @@ const CHALLENGE_OVER_CODES: ReadonlySet<string | undefined> = new Set([INVALID_C
 // a backend with the email code (AD-26) answers with a challenge, kept for the code step.
 export const loginThunk = createAsyncThunk<LoginResult, Credentials, { rejectValue: string }>(
     "auth/login",
-    async (credentials, { dispatch, rejectWithValue }) => {
+    async (credentials, { dispatch, getState, rejectWithValue }) => {
         try {
             const result = await authApi.login(credentials);
             if (result.kind === "signedIn") {
@@ -151,7 +156,10 @@ export const loginThunk = createAsyncThunk<LoginResult, Credentials, { rejectVal
             }
             return result;
         } catch (err) {
-            dispatch(setAuthUnauthenticated());
+            // Clears a guest's old notice. A session that is still there (this page is open to signed-in users too), or
+            // that nobody could check, isn't over because of a wrong password.
+            const { data } = getState() as { data: DataState };
+            if (data.auth.status === AuthEnums.UNAUTHENTICATED) dispatch(setAuthUnauthenticated());
             return rejectWithValue(errorMessage(err, "Login failed"));
         }
     }
@@ -205,28 +213,37 @@ export const resendLoginCodeThunk = createAsyncThunk<LoginChallenge, void, { rej
     }
 );
 
-// biome-ignore lint/suspicious/noConfusingVoidType: `void` arg is how RTK types a thunk called with no argument
-export const logoutThunk = createAsyncThunk("auth/logout", async (_: void, { dispatch }) => {
-    await authApi.logout().catch(() => undefined);
-    dispatch(setAuthUnauthenticated());
-});
+// The backend answers 204 also for a session that is long over, so any failure means: still signed in. The cookies are
+// HttpOnly, only an answer of the server removes them.
+export const logoutThunk = createAsyncThunk<void, void, { rejectValue: string }>(
+    "auth/logout",
+    async (_arg, { dispatch, rejectWithValue }) => {
+        try {
+            await authApi.logout();
+        } catch (err) {
+            return rejectWithValue(errorMessage(err, "Failed to log out"));
+        }
+        dispatch(setAuthUnauthenticated());
+    }
+);
 
 // The server rendered CHECKING (session cookie present, access token expired):
-// `me` through the API client refreshes once on its 401 and retries. A failed
-// check leaves the user logged out, unless the API client already ended the
-// session itself (that also sets the notice).
+// `me` through the API client refreshes once on its 401 and retries. Only a
+// session-end code logs the user out, and the API client does that itself
+// (with the notice). After any other failure the session may still be fine.
 export const checkSessionThunk = createAsyncThunk<User, void, { rejectValue: string }>(
     "auth/check",
     async (_arg, { dispatch, getState, rejectWithValue }) => {
+        const isOpen = () => {
+            const { status } = (getState() as { data: DataState }).data.auth;
+            return status === AuthEnums.CHECKING || status === AuthEnums.CHECK_FAILED;
+        };
         try {
             const user = await authApi.fetchMe();
-            dispatch(setAuthUser({ user }));
+            if (isOpen()) dispatch(setAuthUser({ user })); // else somebody signed in or out while it ran: that counts
             return user;
         } catch (err) {
-            const { data } = getState() as { data: DataState };
-            if (data.auth.status === AuthEnums.CHECKING) {
-                dispatch(setAuthUnauthenticated());
-            }
+            if (isOpen()) dispatch(sessionCheckFailed());
             return rejectWithValue(errorMessage(err, "Session check failed"));
         }
     }

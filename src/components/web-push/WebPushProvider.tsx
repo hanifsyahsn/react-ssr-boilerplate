@@ -70,7 +70,7 @@ export function WebPushProvider({ children }: { children: ReactNode }) {
         setBusy(false);
         setStatus("unavailable");
         setError(null);
-        if (auth.status === AuthEnums.CHECKING) return;
+        if (auth.status === AuthEnums.CHECKING || auth.status === AuthEnums.CHECK_FAILED) return;
         if (userId === null) {
             void dropPush().catch(nothing);
             return;

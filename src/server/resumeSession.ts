@@ -73,6 +73,7 @@ export function backendRefresher(apiBaseUrl: string, timeoutMs = SSR_ME_TIMEOUT_
         const upstream = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/auth/refresh`, {
             method: "POST",
             headers,
+            redirect: "manual", // the backend's routes don't redirect; the visitor's cookies go nowhere else
             signal: AbortSignal.timeout(timeoutMs),
         });
         for (const cookie of upstream.headers.getSetCookie()) res.append("Set-Cookie", cookie);

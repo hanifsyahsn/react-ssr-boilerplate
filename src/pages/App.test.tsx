@@ -1,13 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import App from "./App";
 import pkg from "../../package.json";
 import { AuthEnums } from "../enums/auth";
 import { sessionEnded } from "../store";
 import { loadAllPages } from "../test/pages";
-import { authenticated, makeStore, renderWithProviders } from "../test/render";
-import { TEST_LOGIN_CODE, setupMswServer } from "../test/mswServer";
+import { authenticated, checkFailed, makeStore, renderWithProviders } from "../test/render";
+import { API, TEST_LOGIN_CODE, server, setupMswServer } from "../test/mswServer";
 import type { RouteContext } from "../types/routing";
 
 // Integration: the real route table rendered through App (nav + routing + auth).
@@ -76,6 +77,57 @@ describe("App navigation bar", () => {
         await waitFor(() => expect(location()).toBe("/auth/login"));
         expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
         expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+    });
+
+    it("says so when the logout didn't reach the server, stays on the page, and works at the next try", async () => {
+        server.use(http.post(`${API}/auth/logout`, () => HttpResponse.error(), { once: true }));
+        const { store, location } = renderWithProviders(<App />, { store: makeStore(authenticated), route: "/" });
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole("button", { name: "Logout" }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "We couldn't log you out: you are still signed in. Please try again."
+        );
+        await act(() => new Promise((resolve) => setTimeout(resolve, 100))); // a page change would come a moment later
+        expect(store.getState().data.auth.status).toBe(AuthEnums.AUTHENTICATED);
+        expect(location()).toBe("/");
+
+        await user.click(screen.getByRole("button", { name: "Logout" }));
+
+        expect(await screen.findByRole("heading", { name: "Login" })).toBeInTheDocument();
+        expect(store.getState().data.auth.status).toBe(AuthEnums.UNAUTHENTICATED);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("covers the page while the logout runs", async () => {
+        let answer: () => void = () => undefined;
+        let sent = 0;
+        server.use(
+            http.post(`${API}/auth/logout`, async () => {
+                sent += 1;
+                await new Promise<void>((resolve) => {
+                    answer = resolve;
+                });
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+        renderWithProviders(<App />, { store: makeStore(authenticated) });
+        await userEvent.setup().click(screen.getByRole("button", { name: "Logout" }));
+
+        await waitFor(() => expect(sent).toBe(1));
+        expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+
+        answer();
+        expect(await screen.findByRole("heading", { name: "Login" })).toBeInTheDocument();
+        expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+    });
+
+    it("puts the focus on the page's heading when 'Try again' finds the user signed in", async () => {
+        renderWithProviders(<App />, { store: makeStore(checkFailed), route: "/account/password" });
+        await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+        const heading = await screen.findByRole("heading", { level: 1, name: "Change password" });
+        await waitFor(() => expect(heading).toHaveFocus());
     });
 
     it("navigates between pages client-side when nav links are clicked", async () => {

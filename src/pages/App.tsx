@@ -1,16 +1,16 @@
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { pageAddress } from "../matchRoute";
 import { routes } from "../routes";
 import PrivateRoute from "../client/PrivateRoute";
 import { ErrorBoundary } from "../components/error-screen";
 import { NotFoundScreen } from "../components/not-found-screen";
+import { LogoutButton } from "../components/logout-button";
 import { MAIN_ID, PageChange, SkipLink } from "../components/page-change";
 import { PushCard, WebPushProvider } from "../components/web-push";
-import { logoutThunk } from "../store";
 import { AuthEnums } from "../enums/auth";
 import { APP_VERSION } from "../version";
-import type { AppDispatch, RootState } from "../store";
+import type { RootState } from "../store";
 import type { RouteContext } from "../types/routing";
 
 interface AppProps {
@@ -22,13 +22,7 @@ const App = ({ context }: AppProps) => {
     const address = pageAddress(useLocation());
     // The route exists, the record it is about doesn't (`fetchData`, `usePageData`).
     const isMissing = useSelector((state: RootState) => state.data.missingPage === address);
-    const dispatch = useDispatch<AppDispatch>();
     const navigate = useNavigate();
-
-    const handleLogout = async () => {
-        await dispatch(logoutThunk());
-        navigate("/auth/login");
-    };
 
     return (
         <WebPushProvider>
@@ -41,9 +35,7 @@ const App = ({ context }: AppProps) => {
                         <>
                             Hi, {auth.user?.name} | <NavLink to="/account/password">Change password</NavLink> |{" "}
                             <NavLink to="/account/devices">Devices</NavLink>{" "}
-                            <button type="button" onClick={handleLogout}>
-                                Logout
-                            </button>
+                            <LogoutButton onLoggedOut={() => navigate("/auth/login")} />
                         </>
                     ) : (
                         <NavLink to="/auth/login">Login</NavLink>

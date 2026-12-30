@@ -10,6 +10,24 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.64 · 2026-12-31 · fix · AD-18
+
+**What went wrong is no longer shown, or left, as if it went right: a logout, a session check, a deploy**
+
+- **A logout that doesn't reach the server** says "you are still signed in, please try again". Before, the page looked signed out while the cookies were still there: on a shared computer the next one could go on as that user. The page is covered while it runs.
+- **A backend that is down no longer looks like a sign-out.** A page that needs a sign-in offers "Try again" instead of the login page, and push notifications stay on. Only the backend's word that the session is over leads to login.
+- **`deploy.sh` goes back to the version before** when the new one doesn't come up, and still ends with an error. It can't undo a wrong `.env`: both versions read the same file.
+- **A request may take 15 s to finish when the server stops** (was 5). An idle server stops as fast as before.
+- **A wrong password no longer signs out whoever is signed in** in that browser: the login page is open to them too, and their session went on.
+- **Fixed on the way:** a session check that failed at once (offline) could change the page before React had taken it over; React then threw the server's page away and drew it anew. The check runs after that moment now.
+- The two calls the server makes for the session follow no redirect, so a visitor's cookies never go anywhere else.
+- **For every derived repo with a sign-in:** the first two points, the wrong password and when the check runs (`src/client/index.tsx`); with these Docker files: `deploy.sh`.
+- Existing tests that changed, because the rule did: a failed logout (store, and the push subscription), a failed session check and a failed login (store).
+- Tests: 26 more, two of them in each real browser; each of 19 rules was broken once to see its test fail. `npm run check:image` deploys two versions that don't start and looks whether the old one is back.
+- Review (AD-23, Neon high): round 1: three findings (the wrong password; the focus after "Try again"; a second failure a screen reader didn't hear), fixed with two of its three remarks; round 2 (medium): one, when the session check runs, fixed; round 3 (medium): nothing found.
+
+---
+
 ## 1.0.63 · 2026-12-31 · fix · AD-38
 
 **No 502 now and then behind nginx, and the build tools are audited too**

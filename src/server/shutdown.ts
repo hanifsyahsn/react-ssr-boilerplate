@@ -1,7 +1,10 @@
 import type { Server } from "node:http";
 
 export interface ShutdownOptions {
-    /** How long open connections (live reload SSE, slow requests) may take before they are cut. */
+    /**
+     * How long open connections (slow requests, live reload SSE) may take before they are cut. Below the 30 s after
+     * which Docker kills the app, and short: new visitors get no answer until the next container runs.
+     */
     graceMs?: number;
     exit?: (code: number) => void;
     log?: (message: string) => void;
@@ -22,7 +25,7 @@ export interface ShutdownOptions {
  * the grace period. So idle connections are swept again every 100 ms.
  */
 export function createShutdown(server: Server, options: ShutdownOptions = {}): (signal: string) => void {
-    const { graceMs = 5000, exit = (code: number) => process.exit(code), log = console.log } = options;
+    const { graceMs = 15_000, exit = (code: number) => process.exit(code), log = console.log } = options;
     let stopping = false;
 
     return (signal: string) => {

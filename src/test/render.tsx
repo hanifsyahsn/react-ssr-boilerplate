@@ -27,6 +27,7 @@ export function makeStore(data: Partial<DataState> = {}): AppStore {
 
 export const authenticated = { auth: { user: TEST_USER, status: AuthEnums.AUTHENTICATED } };
 export const checking = { auth: { user: null, status: AuthEnums.CHECKING } };
+export const checkFailed = { auth: { user: null, status: AuthEnums.CHECK_FAILED } };
 
 /** Prints the current path (and query) so tests can assert where navigation ended up. */
 function LocationProbe() {

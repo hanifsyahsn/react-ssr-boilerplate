@@ -54,6 +54,22 @@ bash ./deploy.sh
 [ "$FIRST" != "$(docker inspect -f '{{.Id}}' "$NAME")" ] || fail "a second deploy kept the old container"
 ok "a second deploy replaces the container"
 
+GOOD=$(docker inspect -f '{{.Image}}' "$NAME")
+VERSION=$(docker inspect -f '{{.Config.Image}}' "$NAME" | sed 's/.*://')
+printf 'FROM %s\nCMD ["node", "-e", "process.exit(1)"]\n' "$NAME:$VERSION" | docker build -q -t "$NAME:0.0.0-broken" - >/dev/null
+cp package.json package.json.good
+goes_back() { # $1: what was deployed
+    if HEALTH_TIMEOUT=15 bash ./deploy.sh; then fail "$1 that doesn't start counts as deployed"; fi
+    [ "$(docker inspect -f '{{.Image}} {{.Config.Image}}' "$NAME")" = "$GOOD $NAME:$VERSION" ] || fail "after $1 that doesn't start, the old one isn't back"
+    curl -fsS "http://127.0.0.1:$PORT/healthz" | grep -qF "\"version\":\"$VERSION\"" || fail "after $1 that doesn't start, the site is down"
+}
+sed "s/\"version\": \"$VERSION\"/\"version\": \"0.0.0-broken\"/" package.json.good >package.json
+goes_back "a new version"
+mv package.json.good package.json
+docker tag "$NAME:0.0.0-broken" "$NAME:$VERSION"
+goes_back "the same version, rebuilt,"
+ok "a version that doesn't start gives way to the one before"
+
 [ "$(docker exec "$NAME" id -u)" = 10001 ] || fail "the app doesn't run as user 10001"
 for folder in /app /app/dist /app/dist/client /app/dist/server; do # one by one: a refusal of one must not hide the other
     if docker exec "$NAME" sh -c "touch $folder/x" 2>/dev/null; then fail "the app can change its own files in $folder"; fi

@@ -24,7 +24,7 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 200 # Node uses about 20 (threads count too)
-    # deploy.sh stops with SIGTERM; the app closes open connections after 5 s (src/server/shutdown.ts)
+    # deploy.sh stops with SIGTERM; the app closes open connections after 15 s (src/server/shutdown.ts)
     stop_grace_period: 30s
     env_file:
       - .env

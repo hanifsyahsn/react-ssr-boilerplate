@@ -1,9 +1,18 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "../src/service/session";
+import { RESUMED_COOKIE } from "../src/server/resumeSession";
 import { DEMO, expect, open, signIn, submitCode, submitPassword, test } from "./fixtures";
 
 const loginPage = (page: Page) => page.getByRole("heading", { level: 1, name: "Login" });
 const signedIn = (page: Page) => page.getByRole("button", { name: "Logout" });
+
+/** The browser's own lines about the calls a test cut off. Anything else stays a problem. */
+function takeOutUnreachable(problems: string[]): void {
+    const others = problems.filter(
+        (line) => !/^console error: (Failed to load resource|.*blocked by|.*access control)/.test(line)
+    );
+    problems.splice(0, problems.length, ...others);
+}
 
 test.describe("sign-in", () => {
     test("a wrong password says so and stays on the login page", async ({ page }) => {
@@ -41,6 +50,19 @@ test.describe("sign-in", () => {
         expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain(ACCESS_COOKIE);
         await page.goto("/account/devices");
         await expect(loginPage(page)).toBeVisible();
+    });
+
+    test("a logout that doesn't reach the server says so, and the next try works", async ({ page, problems }) => {
+        await open(page, "/auth/login");
+        await signIn(page);
+        await page.route("**/api/auth/logout", (route) => route.abort());
+        await signedIn(page).press("Enter"); // by keyboard: Safari gives a button that is clicked no focus
+        await expect(page.getByRole("alert")).toContainText("you are still signed in");
+        await expect(signedIn(page)).toBeFocused();
+        await page.unroute("**/api/auth/logout");
+        await signedIn(page).click();
+        await expect(loginPage(page)).toBeVisible();
+        takeOutUnreachable(problems);
     });
 
     test("logout on a page that needs a sign-in doesn't lead the next one back there", async ({ page }) => {
@@ -123,5 +145,26 @@ test.describe("an access token that has run out", () => {
         await submitPassword(page, DEMO.password);
         await submitCode(page);
         await expect(signedIn(page)).toBeVisible();
+    });
+
+    test("asks for another try, not for a sign-in, while the server can't be reached", async ({
+        page,
+        context,
+        problems,
+    }) => {
+        await open(page, "/auth/login");
+        await signIn(page);
+        await expireAccessToken(context);
+        // The page load just tried a refresh in vain: the browser has to find out by itself.
+        await context.addCookies([{ name: RESUMED_COOKIE, value: "1", url: page.url() }]);
+        await page.route("**/api/**", (route) => route.abort());
+        await open(page, "/account/devices");
+        await expect(page.getByRole("alert")).toContainText("We couldn't check whether you are signed in");
+        await expect(page).toHaveURL(/\/account\/devices$/);
+        await page.unroute("**/api/**");
+        await page.getByRole("button", { name: "Try again" }).press("Enter");
+        await expect(page.getByRole("heading", { level: 1, name: "Signed-in devices" })).toBeFocused();
+        await expect(page.getByRole("list", { name: "Signed-in devices" })).toBeVisible();
+        takeOutUnreachable(problems);
     });
 });

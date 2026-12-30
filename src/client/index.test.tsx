@@ -106,6 +106,26 @@ describe("client entry (hydration)", () => {
         expect(meCalls).toBe(2); // 401 -> refresh -> retry
     });
 
+    it.each([
+        ["/", "Home"],
+        ["/account/devices", "We can't open this page right now"],
+    ])("takes over the server's HTML for %s also when that check fails at once (offline)", async (url, heading) => {
+        vi.spyOn(await import("../service/authApi"), "fetchMe").mockRejectedValue(new Error("offline"));
+        serverRender(url, "checking");
+        const serverNodes = Array.from(document.querySelectorAll("#root *"));
+        const onError = vi.fn();
+        window.addEventListener("error", onError);
+
+        const store = await bootClient();
+        window.removeEventListener("error", onError);
+
+        expect(store.getState().data.auth.status).toBe(AuthEnums.CHECK_FAILED);
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
+        expect(serverNodes.length).toBeGreaterThan(0);
+        expect(serverNodes.every((node) => node.isConnected)).toBe(true);
+        expect(onError).not.toHaveBeenCalled();
+    });
+
     it("does not call the backend on boot when the server already resolved the session", async () => {
         let meCalls = 0;
         server.use(

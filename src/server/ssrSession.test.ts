@@ -150,6 +150,17 @@ describe("backendMeFetcher: GET /api/me on behalf of the visitor", () => {
         await expect(backendMeFetcher(base, {})()).resolves.toEqual({ status: 502, body: null });
     });
 
+    it("follows no redirect: the visitor's cookies go to the backend only", async () => {
+        const base = await startBackend((req, res) => {
+            if (req.query.moved) res.json(userBody);
+            else res.redirect("/api/me?moved=1");
+        });
+        await expect(backendMeFetcher(base, { cookie: "app-access-token=t" })()).resolves.toEqual({
+            status: 302,
+            body: null,
+        });
+    });
+
     it("gives up after the timeout", async () => {
         const base = await startBackend(() => {
             /* never answers */

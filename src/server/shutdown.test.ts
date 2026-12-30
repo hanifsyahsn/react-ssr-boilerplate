@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,6 +117,28 @@ describe("graceful shutdown on SIGTERM / SIGINT", () => {
         await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0), EXIT_WAIT); // long before the 60 s grace
         expect(log).not.toHaveBeenCalledWith(expect.stringContaining("still open"));
         agent.destroy();
+    });
+
+    it("gives a slow request 15 s, and is done well before Docker would kill the app", () => {
+        vi.useFakeTimers();
+        try {
+            const server = { close: vi.fn(), closeIdleConnections: vi.fn(), closeAllConnections: vi.fn() };
+            const exit = vi.fn();
+            createShutdown(server as unknown as http.Server, { exit, ...quiet })("SIGTERM");
+            vi.advanceTimersByTime(14_900);
+            expect(server.closeAllConnections).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(200);
+            expect(server.closeAllConnections).toHaveBeenCalledTimes(1);
+            expect(exit).toHaveBeenCalledWith(0);
+        } finally {
+            vi.useRealTimers();
+        }
+        const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+        const killedAfter = [
+            /^STOP_TIMEOUT=(\d+)/m.exec(read("deploy.sh")),
+            /stop_grace_period: (\d+)s/.exec(read("docker-compose.yml")),
+        ];
+        for (const found of killedAfter) expect(Number(found?.[1])).toBeGreaterThanOrEqual(25);
     });
 
     it("cuts a connection that never ends (live reload SSE) once the grace period is over, then exits 0", async () => {
