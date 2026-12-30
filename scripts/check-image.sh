@@ -60,6 +60,18 @@ for folder in /app /app/dist /app/dist/client /app/dist/server; do # one by one:
 done
 ok "runs as user 10001, which can't change the app's files"
 
+for folder in /tmp /dev/shm /home; do
+    # /dev/shm is memory of its own that Docker always adds; nothing in it may run
+    if docker exec "$NAME" sh -c "cp /bin/busybox $folder/x && $folder/x true; tried=\$?; rm -f $folder/x; exit \$tried" 2>/dev/null; then fail "a program can be put into $folder and run"; fi
+done
+docker exec "$NAME" grep -qE '^[^ ]+ / [^ ]+ ro[, ]' /proc/mounts || fail "the container's files are not read-only"
+RIGHTS=$(docker exec "$NAME" grep -E '^(CapPrm|CapEff|CapBnd|NoNewPrivs):' /proc/1/status | tr -d '\t' | xargs)
+[ "$RIGHTS" = "CapPrm:0000000000000000 CapEff:0000000000000000 CapBnd:0000000000000000 NoNewPrivs:1" ] || fail "the app has rights it doesn't need: $RIGHTS"
+[ "$(docker exec "$NAME" cat /sys/fs/cgroup/pids.max)" = 200 ] || fail "nothing limits how many processes it can start"
+FOUND=$(docker exec "$NAME" sh -c 'for tool in npm npx yarn corepack; do command -v $tool; done; ls -d /usr/local/lib/node_modules/* /opt/yarn* 2>/dev/null' || true)
+[ -z "$FOUND" ] || fail "tools to install packages in the image: $FOUND"
+ok "nothing can be written or installed in it, and it has no rights beyond its own"
+
 LEFT=$(docker exec "$NAME" sh -c 'cd /app && find . -path ./node_modules -prune -o \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -name "*.ts" -o -name "*.tsx" \) -print')
 [ -z "$LEFT" ] || fail "in the image, but doesn't belong there: $LEFT"
 MAPS=$(docker exec "$NAME" sh -c 'cd /app/dist && find client -name "*.map"; grep -rl "\"sourcesContent\"" . || true')

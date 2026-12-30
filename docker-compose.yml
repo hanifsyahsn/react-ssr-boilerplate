@@ -16,6 +16,14 @@ services:
       # The metrics' port (METRICS_ADDRESS) is not published at all: Prometheus reads it over the network below.
       - "127.0.0.1:${LOCAL_PORT:-3000}:3000"
     restart: unless-stopped
+    # What someone who breaks into the app can still do in here: next to nothing. No file can be written (the app writes
+    # none; one that must gets a `tmpfs:` or a volume for that folder), no rights of root are left and none can be gained.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200 # Node uses about 20 (threads count too)
     # deploy.sh stops with SIGTERM; the app closes open connections after 5 s (src/server/shutdown.ts)
     stop_grace_period: 30s
     env_file:

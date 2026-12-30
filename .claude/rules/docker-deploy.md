@@ -28,6 +28,11 @@ paths:
 
 **Compose:** port `127.0.0.1:${LOCAL_PORT}:3000` only (the metrics' port stays inside the Docker network, `metrics.md`): the host nginx is the one public entry (`proxy_pass http://127.0.0.1:<LOCAL_PORT>`). A direct `<server IP>:<port>` hit would skip TLS, headers and limits and reach the API from the trusted Docker gateway with a self-set `X-Forwarded-For`. External network `DOCKER_NETWORK` shared with the API container; its subnet is the API's `TRUSTED_PROXIES`. `stop_grace_period: 30s`, `restart: unless-stopped`, json-file logs capped at 15 × 50 MB.
 
+**Locked down** (since 1.0.57), against whoever breaks into the app: `read_only: true` (no file can be written, not even in `/tmp`), `cap_drop: ALL`, `no-new-privileges`, at most 200 processes and threads, and no npm, yarn or corepack in the image. `check:image` tries each in the running container.
+- **An app that must write a file** (an upload it keeps for a moment) gets `tmpfs: ["/tmp:size=64m,uid=10001,gid=10001,noexec,nosuid,nodev"]` in its compose file, or a volume for that one folder that belongs to `10001:10001`; never `read_only: false`. Without it the write fails with `EROFS`.
+- **`docker exec <app> npm ...` no longer works**; nothing here needs it.
+- No memory limit: the right one differs per app and server. Too low ends the app in the middle of the day, so set `mem_limit` only after watching `process_resident_memory_bytes` (`metrics.md`) for a while.
+
 **Line endings:** `.gitattributes` keeps `*.sh`, `Dockerfile`, `.dockerignore` and compose files LF (a CRLF shebang breaks `./build.sh`). Scripts are committed executable (`git add --chmod=+x`).
 
 **`.dockerignore`:** patterns are anchored at the context root, so anything that must stay out in every folder starts with `**/`: `**/.env`, `**/.env.*` (compose passes `.env` at run time), `**/*.pem`, `**/*.key`, `**/*.bak*`; `.git`, `.claude`, `.agent`, `docs/`, `*.md`, the deploy files.
@@ -36,7 +41,7 @@ paths:
 
 **Graceful shutdown (`shutdown.ts`, AD-15):** `server.tsx` wires SIGTERM / SIGINT to `createShutdown(server)`. Node as PID 1 ignores SIGTERM unless handled, so without it every deploy waits 30 s and gets killed. It stops accepting, closes idle keep-alive connections (again every 100 ms: `server.close()` only closes the ones idle at that moment, so a request that finishes later would hold the exit), lets requests in flight finish and exits 0; after 5 s it cuts what is still open (a stream never ends on its own) and exits 0, once. A second signal is ignored. Measured in Docker: stop ~1.5 s idle, ~6.5 s with a stream open (the page itself opens none in production since 1.0.51).
 
-**Checked on every push** (`npm run check:image`, `ci.md`): build, deploy, a second deploy, uid, `/app` not writable, the port, the login page with its files, nothing in the image that doesn't belong there, a clean stop. After a change to these files run it here first.
+**Checked on every push** (`npm run check:image`, `ci.md`): build, deploy, a second deploy, uid, `/app` not writable, locked down, the port, the login page with its files, nothing in the image that doesn't belong there, a clean stop. After a change to these files run it here first.
 
 **Checked on 2026-12-08 with Docker Desktop:** build, first deploy, uid 10001, `/app` not writable, port on `127.0.0.1` only, `/healthz` 200, same-version rebuild while running + redeploy (old image removed after), missing `.env` keys / unbuilt version refused. **2026-12-09 (version in `/healthz`):** build + deploy of 1.0.2 passed with `/healthz` reporting 1.0.2; an image tagged 1.0.3 that ran 1.0.2 was refused after 30 s with the last answer shown.
 

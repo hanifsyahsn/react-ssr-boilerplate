@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.57 · 2026-12-30 · enhance · AD-18
+
+**Whoever breaks into the app finds a container where nothing can be written, installed or gained**
+
+- The container's files are read-only, the app has none of root's rights and can't gain any, and it can start 200 processes at most.
+- npm, yarn and corepack are gone from the image after they have done their work.
+- **For every derived repo with Docker:** an app that writes a file needs a `tmpfs` for that folder (`docker-deploy.md`). Look for uploads and exports first, then try it on the development server.
+- No memory limit yet: the right one can only be read from the metrics of a running app.
+- Tests: `npm run check:image` tries each of these in the running container; six containers with one lock missing were all refused.
+- Review (AD-23, Neon medium): round 1: nothing found; its 3 small remarks, about the check and the text of the rule, are done.
+
+---
+
 ## 1.0.56 · 2026-12-30 · enhance · AD-43
 
 **An error in a visitor's browser is logged with our own file and line**
