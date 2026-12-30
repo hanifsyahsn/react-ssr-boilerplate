@@ -13,11 +13,19 @@ import { loadPage } from "../pages/lazyPage";
 import { preloadLinkedPages } from "./preloadLinkedPages";
 import "../styles/global.css";
 
+// webpack's own variable: what it puts on the tag of a file it loads later.
+declare let __webpack_nonce__: string | undefined;
+
 declare global {
     interface Window {
         __PRELOADED_STATE__?: PreloadedRootState;
     }
 }
+
+// The page policy (AD-40) lets the next page's file in through 'strict-dynamic'. Safari before 15.4 doesn't know that
+// word and asks for the nonce on that tag too: the one this file came in with. The property, not the attribute, which
+// browsers show as empty.
+if (typeof __webpack_nonce__ === "string") __webpack_nonce__ = document.currentScript?.nonce;
 
 function start(): void {
     const store = createStore(window.__PRELOADED_STATE__);

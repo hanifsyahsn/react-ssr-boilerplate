@@ -14,6 +14,15 @@ function pageFiles(page: Page): string[] {
     return files;
 }
 
+/** Pages loaded from the server from now on. */
+function pageLoads(page: Page): string[] {
+    const loads: string[] = [];
+    page.on("request", (request) => {
+        if (request.isNavigationRequest()) loads.push(new URL(request.url()).pathname);
+    });
+    return loads;
+}
+
 test("a visit loads only the code of the page asked for; another page's code comes with the way there", async ({
     page,
 }) => {
@@ -50,6 +59,24 @@ test("the old page stays, and works, until a slow next page is there", async ({ 
     await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
 });
 
+test("a browser that doesn't know 'strict-dynamic' (Safari before 15.4) may load the next page's file too", async ({
+    page,
+}) => {
+    await page.route("/", async (route) => {
+        const response = await route.fetch();
+        const headers = response.headers();
+        const policy = headers["content-security-policy"] ?? "";
+        const older = policy.replace(" 'strict-dynamic'", ""); // such a browser skips the word
+        expect(older).not.toBe(policy);
+        await route.fulfill({ response, headers: { ...headers, "content-security-policy": older } });
+    });
+    await open(page, "/");
+    const loads = pageLoads(page);
+    await page.getByRole("link", { name: "Login" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
+    expect(loads).toEqual([]);
+});
+
 test.describe("a tab left open while a new version was deployed", () => {
     /** The login page's file is gone, as after a deploy, for the first `failures` requests. */
     async function losePageFile(page: Page, failures = Number.POSITIVE_INFINITY) {
@@ -58,15 +85,6 @@ test.describe("a tab left open while a new version was deployed", () => {
             if (failed++ < failures) await route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
             else await route.continue();
         });
-    }
-
-    /** Pages loaded from the server from now on. */
-    function pageLoads(page: Page): string[] {
-        const loads: string[] = [];
-        page.on("request", (request) => {
-            if (request.isNavigationRequest()) loads.push(new URL(request.url()).pathname);
-        });
-        return loads;
     }
 
     /** What the browser itself says about the refused file; anything else still fails the test. */

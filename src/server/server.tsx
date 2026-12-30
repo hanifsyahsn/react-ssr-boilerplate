@@ -11,7 +11,7 @@ import { DEFAULT_PORT, resolveStartupEnv } from "./startupEnv";
 // Process entry point: reads the environment and starts listening. All
 // behaviour lives in createApp() (src/server/app.tsx) so tests can build an
 // app with explicit config instead of a real port and real env vars.
-dotenv.config();
+dotenv.config({ quiet: true }); // its own line about how many keys it read is of no use in the log
 
 const PORT = process.env.PORT || DEFAULT_PORT;
 const isDev = process.env.NODE_ENV !== "production"; // fixed at build time by webpack

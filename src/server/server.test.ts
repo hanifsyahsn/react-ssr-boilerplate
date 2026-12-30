@@ -100,6 +100,16 @@ describe("server start (AD-39)", () => {
         expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ apiBaseUrl: "http://from-dotenv:8080" }));
     });
 
+    it("reads .env without a line of the package's own in the log", async () => {
+        const { config } = await vi.importActual<typeof import("dotenv")>("dotenv");
+        const print = vi.spyOn(console, "log").mockImplementation(() => {});
+        loadDotenv.mockImplementationOnce((options?: object) => void config({ ...options, path: "no-such.env" }));
+        const { errors, warnings } = await startServer(PRODUCTION);
+        expect(loadDotenv).toHaveBeenCalled();
+        expect(print).not.toHaveBeenCalled();
+        expect(errors + warnings).toBe("");
+    });
+
     it("listens in development with the mock and no API_BASE_URL, on the default backend address", async () => {
         const { exit } = await startServer({ NODE_ENV: "development", MOCK_AUTH: "true" });
         expect(exit).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 # Production bundles: minified; the source maps stay with the server and are never public (AD-43)
-RUN NODE_ENV=production npm run build
+RUN npm run build
 
 FROM ${NODE_IMAGE}
 # Runs as the fixed non-root UID 10001 (same as the API containers), never as node (uid 1000, often a real

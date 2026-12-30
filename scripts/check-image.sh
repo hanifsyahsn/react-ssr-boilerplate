@@ -91,7 +91,7 @@ ok "the port is published on 127.0.0.1 only"
 SITE="http://127.0.0.1:$PORT"
 PAGE=$(curl -fsS "$SITE/auth/login")
 grep -q 'demo@example.com' <<<"$PAGE" || fail "the login page isn't rendered on the server"
-FILES=$(grep -oE '/_app/[A-Za-z0-9._-]+\.(js|css)' <<<"$PAGE" | sort -u)
+FILES=$(grep -oE '/_app/[A-Za-z0-9._-]+\.(js|css)' <<<"$PAGE" | sort -u || true)
 [ "$(wc -l <<<"$FILES")" -ge 3 ] || fail "the login page names too few files: $FILES"
 for file in $FILES /favicon.ico /manifest.webmanifest /sw.js; do
     curl -fsS -o answer "$SITE$file" || fail "$file is missing in the image"

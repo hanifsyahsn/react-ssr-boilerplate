@@ -96,12 +96,22 @@ describe("api client: 401 unauthorized (expired access token)", () => {
     it("shares one refresh between requests that hit the 401 at the same time", async () => {
         const calls = track();
         const refreshed = new Set<string>();
+        // The refresh answers once all three had their 401: MSW may hold one back until the others are done.
+        let allExpired = () => {};
+        const expired = new Promise<void>((resolve) => {
+            allExpired = resolve;
+        });
         server.use(
             http.get(`${API}/things/:id`, ({ params }) => {
                 const id = String(params.id);
                 if (refreshed.has(id)) return HttpResponse.json({ id });
                 refreshed.add(id);
+                if (refreshed.size === 3) allExpired();
                 return apiError(401, "unauthorized");
+            }),
+            http.post(`${API}/auth/refresh`, async () => {
+                await expired;
+                return HttpResponse.json({ meta: {} });
             })
         );
 

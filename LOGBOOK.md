@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.61 · 2026-12-31 · fix · AD-40
+
+**Older Safari changes pages inside the app again, and `npm run build` always makes the production bundles**
+
+- Safari before 15.4 doesn't know `'strict-dynamic'`, so the page policy kept it from loading the next page's file: every click on a link became a whole page load, with an error in the log. webpack now puts the nonce on that tag too.
+- `npm run build` without `NODE_ENV=production` made development bundles, which `npm start` then served. The scripts set it themselves now; only `npm run dev` makes development ones.
+- The line `dotenv` printed at every start is gone from the log.
+- `check:image` says what is wrong when the login page names no files; it ended without a word.
+- Tests that could fail by chance: the shared refresh of three requests, and the errors on purpose in WebKit. Both wait now for what they need.
+- **For every derived repo:** the nonce line in `src/client/index.tsx` when it has the page policy and a file per page; the two build scripts.
+- Tests: 5 more, one of them in Chromium and WebKit; each rule was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found, its 2 remarks are done (a test that could not fail, which tag the nonce comes from); round 2, over that change: clean.
+
+---
+
 ## 1.0.60 · 2026-12-30 · enhance · AD-38
 
 **The whole Docker image is checked for known holes, and a bot tells of newer versions**

@@ -6,7 +6,7 @@ paths:
 ---
 # Fast image delivery (not implemented yet: reminder)
 
-The boilerplate has no images yet (no `public/` folder; Express only serves `dist/client`). Before the first real images go in, set up the pipeline below, so content shows as fast as on big sites. Working reference: static site A in the local `derived-repos.md` (`src/images.ts`, `scripts/asset-manifest.js`, `usePhotoSwap` in `src/pages/product-detail/ProductDetail.tsx`, the `/v/*` rule in `src/server/prerender.tsx`).
+The boilerplate has no content images yet: `public/` holds only the icons and the manifest (`icons.md`), under fixed names, so nothing there is cached for a year. Before the first real images go in, set up the pipeline below, so content shows as fast as on big sites. Working reference: static site A in the local `derived-repos.md` (`src/images.ts`, `scripts/asset-manifest.js`, `usePhotoSwap` in `src/pages/product-detail/ProductDetail.tsx`, the `/v/*` rule in `src/server/prerender.tsx`).
 
 Why it matters: an image swapped in on a click (a color picker, a gallery) is only downloaded at that moment, so it lags, for every visitor on every device; a CDN "warming up" doesn't fix it, and a browser cache only helps that one browser.
 

@@ -20,7 +20,7 @@ npm run check:size    # production build of the client, then what a visitor down
 npm run check:image   # Docker image built, deployed and checked on the mock; check:secrets: no secret in any commit (ci.md). Own CI jobs, need Docker
 npm run new-repo -- ../my-app --title "My App"   # new repo from this one (new-repo.md); check:new-repo proves it works, own CI job
 npm run dev           # webpack watches client+server, runs dist/server/server.js and starts it again on change (build.md)
-npm run build         # webpack client + server bundles into dist/
+npm run build         # production bundles of client + server into dist/, whatever NODE_ENV says
 npm start             # production server (run build first)
 ./build.sh && ./deploy.sh  # Docker image + deploy on a server (docker-deploy.md)
 ```

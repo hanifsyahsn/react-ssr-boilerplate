@@ -30,6 +30,12 @@ const throwLater = (page: Page, message: string) =>
         });
     }, message);
 
+/** Waits for it: WebKit may tell of the error only after the server has logged it. Anything else fails the test. */
+async function takeOut(problems: string[], expected: RegExp): Promise<void> {
+    await expect.poll(() => problems).toEqual([expect.stringMatching(expected)]);
+    problems.splice(0);
+}
+
 test("an error in the page ends up in the server's log once, without the page's query", async ({
     page,
     server,
@@ -50,7 +56,7 @@ test("an error in the page ends up in the server's log once, without the page's 
     expect(lines[0]?.request_id).toBeTruthy();
     expect(lines[0]?.browser).toContain("Mozilla");
     // The error was on purpose: the guard in the fixture must have seen it, and nothing else.
-    expect(problems.splice(0)).toEqual(["script error: e2e uncaught"]);
+    await takeOut(problems, /^script error: e2e uncaught$/);
 });
 
 test("an error in our own code is logged with the file and line we wrote, not the minified one", async ({
@@ -70,7 +76,7 @@ test("an error in our own code is logged with the file and line we wrote, not th
     const [line] = await loggedErrors(server.output, "e2e own code");
     expect(line?.stack).toMatch(/\bsrc\/components\/page-change\/index\.tsx:\d+:\d+/);
     expect(line?.stack).not.toContain("/_app/bundle.");
-    expect(problems.splice(0).join()).toContain("e2e own code");
+    await takeOut(problems, /e2e own code/);
 });
 
 test("the built scripts have a place in our files from start to end, so no error names the wrong one", () => {
@@ -123,7 +129,7 @@ test("a bundle that breaks before React runs is reported too", async ({ page, se
         await page.goto(broken.url);
         const lines = await loggedErrors(server.output, "e2e broken bundle");
         expect(lines[0]).toMatchObject({ kind: "error", err: "Error: e2e broken bundle", page: "/" });
-        expect(problems.splice(0)).toEqual(["script error: e2e broken bundle"]);
+        await takeOut(problems, /^script error: e2e broken bundle$/);
     } finally {
         broken.stop();
     }
