@@ -285,6 +285,7 @@ export function createApp(config: AppConfig): Express {
             // bouncing the user to the login page even after they log in.
             if (matchedRoute?.protected && session.kind === "guest") {
                 // `next`: signing in goes back to the page asked for (src/service/loginNext.ts).
+                res.set("Cache-Control", "no-store"); // some proxies keep a 302 that says nothing
                 return res.redirect(302, loginUrl(req.originalUrl));
             }
 
@@ -328,6 +329,7 @@ export function createApp(config: AppConfig): Express {
 
             // Temporary (302) on purpose; see the protected-route redirect above.
             if (context.url) {
+                res.set("Cache-Control", "no-store");
                 return res.redirect(302, context.url);
             }
 

@@ -17,7 +17,7 @@ paths:
 | `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
 | `new-repo` | `check:new-repo` | a new repo made from this one that would not install, pass its checks or build (`new-repo.md`; only here, a derived repo has no such job) |
-| `audit` (`audit.yml`) | `audit:prod`, `audit:node`, `audit:image` | a known hole in a package, in Node or in the rest of the Docker image (`build.md`), also weekly |
+| `audit` (`audit.yml`) | `audit:prod`, `audit:all`, `audit:node`, `audit:image` | a known hole in a package, in Node or in the rest of the Docker image (`build.md`), also weekly |
 
 **The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`, `development` and `production`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
 

@@ -14,6 +14,9 @@ import { DEFAULT_PORT, resolveStartupEnv } from "./startupEnv";
 dotenv.config({ quiet: true }); // its own line about how many keys it read is of no use in the log
 
 const PORT = process.env.PORT || DEFAULT_PORT;
+// Longer than nginx keeps an idle connection to us (60 s, and since 1.29.7 it does so by default). Node's own 5 s would
+// close one just as nginx sends the next visitor's request on it: a 502 now and then.
+const KEEP_IDLE_CONNECTION_MS = 65_000;
 const isDev = process.env.NODE_ENV !== "production"; // fixed at build time by webpack
 
 // AD-39: refuse to start on a configuration that must not run. Printed and exited, not thrown: an uncaught
@@ -86,6 +89,7 @@ const server = app.listen(PORT, (error) => {
     if (error) refuse(`PORT=${PORT}: ${error.message}`);
     console.log(`Server is running on http://localhost:${PORT}`);
 });
+server.keepAliveTimeout = KEEP_IDLE_CONNECTION_MS;
 if (metrics) serveMetrics(metrics, metricsAddress, (error) => refuse(`METRICS_ADDRESS: ${error.message}`));
 
 // AD-15 / AD-18: deploy.sh stops the container with SIGTERM (30 s, then SIGKILL).

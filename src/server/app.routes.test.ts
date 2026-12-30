@@ -33,6 +33,7 @@ describe("SSR page contract", () => {
         const res = await request(testApp()).get("/moved");
         expect(res.status).toBe(302);
         expect(res.headers.location).toBe("/new-home");
+        expect(res.headers["cache-control"]).toBe("no-store");
     });
 
     it("answers with the status a page sets during render, whichever it is", async () => {
@@ -137,6 +138,7 @@ describe("SSR page contract", () => {
         const res = await request(testApp()).get("/secret");
         expect(res.status).toBe(302); // not 301: browsers would cache it and keep bouncing after login
         expect(res.headers.location).toBe("/auth/login?next=%2Fsecret");
+        expect(res.headers["cache-control"]).toBe("no-store"); // or a proxy sends a signed-in user to login too
         expect(res.text).not.toContain("secret page");
     });
 

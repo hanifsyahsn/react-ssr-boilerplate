@@ -1,5 +1,6 @@
 // AD-38: fails on a high or critical advisory in a production dependency, unless audit-exceptions.json accepts it
-// with a reason and a review-by date. Needs only Node, npm and package-lock.json (no install).
+// with a reason and a review-by date. With --all: on a critical one in any package, the build and test tools included.
+// Needs only Node, npm and package-lock.json (no install).
 // Exit codes: 0 = pass, 1 = an advisory or an exception needs a decision, 2 = the audit itself could not run.
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -9,6 +10,19 @@ const EXCEPTIONS_FILE = path.join(__dirname, "audit-exceptions.json");
 const GHSA_ID = /^GHSA(-[a-z0-9]{4}){3}$/;
 // Everything else blocks, so a severity npm adds later isn't let through unseen.
 const NOT_BLOCKING = ["info", "low", "moderate"];
+
+const PRODUCTION = {
+    command: "npm audit --omit=dev --json",
+    notBlocking: NOT_BLOCKING,
+    what: "high or critical advisory in production dependencies",
+};
+// The tools never run on a server, and a "high" there is mostly a slow pattern fed by our own files. A package that was
+// taken over is reported as critical: that one runs on our computers and in the CI.
+const ALL = {
+    command: "npm audit --json",
+    notBlocking: [...NOT_BLOCKING, "high"],
+    what: "critical advisory in any package, the build and test tools included",
+};
 
 function isRealDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -69,10 +83,10 @@ function judge(advisories, exceptions, today, notBlocking = NOT_BLOCKING) {
     };
 }
 
-function npmAudit() {
+function npmAudit(command) {
     // One fixed command through the shell: on Windows npm is a .cmd file, which can't be started without one.
     // npm exits 1 both for findings and for its own failure, so only the output tells them apart.
-    const { stdout, stderr, error } = spawnSync("npm audit --omit=dev --json", {
+    const { stdout, stderr, error } = spawnSync(command, {
         cwd: path.join(__dirname, ".."),
         shell: true,
         encoding: "utf8",
@@ -84,24 +98,24 @@ function npmAudit() {
 }
 
 /** Prints the verdict and returns the exit code. */
-function run({ audit, exceptions, today, log }) {
+function run({ audit, exceptions, today, log, scope = PRODUCTION }) {
     let result;
     try {
-        result = judge(parseReport(audit()), parseExceptions(exceptions()), today);
+        result = judge(parseReport(audit(scope.command)), parseExceptions(exceptions()), today, scope.notBlocking);
     } catch (error) {
         log(`Dependency audit could not run: ${error.message}`);
         return 2;
     }
     for (const { id, reviewBy } of result.accepted) log(`accepted  ${id} (review by ${reviewBy})`);
     for (const { id } of result.unused)
-        log(`unused    ${id}: no longer reported, remove it from audit-exceptions.json`);
+        log(`unused    ${id}: not reported here; remove it from audit-exceptions.json unless the other audit names it`);
     for (const { id, reviewBy, reason } of result.overdue)
         log(`OVERDUE   ${id}: review was due ${reviewBy} (${reason})`);
     for (const { id, name, severity, title, url } of result.blocking) {
         log(`BLOCKING  ${id} ${severity} in ${name}: ${title}${url ? ` ${url}` : ""}`);
     }
     if (result.blocking.length + result.overdue.length === 0) {
-        log("Dependency audit passed: no open high or critical advisory in production dependencies.");
+        log(`Dependency audit passed: no open ${scope.what}.`);
         return 0;
     }
     log(
@@ -110,7 +124,7 @@ function run({ audit, exceptions, today, log }) {
     return 1;
 }
 
-module.exports = { judge, parseExceptions, run };
+module.exports = { ALL, judge, parseExceptions, run };
 
 if (require.main === module) {
     process.exitCode = run({
@@ -118,5 +132,6 @@ if (require.main === module) {
         exceptions: () => fs.readFileSync(EXCEPTIONS_FILE, "utf8"),
         today: new Date().toISOString().slice(0, 10),
         log: console.log,
+        scope: process.argv.includes("--all") ? ALL : PRODUCTION,
     });
 }

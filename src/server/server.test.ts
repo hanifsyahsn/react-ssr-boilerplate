@@ -6,7 +6,7 @@ import { DEV_API_BASE_URL } from "./startupEnv";
 
 // The process entry itself (AD-39): the guards only protect a server if it stops on them before it listens.
 const { createApp, createMetrics, createShutdown, listen, loadDotenv, serveMetrics, shutdown } = vi.hoisted(() => {
-    const listen = vi.fn();
+    const listen = vi.fn((..._args: unknown[]) => ({}) as { keepAliveTimeout?: number });
     const shutdown = vi.fn();
     return {
         listen,
@@ -259,6 +259,11 @@ describe("server start (AD-39)", () => {
         await startServer({ ...PRODUCTION, METRICS_ADDRESS: ":9091" });
         expect(createApp).toHaveBeenCalledWith(expect.objectContaining({ metrics: "the metrics" }));
         expect(serveMetrics).toHaveBeenCalledExactlyOnceWith("the metrics", { port: 9091 }, expect.any(Function));
+    });
+
+    it("keeps an idle connection longer than nginx does (60 s), so nginx never sends a request on a closed one", async () => {
+        await startServer(PRODUCTION);
+        expect(listen.mock.results[0].value.keepAliveTimeout).toBeGreaterThan(60_000);
     });
 
     it.each([

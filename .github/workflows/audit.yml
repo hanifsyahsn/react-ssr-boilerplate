@@ -1,6 +1,7 @@
 name: Dependency audit
 
-# AD-38: a high or critical advisory in a production dependency fails, unless scripts/audit-exceptions.json accepts it.
+# AD-38: a high or critical advisory in a production dependency fails, a critical one also in a build or test tool,
+# unless scripts/audit-exceptions.json accepts it.
 # Weekly as well, because new advisories appear without any change here. Its own workflow, so a new advisory never
 # hides the lint and test results of ci.yml.
 on:
@@ -26,7 +27,9 @@ jobs:
           node-version: 24 # AD-36: the same major as the Dockerfile
       # No install: npm audit reads package-lock.json
       - run: npm run audit:prod
-      # Also after a finding above: both are worth knowing in one run
+      # Also after a finding above: all are worth knowing in one run
+      - run: npm run audit:all
+        if: ${{ !cancelled() }}
       - run: npm run audit:node
         if: ${{ !cancelled() }}
       # The rest of the Docker image: builds it and looks for known holes

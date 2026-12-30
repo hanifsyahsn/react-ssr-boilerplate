@@ -8,12 +8,14 @@ import pkg from "../../package.json";
 // AD-38: the dependency audit CI runs on every push and weekly (scripts/audit.js, CommonJS like the webpack configs).
 // npm's answer is faked here: tests never ask the real registry.
 const require = createRequire(import.meta.url);
-const { run } = require("../../scripts/audit.js") as {
+const { ALL, run } = require("../../scripts/audit.js") as {
+    ALL: object;
     run: (options: {
-        audit: () => string;
+        audit: (command: string) => string;
         exceptions: () => string;
         today: string;
         log: (line: string) => void;
+        scope?: object;
     }) => number;
 };
 
@@ -132,6 +134,47 @@ describe("dependency audit: accepted advisories (AD-38)", () => {
     });
 });
 
+describe("audit of every package, the build and test tools included (AD-38)", () => {
+    const auditAll = (npmOutput: string, exceptions: unknown[] = []) => {
+        const asked: string[] = [];
+        const code = run({
+            audit: (command) => {
+                asked.push(command);
+                return npmOutput;
+            },
+            exceptions: () => JSON.stringify(exceptions),
+            today: TODAY,
+            log: () => {},
+            scope: ALL,
+        });
+        return { code, asked };
+    };
+
+    it("asks npm about all of them, where the other one leaves the tools out", () => {
+        expect(auditAll(report({})).asked).toEqual(["npm audit --json"]);
+        const asked: string[] = [];
+        const note = (command: string) => {
+            asked.push(command);
+            return report({});
+        };
+        run({ audit: note, exceptions: () => "[]", today: TODAY, log: () => {} });
+        expect(asked).toEqual(["npm audit --omit=dev --json"]);
+    });
+
+    it.each([
+        ["critical", 1],
+        ["severe", 1], // a word npm adds later
+        ["high", 0],
+        ["moderate", 0],
+    ])("on a %s advisory ends with %i", (severity, code) => {
+        expect(auditAll(reportOf(advisory(HIGH, severity))).code).toBe(code);
+    });
+
+    it("passes on a critical one that was accepted with a reason", () => {
+        expect(auditAll(reportOf(advisory(HIGH, "critical")), [exception(HIGH)]).code).toBe(0);
+    });
+});
+
 describe("dependency audit: npm itself fails (AD-38)", () => {
     it.each([
         [
@@ -194,5 +237,7 @@ describe("dependency audit: this repo's setup (AD-38)", () => {
         expect(workflow).toMatch(/^\s+- cron: "\d+ \d+ \* \* \d"/m);
         expect(workflow).toMatch(/^\s+- run: npm run audit:prod$/m);
         expect(pkg.scripts["audit:prod"]).toBe("node scripts/audit.js");
+        expect(workflow).toMatch(/^\s+- run: npm run audit:all\n\s+if: \$\{\{ !cancelled\(\) \}\}$/m);
+        expect(pkg.scripts["audit:all"]).toBe("node scripts/audit.js --all");
     });
 });

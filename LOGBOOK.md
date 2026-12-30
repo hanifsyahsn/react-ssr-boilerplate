@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.63 · 2026-12-31 · fix · AD-38
+
+**No 502 now and then behind nginx, and the build tools are audited too**
+
+- Node closes a connection after 5 idle seconds. nginx keeps its connections to the app for 60 s (by default since 1.29.7) and may send the next request on one that is just closing: a 502. The server keeps them for 65 s now.
+- The redirects of a page to the login page or another address say `no-store`: some proxies keep a 302 that says nothing.
+- `npm run audit:all`, in the CI and weekly: a critical advisory in any package fails, also in a build or test tool, which is where a package that was taken over would run.
+- The end-to-end tests run on the server as it is; their own setting for idle connections is gone.
+- **For every derived repo:** the first line matters most (`server.keepAliveTimeout` in `server.tsx`).
+- Looked at and left: the metrics' port is not closed at a stop. The process ends by itself, and until then the last numbers can still be read.
+- Tests: 7 more; each of 7 rules was broken once to see its test fail. A connection idle for 62 s was used again on the production build.
+- Review (AD-23, Neon medium): round 1: nothing found.
+
+---
+
 ## 1.0.62 · 2026-12-31 · feature · AD-17
 
 **A slow endpoint can have a longer time limit than the others**

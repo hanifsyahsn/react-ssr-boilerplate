@@ -37,10 +37,11 @@ paths:
 ## Dependency audit (AD-38)
 
 - `npm run audit:prod` (`scripts/audit.js`): exit 1 on a high / critical advisory in a production dependency that `scripts/audit-exceptions.json` doesn't accept, or on an accepted one past its `reviewBy` date; exit 2 when the audit can't run (registry down, broken list). Reads `package-lock.json`, needs no install.
-- Runs in `.github/workflows/audit.yml`: every push and pull request, and Mondays, since advisories appear without a change here. A workflow of its own, so a new advisory never hides lint and test results. Not in `npm run check`, which works offline.
+- `npm run audit:all` (since 1.0.63, the same script and list): every package, the build and test tools too, but only a **critical** advisory fails. The tools never reach a server and a "high" there is mostly a slow pattern fed by our own files; a package that was taken over is reported as critical, and that one runs on our computers and in the CI.
+- Both run in `.github/workflows/audit.yml`: every push and pull request, and Mondays, since advisories appear without a change here. A workflow of its own, so a new advisory never hides lint and test results. Not in `npm run check`, which works offline.
 - GitHub runs the schedule only on the default branch and turns it off after 60 days without activity in a public repo (re-enable it in the Actions tab).
 - **When it fails:** update the package (same major) first. No fix, or only a major: check whether the vulnerable code is reached. Not reached or guarded: add the GHSA id with that reason and a `reviewBy` about three months ahead. Reached: fix it, never accept it.
-- **Overdue:** check the reason against the code again, then move the date. **`unused` line:** npm no longer reports it, delete the entry.
+- **Overdue:** check the reason against the code again, then move the date. **`unused` line:** that audit doesn't report it; not named by the other one either: delete the entry.
 - A moderate advisory never blocks. Listing one records the verdict, and keeps CI green if its severity is raised later.
 
 **The rest of the Docker image** (since 1.0.60): `npm run audit:image` (`scripts/audit-image.js`, the same workflow, so weekly too) builds the image and lets Grype look for known holes in Alpine's packages and in Node. It fails on a high or critical one **that has a fix**; one without is only named. npm packages are left to `audit:prod`. Needs Docker; the first run downloads about 100 MB (minutes on a slow line), kept in the Docker volume `image-audit-db`.

@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.62",
+  "version": "1.0.63",
   "main": "index.js",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -18,6 +18,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "npm run build && playwright test",
     "audit:prod": "node scripts/audit.js",
+    "audit:all": "node scripts/audit.js --all",
     "audit:node": "node scripts/node-release.js",
     "audit:image": "node scripts/audit-image.js",
     "check:size": "npm run build:client && node scripts/check-size.js",
