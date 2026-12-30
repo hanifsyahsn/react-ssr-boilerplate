@@ -213,7 +213,7 @@ const ALIGNMENT = `# Still to do since this repo was created (delete a line when
 - [ ] Which backend: its contract, the calls in \`src/server/apiAllowlist.ts\`, one or two login steps (AD-26), is sign-up open to everyone?
 - [ ] Another language than English: \`<html lang>\` in \`src/server/render.tsx\`, the titles in \`src/routes.ts\`.
 - [ ] Web push (AD-41): if the backend doesn't offer it, remove \`WebPushProvider\` / \`PushCard\` from \`App.tsx\` and \`PushSetting\` from the devices page. If it does: try a real notification on Android and on an iPhone before users get it.
-- [ ] CI on this repo's own Git server, and a red job blocks the merge into \`development\` and \`production\` (AD-04). Until then run \`npm run check\`, \`npm run build\`, \`test:e2e\`, \`check:image\`, \`check:secrets\` and \`audit:prod\` before each push.
+- [ ] CI on this repo's own Git server, and a red job blocks the merge into \`development\` and \`production\` (AD-04). Until then run \`npm run check\`, \`npm run build\`, \`check:size\`, \`test:e2e\`, \`check:image\`, \`check:secrets\` and \`audit:prod\` before each push.
 - [ ] Rules that still speak as the boilerplate: \`versioning.md\` (this repo deploys: patch per change, minor and tag per release), \`code-review.md\`, \`ci.md\`, \`images.md\`, \`fonts.md\`, and the lines about the About page.
 - [ ] Reviewer rules in \`.agent/rules/code-review.md\` (template in \`code-review.md\`).
 `;

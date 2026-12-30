@@ -13,5 +13,6 @@ cd "$FOLDER/check-app"
 npm ci --prefer-offline --no-audit --no-fund
 npm run check
 NODE_ENV=production npm run build
+node scripts/check-size.js
 git -c user.name=check -c user.email=check@example.com -c commit.gpgsign=false commit --quiet --message "First commit"
 npm run check:secrets

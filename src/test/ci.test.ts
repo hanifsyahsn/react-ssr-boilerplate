@@ -49,7 +49,7 @@ describe("what CI checks", () => {
     const jobs = jobsOf(read(".github/workflows/ci.yml"));
 
     it.each([
-        ["check", ["lint", "format:check", "typecheck", "test:coverage", "build"]],
+        ["check", ["lint", "format:check", "typecheck", "test:coverage", "build", "check:size"]],
         ["e2e", ["test:e2e"]],
         ["image", ["check:image"]],
         ["secrets", ["check:secrets"]],

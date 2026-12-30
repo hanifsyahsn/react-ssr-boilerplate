@@ -10,6 +10,18 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.59 · 2026-12-30 · enhance · AD-04
+
+**A change that makes the pages heavier than agreed is stopped by the CI**
+
+- `npm run check:size` measures what a visitor really downloads: what every page loads (115.6 kB now, 125 allowed) and each page's own code (2.8 kB for the largest, 5 allowed). The numbers stand in `scripts/size-budget.json`.
+- webpack's own warnings about sizes are off: they looked at the files before compression and were always there.
+- **For every derived repo:** take the script and the step in the CI, and set your own numbers.
+- Tests: 7 more; each of 7 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found.
+
+---
+
 ## 1.0.58 · 2026-12-30 · enhance · AD-34
 
 **Behind an open dialog or the loading overlay nothing can be used any more, by keyboard and screen reader either**

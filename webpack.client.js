@@ -48,6 +48,7 @@ module.exports = {
             },
         },
     },
+    performance: { hints: false }, // webpack looks at the sizes before compression; ours: scripts/check-size.js
     module: {
         rules: [
             {

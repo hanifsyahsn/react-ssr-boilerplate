@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.58",
+  "version": "1.0.59",
   "main": "index.js",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -19,6 +19,7 @@
     "test:e2e": "cross-env NODE_ENV=production npm run build && playwright test",
     "audit:prod": "node scripts/audit.js",
     "audit:node": "node scripts/node-release.js",
+    "check:size": "cross-env NODE_ENV=production npm run build:client && node scripts/check-size.js",
     "check:image": "bash scripts/check-image.sh",
     "check:secrets": "bash scripts/check-secrets.sh",
     "check:new-repo": "bash scripts/check-new-repo.sh",

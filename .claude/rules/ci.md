@@ -12,7 +12,7 @@ paths:
 
 | Job | Script | What it catches |
 |---|---|---|
-| `check` | `lint`, `format:check`, `typecheck`, `test:coverage`, `build` | the code (`npm run check` is the first four) |
+| `check` | `lint`, `format:check`, `typecheck`, `test:coverage`, `build`, `check:size` | the code (`npm run check` is the first four), and a page that got too heavy (`build.md`) |
 | `e2e` | `test:e2e` | the production build in real browsers (`e2e.md`) |
 | `image` | `check:image` | a broken `Dockerfile`, `build.sh` or `deploy.sh`, before a server does. Mock backend, on a copy of the tracked files, so your own `.env` and containers are never touched. Needs Docker; under two minutes |
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
