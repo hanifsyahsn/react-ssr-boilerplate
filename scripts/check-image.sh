@@ -60,9 +60,11 @@ for folder in /app /app/dist /app/dist/client /app/dist/server; do # one by one:
 done
 ok "runs as user 10001, which can't change the app's files"
 
-LEFT=$(docker exec "$NAME" sh -c 'cd /app && find . -path ./node_modules -prune -o \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -name "*.map" -o -name "*.ts" -o -name "*.tsx" \) -print')
+LEFT=$(docker exec "$NAME" sh -c 'cd /app && find . -path ./node_modules -prune -o \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -name "*.ts" -o -name "*.tsx" \) -print')
 [ -z "$LEFT" ] || fail "in the image, but doesn't belong there: $LEFT"
-ok "no settings, keys, source code or source maps in the image"
+MAPS=$(docker exec "$NAME" sh -c 'cd /app/dist && find client -name "*.map"; grep -rl "\"sourcesContent\"" . || true')
+[ -z "$MAPS" ] || fail "a source map is public or holds source code: $MAPS"
+ok "no settings, keys or source code in the image, and no source map among the public files"
 
 TOOLS=$(docker exec "$NAME" sh -c 'cd /app/node_modules && ls -d webpack typescript tailwindcss postcss @babel 2>/dev/null' | xargs || true)
 [ -z "$TOOLS" ] || fail "build tools in the image: $TOOLS"
@@ -81,6 +83,12 @@ for file in $FILES /favicon.ico /manifest.webmanifest /sw.js; do
     curl -fsS -o answer "$SITE$file" || fail "$file is missing in the image"
 done
 ok "the login page, and every script and stylesheet it names"
+
+BUNDLE=$(grep -oE '/_app/bundle\.[A-Za-z0-9]+\.js' <<<"$PAGE" | head -1)
+curl -fsS -H 'Content-Type: application/json' -d "{\"message\":\"check image\",\"stack\":\"at f ($SITE$BUNDLE:1:5000)\"}" "$SITE/client-errors"
+LINE=$(docker logs "$NAME" 2>&1 | grep 'check image' || true)
+grep -qE 'at f \(src/[^ ]+:[0-9]+:[0-9]+\)' <<<"$LINE" || fail "a browser's error isn't logged with our own file and line: $LINE"
+ok "an error in a browser is logged with our own file and line"
 
 METRICS=$(docker run --rm --network "$NAME" --entrypoint wget "$(docker inspect -f '{{.Image}}' "$NAME")" -T 5 -qO- "http://$NAME:9091/metrics")
 grep -q '^http_requests_total{method="GET",route="/auth/login",status="200"} ' <<<"$METRICS" || fail "the metrics don't count the login page"

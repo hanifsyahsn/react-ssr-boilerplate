@@ -10,6 +10,22 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.56 · 2026-12-30 · enhance · AD-43
+
+**An error in a visitor's browser is logged with our own file and line**
+
+- Before, the log said `bundle.92bae702.js:1:4821`, and finding out what that is took a build of that version by hand. Now it says `src/pages/login/LoginPage.tsx:120:9`, in Chromium and WebKit alike.
+- The build keeps the source maps it needs in `dist/source-maps`, apart from the public files and without the text of our code. The image check fails when one of them can be fetched.
+- Errors of the server itself name our files too (Node's `--enable-source-maps`), in production and in `npm run dev`.
+- An error nobody caught on the server is now a log line like every other, before the process ends and Docker starts it again. Before, it was plain text that a log collector doesn't recognise.
+- **For every derived repo:** the start command has a new flag, in the `Dockerfile` too.
+- **webpack 5.114.5**, for every repo on 5.114: its new minifier lost the places of half the login page, and the release notes name worse (lost calls, a wrong `this`). Nothing broken was seen here.
+- **Fixed in the tests of 1.0.55:** one more of them failed in a new repo whose description has a `&`; the CI job `new-repo` found it.
+- Tests: 12 more, and two in each real browser: from a click to the log line, and that the maps cover the built files from start to end; each of 14 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing found.
+
+---
+
 ## 1.0.55 · 2026-12-30 · feature
 
 **A page about one record is named after it, in the tab and where its address is shared**

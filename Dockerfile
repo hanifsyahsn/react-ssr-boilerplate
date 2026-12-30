@@ -11,7 +11,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Production bundles: minified, no source maps
+# Production bundles: minified; the source maps stay with the server and are never public (AD-43)
 RUN NODE_ENV=production npm run build
 
 FROM ${NODE_IMAGE}
@@ -31,4 +31,5 @@ USER 10001:10001
 EXPOSE 3000
 # Shown by `docker ps` (healthy / unhealthy) and read by monitoring; Docker itself doesn't restart an unhealthy container
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -q -T 3 -O /dev/null "http://127.0.0.1:${PORT:-3000}/healthz"
-CMD ["node", "dist/server/server.js"]
+# With the flag a stack in the log names our own files (AD-43)
+CMD ["node", "--enable-source-maps", "dist/server/server.js"]

@@ -139,14 +139,17 @@ describe("a page that loads its data on the server", () => {
 });
 
 describe("a page named after its data", () => {
-    const head = (res: request.Response) => ({
-        title: /<title>(.*)<\/title>/.exec(res.text)?.[1],
-        description: /<meta name="description" content="(.*)" \/>/.exec(res.text)?.[1],
-        shared: [
-            /<meta property="og:title" content="(.*)" \/>/.exec(res.text)?.[1],
-            /<meta property="og:description" content="(.*)" \/>/.exec(res.text)?.[1],
-        ],
-    });
+    const head = (res: request.Response) => {
+        const find = (tag: RegExp) => tag.exec(res.text)?.[1]?.replace(/&amp;/g, "&"); // an app's own name may hold one
+        return {
+            title: find(/<title>(.*)<\/title>/),
+            description: find(/<meta name="description" content="(.*)" \/>/),
+            shared: [
+                find(/<meta property="og:title" content="(.*)" \/>/),
+                find(/<meta property="og:description" content="(.*)" \/>/),
+            ],
+        };
+    };
     const both = (title: string, description: string) => ({ title, description, shared: [title, description] });
 
     it("has them in the first HTML, for link previews and search engines too", async () => {

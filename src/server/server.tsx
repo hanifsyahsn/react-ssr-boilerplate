@@ -54,6 +54,13 @@ process.on("unhandledRejection", (err) => {
     if (mayLogRejection()) log("ERROR", "[server] unhandled rejection", {}, err);
 });
 
+// Something broke outside any request: what the process still holds can't be trusted, so it ends, as Node does by itself.
+// Logged first like every other error; without this it is plain text a log collector doesn't recognise.
+process.on("uncaughtException", (err) => {
+    log("ERROR", "[server] uncaught exception, stopping", {}, err);
+    process.exit(1); // Docker starts the container again
+});
+
 const metrics = metricsAddress && createMetrics();
 
 const app = createApp({
@@ -63,6 +70,7 @@ const app = createApp({
     cspReportOnly,
     clientDir,
     clientAssets,
+    sourceMapsDir: path.resolve(__dirname, "../../dist/source-maps"),
     liveReloadMode,
     metrics,
     buildId: computeBuildId([

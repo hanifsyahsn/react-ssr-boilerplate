@@ -40,7 +40,7 @@ async function startServer(): Promise<RunningServer & { stop: () => Promise<void
     const output: string[] = [];
     const server: ChildProcess = spawn(
         process.execPath,
-        ["--require", "./e2e/keepConnections.cjs", "dist/server/server.js"],
+        ["--enable-source-maps", "--require", "./e2e/keepConnections.cjs", "dist/server/server.js"],
         { cwd: ROOT, env: serverEnv(port) }
     );
     server.stdout?.on("data", (chunk) => output.push(String(chunk)));

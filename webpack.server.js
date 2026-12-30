@@ -37,5 +37,6 @@ module.exports = {
     resolve: {
         extensions: [".ts", ".tsx", ".js", ".jsx"],
     },
-    devtool: isDev ? "inline-source-map" : false,
+    // Production: read by Node itself (`--enable-source-maps`), so a stack in the log names our own files. Not public.
+    devtool: isDev ? "inline-source-map" : "nosources-source-map",
 };

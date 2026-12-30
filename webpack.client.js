@@ -6,6 +6,7 @@ const { version } = require("./package.json");
 const { ClientAssetsManifestPlugin } = require("./webpack.assets");
 const { PrecompressPlugin } = require("./webpack.precompress");
 const { PublicFilesPlugin } = require("./webpack.public");
+const { PrivateSourceMapsPlugin } = require("./webpack.sourceMaps");
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -76,10 +77,12 @@ module.exports = {
         new PublicFilesPlugin(path.resolve(__dirname, "public")),
         new ClientAssetsManifestPlugin(path.resolve(__dirname, "dist/client-assets.json")),
         // Production only: a development rebuild has to be quick
-        ...(isDev ? [] : [new PrecompressPlugin()]),
+        ...(isDev
+            ? []
+            : [new PrecompressPlugin(), new PrivateSourceMapsPlugin(path.resolve(__dirname, "dist/source-maps"))]),
     ],
     resolve: {
         extensions: [".ts", ".tsx", ".js", ".jsx"],
     },
-    devtool: isDev ? "cheap-module-source-map" : false, // source maps only in dev
+    devtool: isDev ? "cheap-module-source-map" : false, // production: webpack.sourceMaps.js
 };

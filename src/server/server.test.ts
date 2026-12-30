@@ -1,5 +1,7 @@
 // @vitest-environment node
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppConfig } from "./app";
 import { DEV_API_BASE_URL } from "./startupEnv";
 
 // The process entry itself (AD-39): the guards only protect a server if it stops on them before it listens.
@@ -168,6 +170,26 @@ describe("server start (AD-39)", () => {
         (onRejection as (err: unknown) => void)(reason);
         expect(console.error).toHaveBeenLastCalledWith("[server] unhandled rejection", reason);
         expect(exit).not.toHaveBeenCalled();
+    });
+
+    it("logs an error nobody caught like every other one, then ends, so Docker starts it again", async () => {
+        const { exit } = await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
+        const [, onException] =
+            vi.mocked(process.on).mock.calls.find(([event]) => String(event) === "uncaughtException") ?? [];
+        expect(() => (onException as (err: unknown) => void)(new Error("a timer broke"))).toThrow(Exit);
+        expect(JSON.parse(String(vi.mocked(console.error).mock.lastCall?.[0]))).toMatchObject({
+            level: "ERROR",
+            msg: "[server] uncaught exception, stopping",
+            err: "Error: a timer broke",
+        });
+        expect(exit).toHaveBeenLastCalledWith(1);
+    });
+
+    it("reads the maps of its scripts from a folder that isn't public", async () => {
+        await startServer({ NODE_ENV: "production", API_BASE_URL: "http://api:8080" });
+        const [{ sourceMapsDir, clientDir }] = vi.mocked(createApp).mock.lastCall as unknown as [AppConfig];
+        expect(sourceMapsDir).toMatch(/dist.source-maps$/);
+        expect(path.relative(clientDir, sourceMapsDir as string)).toMatch(/^\.\./);
     });
 
     it.each([

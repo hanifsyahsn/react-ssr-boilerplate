@@ -1,6 +1,7 @@
 ---
 paths:
   - "webpack.*.js"
+  - "src/server/readableStack*"
   - "babel.config.js"
   - "postcss.config.js"
   - "tsconfig.json"
@@ -12,6 +13,7 @@ paths:
 
 - `webpack.client.js`: browser bundle `dist/client/_app/bundle.<hash>.js` + extracted CSS `_app/styles.<hash>.css` (MiniCssExtractPlugin, PostCSS with Tailwind v4; plugin order and AD-14 in `css-older-browsers.md`), `clean: true`. **AD-10:** the names carry a content hash, so a page only ever loads the files it was built with (a cached old `bundle.js` next to new HTML failed to hydrate: dead buttons until a refresh). `ClientAssetsManifestPlugin` (`webpack.assets.js`) writes their URL paths to `dist/client-assets.json` (outside `dist/client`, so it isn't served); what it holds and when it fails the build: "Files of the client build" below. The server reads it at startup (`src/server/clientAssets.ts`, `readClientAssets`) and refuses to start without it.
 - `PrecompressPlugin` (`webpack.precompress.js`, production only): `<name>.br` and `<name>.gz` next to every `_app/*.js` / `*.css`, made once at the strongest level; a copy that isn't smaller is left out. Served by `precompressed.ts` (`ssr-server.md` item 7).
+- **Source maps of a production build are never public** (AD-43, since 1.0.56): `PrivateSourceMapsPlugin` (`webpack.sourceMaps.js`) takes them out of the client build and writes them to `dist/source-maps`, where only the server reads them, for the stacks in reported errors (`ssr-server.md` item 8e). Files, lines and names only, never the source text (`noSources`). The server's own map lies next to `server.js` and is read by Node (`--enable-source-maps` in `npm start`, the `Dockerfile` and `npm run dev`). `check:image` fails when a map is among the public files or holds source text. **A minifier can lose places:** webpack 5.114 has one of its own (no longer Terser), and up to 5.114.4 it left half of the login page without any, and could drop calls; `e2e/client-errors.spec.ts` measures the built files.
 - Fonts named in the CSS (`.woff2`) → `_app/<name>.<hash>.woff2` (AD-35, `fonts.md`): cached like the bundle, not in the manifest.
 - Second client entry `sw` → `dist/client/sw.js` (AD-41, `web-push.md`): a fixed name at the root, outside `_app/`, so not in the manifest.
 - `webpack.server.js`: Node bundle `dist/server/server.js` (`target: "node"`, deps externalized with `webpack-node-externals`, CSS imports dropped with `ignore-loader`).

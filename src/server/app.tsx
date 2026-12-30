@@ -33,6 +33,7 @@ import { createNonce, registerCspReport, setPagePolicy } from "./csp";
 import { registerClientErrors } from "./clientErrors";
 import { registerHealthz } from "./healthz";
 import { MAX_FAILURES_LOGGED_PER_MINUTE, log, perMinute } from "./log";
+import { stackReader } from "./readableStack";
 import { registerRequestId, requestIdOf } from "./requestId";
 import type { Metrics } from "./metrics";
 import { registerRequestLog } from "./requestLog";
@@ -51,6 +52,8 @@ export interface AppConfig {
     clientDir: string;
     /** Hashed bundle and stylesheet the HTML names (AD-10), from dist/client-assets.json. */
     clientAssets: ClientAssets;
+    /** AD-43: folder with the maps of those scripts, for the stacks in reported errors. Never one that is served. */
+    sourceMapsDir?: string;
     liveReloadMode: LiveReloadMode;
     buildId: string;
     /**
@@ -121,7 +124,10 @@ export function createApp(config: AppConfig): Express {
     registerCspReport(app, () => config.metrics?.countReport("csp"));
 
     // AD-43: where the page's inline script reports an error in the visitor's browser.
-    registerClientErrors(app, () => config.metrics?.countReport("error"));
+    registerClientErrors(app, {
+        onReport: () => config.metrics?.countReport("error"),
+        readStack: config.sourceMapsDir ? stackReader(config.sourceMapsDir) : undefined,
+    });
 
     if (config.liveReloadMode !== "off") {
         registerLiveReloadEndpoint(app, config.buildId, config.isDev);

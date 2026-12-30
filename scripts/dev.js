@@ -106,7 +106,7 @@ if (require.main === module) {
     const close = dev({
         configs: [require("../webpack.client.js"), require("../webpack.server.js")],
         startServer: () =>
-            spawn(process.execPath, ["dist/server/server.js"], {
+            spawn(process.execPath, ["--enable-source-maps", "dist/server/server.js"], {
                 cwd: root,
                 stdio: ["inherit", "inherit", "inherit", "ipc"],
             }),

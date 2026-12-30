@@ -1,4 +1,6 @@
+import { readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
+import { SourceMap } from "node:module";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, open, test } from "./fixtures";
@@ -49,6 +51,46 @@ test("an error in the page ends up in the server's log once, without the page's 
     expect(lines[0]?.browser).toContain("Mozilla");
     // The error was on purpose: the guard in the fixture must have seen it, and nothing else.
     expect(problems.splice(0)).toEqual(["script error: e2e uncaught"]);
+});
+
+test("an error in our own code is logged with the file and line we wrote, not the minified one", async ({
+    page,
+    server,
+    problems,
+}) => {
+    await open(page, "/");
+    await sendDirectly(page);
+    // Something the app calls itself on a page change, so the error comes out of the built script.
+    await page.evaluate(() => {
+        window.scrollTo = () => {
+            throw new Error("e2e own code");
+        };
+    });
+    await page.getByRole("navigation").getByRole("link", { name: "Login" }).click();
+    const [line] = await loggedErrors(server.output, "e2e own code");
+    expect(line?.stack).toMatch(/\bsrc\/components\/page-change\/index\.tsx:\d+:\d+/);
+    expect(line?.stack).not.toContain("/_app/bundle.");
+    expect(problems.splice(0).join()).toContain("e2e own code");
+});
+
+test("the built scripts have a place in our files from start to end, so no error names the wrong one", () => {
+    // A minifier can lose the places of half a page without a word; every error there would name the last line it kept.
+    const LONGEST_WITHOUT_PLACE = 2000; // characters; a long text or CSS in the code has only one
+    const gaps = readdirSync("dist/source-maps").flatMap((name) => {
+        const map = new SourceMap(JSON.parse(readFileSync(`dist/source-maps/${name}`, "utf8")));
+        const lines = readFileSync(`dist/client/_app/${name.replace(/\.map$/, "")}`, "utf8").split("\n");
+        return lines.flatMap((text, line) => {
+            const places = Array.from({ length: Math.ceil(text.length / LONGEST_WITHOUT_PLACE) }, (_, i) => {
+                const entry = map.findEntry(line, i * LONGEST_WITHOUT_PLACE);
+                return "generatedColumn" in entry && entry.generatedLine === line ? entry.generatedColumn : -1;
+            });
+            return places
+                .filter((place, i) => i > 0 && place === places[i - 1])
+                .map((place) => `${name}:${line + 1}:${place}`);
+        });
+    });
+    expect(readdirSync("dist/source-maps").length).toBeGreaterThan(5);
+    expect(gaps).toEqual([]);
 });
 
 /** The app behind a server that breaks its bundle: Playwright's own way to change an answer is what loses beacons. */
