@@ -131,7 +131,7 @@ function runScript(mode: LiveReloadMode) {
     const latest = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
     const leave = () => page.dispatchEvent(new Event("pagehide"));
     const show = (persisted: boolean) => page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
-    return { reload, setTimeoutFake, clearTimeoutFake, latest, leave, show };
+    return { page, reload, setTimeoutFake, clearTimeoutFake, latest, leave, show };
 }
 
 const banner = () => document.getElementById("__livereload-prompt");
@@ -219,6 +219,69 @@ describe("live reload client script in development: a stream", () => {
         (banner()!.firstElementChild as HTMLElement).click();
         expect(banner()).not.toBeNull();
         expect(reload).not.toHaveBeenCalled();
+    });
+
+    describe("a build the tab can take over by itself (npm run dev)", () => {
+        /** The answer of src/client/hotUpdate.ts, given when the test wants it. */
+        function hotTab(mode: LiveReloadMode = "auto") {
+            const tab = runScript(mode);
+            const answers: ((done: boolean) => void)[] = [];
+            const hotUpdate = vi.fn((_build: string, _css: string) => new Promise((resolve) => answers.push(resolve)));
+            Object.assign(tab.page, { __hotUpdate: hotUpdate });
+            const answer = async (done: boolean) => {
+                answers.shift()?.(done);
+                await Promise.resolve();
+                await Promise.resolve();
+            };
+            return { ...tab, hotUpdate, answer };
+        }
+
+        it("isn't loaded again once the change is taken over, and is that build from then on", async () => {
+            const { reload, latest, hotUpdate, answer } = hotTab();
+            latest().emit("build-2 hash-2 /_app/styles.2.css");
+            expect(hotUpdate).toHaveBeenCalledExactlyOnceWith("hash-2", "/_app/styles.2.css");
+            await answer(true);
+            latest().emit("build-2 hash-2 /_app/styles.2.css"); // the stream connects again
+            expect(hotUpdate).toHaveBeenCalledOnce();
+            latest().emit("build-1 hash-1 /_app/styles.1.css"); // the change undone: news for this tab
+            expect(hotUpdate).toHaveBeenCalledTimes(2);
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it("takes an undo that comes while the change is still being taken over", async () => {
+            const { latest, hotUpdate, answer } = hotTab();
+            latest().emit("build-2 hash-2 /_app/styles.2.css");
+            latest().emit("build-1 hash-1 /_app/styles.1.css"); // this tab still says it is build-1
+            expect(hotUpdate).toHaveBeenLastCalledWith("hash-1", "/_app/styles.1.css");
+            await answer(true);
+            await answer(true);
+            expect(hotUpdate).toHaveBeenCalledTimes(2);
+        });
+
+        it("loads the page again when it can't be taken over", async () => {
+            const { reload, latest, answer } = hotTab();
+            latest().emit("build-2 hash-2 /_app/styles.2.css");
+            expect(reload).not.toHaveBeenCalled();
+            await answer(false);
+            expect(reload).toHaveBeenCalledOnce();
+        });
+
+        it("loads the page again when the app hasn't started yet, or the server wasn't started by npm run dev", () => {
+            const early = runScript("auto");
+            early.latest().emit("build-2 hash-2 /_app/styles.2.css");
+            expect(early.reload).toHaveBeenCalledOnce();
+            const { reload, latest, hotUpdate } = hotTab();
+            latest().emit("build-2");
+            expect(reload).toHaveBeenCalledOnce();
+            expect(hotUpdate).not.toHaveBeenCalled();
+        });
+
+        it("prompt mode: still asks first", () => {
+            const { latest, hotUpdate } = hotTab("prompt");
+            latest().emit("build-2 hash-2 /_app/styles.2.css");
+            expect(hotUpdate).not.toHaveBeenCalled();
+            expect(banner()).not.toBeNull();
+        });
     });
 
     it("connects again a second after the connection is closed", () => {
@@ -544,7 +607,7 @@ describe("/__livereload endpoint in development", () => {
     function connect() {
         let handler!: (req: any, res: any) => void;
         const app = { get: (_path: string, h: typeof handler) => (handler = h) } as any;
-        registerLiveReloadEndpoint(app, "build-xyz", true, "0.0.0");
+        registerLiveReloadEndpoint(app, { buildId: "build-xyz", isDev: true, minimum: "0.0.0" });
 
         const req = new EventEmitter();
         const res = { set: vi.fn(), flushHeaders: vi.fn(), write: vi.fn() };

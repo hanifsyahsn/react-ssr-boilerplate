@@ -574,6 +574,20 @@ describe("live reload wiring", () => {
         expect(res.body).toBe("retry: 500\ndata: abc123\n\n");
     });
 
+    it("in npm run dev also names webpack's build and the stylesheet, for a tab that can take over just the change", () => {
+        const write = vi.fn();
+        const get = vi.spyOn(express.application, "get");
+        testApp({ liveReloadMode: "auto", buildId: "abc123", hotBuild: "hash-1" });
+        const handler = get.mock.calls.find(([route]) => route === "/__livereload")?.[1] as unknown as (
+            req: object,
+            res: object
+        ) => void;
+        get.mockRestore();
+        const on = (_event: string, close: () => void) => close();
+        handler({ on }, { set: vi.fn(), flushHeaders: vi.fn(), write });
+        expect(write).toHaveBeenCalledExactlyOnceWith(`retry: 500\ndata: abc123 hash-1 ${TEST_CLIENT_ASSETS.css}\n\n`);
+    });
+
     it("in production answers at once and holds no connection; a tab from an older version still understands it", async () => {
         const app = testApp({ liveReloadMode: "prompt", buildId: "abc123", isDev: false });
         const page = await request(app).get("/");

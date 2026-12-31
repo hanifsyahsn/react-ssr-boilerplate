@@ -66,7 +66,16 @@ const LISTEN = `
             var es, retry;
             function connect() {
                 es = new EventSource("${ENDPOINT}");
-                es.onmessage = function (e) { heard(e.data); };
+                es.onmessage = function (e) {
+                    var parts = e.data.split(" "); // the build, and for a hot replacement: webpack's name for it, the stylesheet
+                    if (mode !== "auto" || !parts[1] || !window.__hotUpdate) return heard(parts[0]);
+                    if (parts[0] === (told || buildId)) return; // the last one heard of, also while it is being taken over
+                    told = parts[0];
+                    window.__hotUpdate(parts[1], parts[2]).then(function (done) {
+                        if (done) buildId = parts[0];
+                        else location.reload();
+                    });
+                };
                 es.onerror = function () {
                     if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, 1000);
                 };
@@ -194,7 +203,16 @@ ${isDev ? LISTEN : ASK}
     `;
 }
 
-export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev: boolean, minimum: string): void {
+export interface LiveReloadEndpoint {
+    buildId: string;
+    isDev: boolean;
+    /** The oldest version an open tab may go on with. */
+    minimum: string;
+    /** `npm run dev`: webpack's name for the browser build and its stylesheet, for a tab that can take over just the change. */
+    hot?: { build: string; css: string };
+}
+
+export function registerLiveReloadEndpoint(app: Express, { buildId, isDev, minimum, hot }: LiveReloadEndpoint): void {
     if (!isDev) {
         app.get(ENDPOINT, (req: Request, res: Response) => {
             res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
@@ -213,7 +231,7 @@ export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev:
             "X-Accel-Buffering": "no", // keep nginx from buffering the stream
         });
         res.flushHeaders();
-        res.write(`retry: 500\ndata: ${buildId}\n\n`);
+        res.write(`retry: 500\ndata: ${buildId}${hot ? ` ${hot.build} ${hot.css}` : ""}\n\n`);
         const ping = setInterval(() => res.write(": ping\n\n"), 30000);
         req.on("close", () => clearInterval(ping));
     });

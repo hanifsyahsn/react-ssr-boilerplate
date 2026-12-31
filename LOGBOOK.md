@@ -10,6 +10,20 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.66 · 2026-12-31 · enhance
+
+**While developing, a save shows in the open tab without a refresh**
+
+- `npm run dev` swaps a saved component or stylesheet in the open tab in one to two seconds. What was typed in a form stays, also after a mistake in the code was mended.
+- What can't be swapped refreshes the page as before: the store, the routes, a page file that exports more than its component, and the server's own code.
+- **Nothing changes for visitors:** all of it is in `webpack.hot.js`, which only `npm run dev` reads, and the browser tests refuse a production build with any of it inside.
+- Two packages for development: `@pmmmwh/react-refresh-webpack-plugin` and `react-refresh`.
+- **For every derived repo:** optional, it only makes developing nicer.
+- Tests: 28 more; four of them run `npm run dev` with an open tab, in a copy of the project. Each of 17 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: two findings (update files the browser could keep for a year; an undo during a swap was missed), fixed with its two remarks; round 2: nothing found, one remark about a test, fixed.
+
+---
+
 ## 1.0.65 · 2026-12-31 · feature
 
 **A release can require open tabs to refresh**

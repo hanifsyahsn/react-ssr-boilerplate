@@ -75,6 +75,7 @@ const app = createApp({
     clientAssets,
     sourceMapsDir: path.resolve(__dirname, "../../dist/source-maps"),
     liveReloadMode,
+    hotBuild: isDev ? process.env.HOT_BUILD : undefined, // from scripts/dev.js
     metrics,
     buildId: computeBuildId([
         // The bundle names every page's hashed file, so it changes whenever one of them does.

@@ -31,7 +31,7 @@ With a real backend, leave `MOCK_AUTH` out and set `API_BASE_URL`: every allowed
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | builds, starts, and starts again on every change |
+| `npm run dev` | builds, starts, and shows every save in the open tab |
 | `npm test` | unit and integration tests; `npm run test:watch` while you work |
 | `npm run check` | lint, types, tests with coverage: what CI runs |
 | `npm run test:e2e` | production build and the tests in real browsers (once before: `npx playwright install chromium webkit`) |

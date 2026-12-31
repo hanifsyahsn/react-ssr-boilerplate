@@ -58,6 +58,8 @@ export interface AppConfig {
     sourceMapsDir?: string;
     liveReloadMode: LiveReloadMode;
     buildId: string;
+    /** `npm run dev`: webpack's name for the browser build (webpack.hot.js). */
+    hotBuild?: string;
     /** The oldest version an open tab may go on with. Left out: `MINIMUM_VERSION`. */
     minimumVersion?: string;
     /**
@@ -134,7 +136,12 @@ export function createApp(config: AppConfig): Express {
     });
 
     if (config.liveReloadMode !== "off") {
-        registerLiveReloadEndpoint(app, config.buildId, config.isDev, config.minimumVersion ?? MINIMUM_VERSION);
+        registerLiveReloadEndpoint(app, {
+            buildId: config.buildId,
+            isDev: config.isDev,
+            minimum: config.minimumVersion ?? MINIMUM_VERSION,
+            hot: config.hotBuild ? { build: config.hotBuild, css: config.clientAssets.css } : undefined,
+        });
     }
 
     // AD-10: hashed names never change content, so a year and `immutable` (no revalidation).

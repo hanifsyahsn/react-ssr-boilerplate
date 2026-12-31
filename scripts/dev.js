@@ -1,5 +1,6 @@
 // `npm run dev`: webpack stays on and rebuilds only what a saved file touches, for the browser and for the server, and
-// the server starts again when something came out different. Open tabs refresh by themselves (src/server/liveReload.ts).
+// the server starts again when something came out different. Open tabs take over what they can (webpack.hot.js) and
+// refresh by themselves for the rest (src/server/liveReload.ts).
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const webpack = require("webpack");
@@ -8,7 +9,7 @@ const webpack = require("webpack");
 const FORCE_STOP_MS = 2000;
 
 /**
- * Returns a function that ends it all. `startServer` starts the built server, with a channel, and returns its process; `failed` is called
+ * Returns a function that ends it all. `startServer` starts the built server, with a channel, and returns its process (`browserHash`: see below); `failed` is called
  * when webpack gave up and watches no longer.
  */
 function dev({ configs, startServer, log, failed }) {
@@ -21,9 +22,13 @@ function dev({ configs, startServer, log, failed }) {
     /** The files of each build as it is now, and the ones the running server was started with. */
     const files = new Map();
     let inUse = new Set();
+    /** Every step from one build to the next (webpack.hot.js) since the start: a tab that was asleep takes them all. */
+    const updates = new Set();
+    /** webpack's name for the browser build as it is now, which the page compares with its own. */
+    let browserHash;
 
     const start = () => {
-        server = startServer();
+        server = startServer({ browserHash });
         server.once("exit", (code) => {
             clearTimeout(forceStop);
             server = undefined;
@@ -52,7 +57,12 @@ function dev({ configs, startServer, log, failed }) {
         // is fine while the other isn't doesn't clean them away.
         configs.map((config) => ({
             ...config,
-            output: { ...config.output, clean: config.output.clean && { keep: (file) => inUse.has(file) } },
+            output: {
+                ...config.output,
+                clean: config.output.clean && {
+                    keep: (file) => inUse.has(file) || updates.has(file) || file === config.output.clean.keep,
+                },
+            },
             optimization: { ...config.optimization, emitOnErrors: false },
         }))
     );
@@ -73,6 +83,11 @@ function dev({ configs, startServer, log, failed }) {
             else broken.delete(compilation.compiler);
             if (compilation.emittedAssets.size > 0) changed = true;
             files.set(compilation.compiler, Object.keys(compilation.assets));
+            if (!stats.hasErrors()) {
+                for (const file of Object.keys(compilation.assets))
+                    if (file.includes(".hot-update.")) updates.add(file);
+                if (compilation.name === "browser") browserHash = stats.hash;
+            }
             if (stats.hasErrors() || stats.hasWarnings())
                 log(stats.toString({ preset: "errors-warnings", colors: Boolean(process.stdout.isTTY) }));
         }
@@ -103,11 +118,13 @@ if (require.main === module) {
     const root = path.join(__dirname, "..");
     // Before the configs are read: they choose by it, also whether the built server is a development one.
     process.env.NODE_ENV = "development";
+    const { hotConfigs } = require("../webpack.hot.js");
     const close = dev({
-        configs: [require("../webpack.client.js"), require("../webpack.server.js")],
-        startServer: () =>
+        configs: [...hotConfigs(require("../webpack.client.js")), require("../webpack.server.js")],
+        startServer: ({ browserHash }) =>
             spawn(process.execPath, ["--enable-source-maps", "dist/server/server.js"], {
                 cwd: root,
+                env: { ...process.env, HOT_BUILD: browserHash },
                 stdio: ["inherit", "inherit", "inherit", "ipc"],
             }),
         log: console.log,

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Compiler } from "webpack";
+import { type Compiler, HotModuleReplacementPlugin } from "webpack";
 import pkg from "../../package.json";
 
 // `npm run dev` (scripts/dev.js) with the real webpack in watch mode, on two tiny builds in a folder of its own. Only
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const { dev } = require("../../scripts/dev.js") as {
     dev: (options: {
         configs: object[];
-        startServer: () => FakeServer;
+        startServer: (info: { browserHash?: string }) => FakeServer;
         log: (line: string) => void;
         failed: () => void;
     }) => () => Promise<void>;
@@ -42,6 +42,10 @@ const quiet = () => new Promise((resolve) => setTimeout(resolve, 200));
 describe("npm run dev", { timeout: 45_000 }, () => {
     let folder: string;
     let servers: FakeServer[];
+    /** What each server is told about the browser's build. */
+    let hashes: (string | undefined)[];
+    /** With hot replacement, like webpack.hot.js. */
+    let hot: boolean;
     let lines: string[];
     let builds: Record<string, number>;
     let close: () => Promise<void>;
@@ -57,17 +61,19 @@ describe("npm run dev", { timeout: 45_000 }, () => {
             .map((file) => readFileSync(path.join(folder, "dist", name, file), "utf8"))
             .join();
     const config = (name: string) => ({
+        name,
         mode: "development",
         devtool: false,
         context: folder,
         entry: `./${name}.js`,
         output: {
             path: path.join(folder, "dist", name),
-            clean: true,
+            clean: hot ? { keep: "sw.js" } : true,
             filename: name === "browser" ? hashed : "main.js",
         },
         plugins: [
             ...(name === "browser" ? ownPlugins : []),
+            ...(name === "browser" && hot ? [new HotModuleReplacementPlugin()] : []),
             {
                 apply: (compiler: Compiler) => {
                     compiler.hooks.done.tap("count", () => {
@@ -97,7 +103,8 @@ describe("npm run dev", { timeout: 45_000 }, () => {
     function run() {
         close = dev({
             configs: [config("browser"), config("server")],
-            startServer: () => {
+            startServer: ({ browserHash }) => {
+                hashes.push(browserHash);
                 const server = new FakeServer();
                 servers.push(server);
                 return server;
@@ -110,6 +117,8 @@ describe("npm run dev", { timeout: 45_000 }, () => {
     beforeEach(() => {
         folder = mkdtempSync(path.join(os.tmpdir(), "dev-"));
         servers = [];
+        hashes = [];
+        hot = false;
         lines = [];
         builds = {};
         ownPlugins = [];
@@ -120,6 +129,7 @@ describe("npm run dev", { timeout: 45_000 }, () => {
     });
     afterEach(async () => {
         await close();
+        vi.restoreAllMocks();
         rmSync(folder, { recursive: true, force: true });
     });
 
@@ -215,6 +225,35 @@ describe("npm run dev", { timeout: 45_000 }, () => {
         await started(2);
         await saveAndBuild("browser", "console.log('browser 4')");
         expect(built("browser")).not.toContain("browser 1");
+    });
+
+    it("tells each server which browser build it serves, and keeps every step between them for a tab that was asleep", async () => {
+        hot = true;
+        mkdirSync(path.join(folder, "dist", "browser"), { recursive: true });
+        writeFileSync(path.join(folder, "dist", "browser", "sw.js"), "another build's file");
+        writeFileSync(path.join(folder, "dist", "browser", "main.old.hot-update.js"), "from the last time");
+        run();
+        await started(1);
+        const now = Date.now;
+        for (const n of [2, 3, 4]) {
+            // webpack keeps old files for 10 seconds by itself; a tab sleeps longer.
+            vi.spyOn(Date, "now").mockImplementation(() => now() + n * 60_000);
+            save("browser", `console.log('browser ${n}')`);
+            await vi.waitFor(() => expect(servers[n - 2].disconnect).toHaveBeenCalledTimes(1), WAIT);
+            servers[n - 2].end();
+            await started(n);
+        }
+        expect(new Set(hashes).size).toBe(4);
+        const steps = files("browser").filter((file) => file.endsWith(".hot-update.json"));
+        expect(steps.sort()).toEqual(
+            hashes
+                .slice(0, 3)
+                .map((hash) => `main.${hash}.hot-update.json`)
+                .sort()
+        );
+        expect(files("browser")).toContain("sw.js");
+        expect(files("browser")).not.toContain("main.old.hot-update.js");
+        expect(files("browser").filter((file) => /^main\.\w{8}\.js$/.test(file)).length).toBeLessThan(4);
     });
 
     it("shows a mistake our own build plugins find like any other error, and goes on once it is fixed", async () => {

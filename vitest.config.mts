@@ -26,6 +26,8 @@ export default defineConfig({
                 // Process entry point: only reads env vars and calls listen().
                 // Everything it wires up is covered through createApp().
                 "src/server/server.tsx",
+                // Hands webpack's own variables to hotUpdate.ts; runs in e2e/hot.spec.ts.
+                "src/client/hot.ts",
             ],
             reporter: ["text", "html", "lcov"],
             // CI fails when coverage drops below these. Raise them, never lower
