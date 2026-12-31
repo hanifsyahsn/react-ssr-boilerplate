@@ -10,6 +10,19 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.69 · 2026-12-31 · development · AD-04
+
+**A repo on another Git server gets its CI too: a `Jenkinsfile`**
+
+- It runs the same scripts as the workflows on GitHub, one after another. A red one doesn't hide the next, and the build is red at the end, with a message on Telegram.
+- Weekly as well, on `master` and `production`: a hole in a package or in the image becomes known without a change.
+- What the machine needs stands at the top of the file. It only checks, it deploys nothing.
+- Tried in a throwaway Jenkins with stand-ins for the commands. The first run on a real one is still to come.
+- **For every derived repo on another Git server:** take the file over; nothing has to be changed in it.
+- Nothing in the app itself changed, so no review round. Tests: 2 more.
+
+---
+
 ## 1.0.68 · 2026-12-31 · development
 
 **How many visitors one server can take is measured now**

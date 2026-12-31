@@ -61,6 +61,29 @@ describe("what CI checks", () => {
         expect(jobs[name]).not.toMatch(/continue-on-error|\|\| true/);
     });
 
+    it("Jenkins, for a repo on another Git server, runs the same scripts, and a failure is never waved through", () => {
+        const jenkinsfile = read("Jenkinsfile");
+        const run = [...jenkinsfile.matchAll(/^ +check\('(\S+)'\)$/gm)].map((match) => match[1]);
+        const audit = [...read(".github/workflows/audit.yml").matchAll(/run: npm run (\S+)$/gm)].map(
+            (match) => match[1]
+        );
+        const here = ["check", "e2e", "image", "secrets"].flatMap((name) =>
+            [...jobs[name].matchAll(/run: npm run (\S+)$/gm)].map((match) => match[1])
+        );
+        expect(run).toEqual([...here, ...audit]);
+        // Every one runs, also after a red one, and the build is red at the end.
+        expect(jenkinsfile.match(/catchError\(.*\)/g)).toEqual(
+            Array(2).fill("catchError(buildResult: 'FAILURE', stageResult: 'FAILURE')")
+        );
+        expect(jenkinsfile).not.toMatch(/\|\| true/);
+    });
+
+    it("Jenkins never puts a password into a command itself: it would stand in the build's log", () => {
+        const parts = read("Jenkinsfile").split("'''"); // every second one is a script in single quotes: left to the shell
+        expect(parts.filter((_, i) => i % 2 === 1).join("")).toMatch(/bot\$\{TG_TOKEN\}\//);
+        expect(parts.filter((_, i) => i % 2 === 0).join("")).not.toMatch(/\$\{?TG_/);
+    });
+
     it("a newer push stops the older run, but every commit on master, development and production keeps its result", () => {
         const [, kept] =
             /^concurrency:\n {2}group: ci-\$\{\{ contains\(fromJSON\('(\[.+\])'\), github\.ref\) && github\.run_id \|\| github\.ref \}\}\n {2}cancel-in-progress: true\n/m.exec(

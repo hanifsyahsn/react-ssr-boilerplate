@@ -8,7 +8,7 @@ paths:
 ---
 # CI (AD-04)
 
-**Mandatory (owner, 2026-12-28):** a repo isn't done without a CI that runs on its own Git server, and a red job blocks the merge. GitHub Actions runs only for this public repo; a repo on another Git server calls the same scripts from that server's CI (Jenkins is planned for 2027). So **every check is a script in `package.json`**, and the CI file only calls it.
+**Mandatory (owner, 2026-12-28):** a repo isn't done without a CI that runs on its own Git server, and a red job blocks the merge. GitHub Actions runs only for this public repo; a repo on another Git server calls the same scripts from that server's CI (Jenkins, planned for 2027: `Jenkinsfile`). So **every check is a script in `package.json`**, and the CI file only calls it.
 
 | Job | Script | What it catches |
 |---|---|---|
@@ -18,6 +18,11 @@ paths:
 | `secrets` | `check:secrets` | a password, key or token in **any** commit (gitleaks). Needs Docker and the whole history. Fails too when not one commit could be read: gitleaks itself calls that "no leaks found" (since 1.0.53) |
 | `new-repo` | `check:new-repo` | a new repo made from this one that would not install, pass its checks or build (`new-repo.md`; only here, a derived repo has no such job) |
 | `audit` (`audit.yml`) | `audit:prod`, `audit:all`, `audit:node`, `audit:image` | a known hole in a package, in Node or in the rest of the Docker image (`build.md`), also weekly |
+
+**`Jenkinsfile`** (since 1.0.69; the shape is the Go backend's): the same scripts one after another, a red one doesn't stop the next, the build is red at the end; weekly on `master` and `production`; a newer push ends the older run, not on `master`, `development` and `production`; a Telegram message when red. A test keeps its list equal to the workflows'. This repo itself runs only on GitHub.
+- **Setting it up:** what the machine needs is at the top of the file. On the Git server: a multibranch job, a webhook on push, and both deployed branches locked. Whether that server can refuse a merge on a red build is to be checked there; until then whoever merges looks first.
+- **Checked on 2026-12-31** in a throwaway Jenkins (LTS, plugins `workflow-aggregator`, `credentials-binding`, `plain-credentials`) with stand-ins for `npm`, `npx`, `node` and `curl`: order, going on after a red one, the traces kept, the token hidden in the log, the weekly run and the ending of older runs per branch. Not checked: the real scripts on a Jenkins machine, the webhook, a real message.
+- It only checks. Deploying from Jenkins is its own decision.
 
 **The workflow files (tested, `src/test/ci.test.ts`):** the token can only read the code and isn't left on disk; every action is pinned to a commit with its version behind it (a tag can be moved to other code); every job has a time limit; a newer push cancels the older run, except on `master`, `development` and `production`. To update an action: `git ls-remote --tags https://github.com/actions/<name>.git`, take the commit of the new version, change both.
 
