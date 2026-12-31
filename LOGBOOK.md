@@ -10,6 +10,24 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.67 · 2026-12-31 · feature · AD-18
+
+**A deploy without a moment away, for apps that need it (blue-green)**
+
+- **New, off by default: `DEPLOY_STRATEGY=bluegreen` in a server's `.env`.** The new version starts next to the running one, and nginx sends visitors to it only once it answers with its version. The old one finishes its requests and is kept, stopped.
+- **`./deploy.sh rollback`** goes back to it in seconds.
+- A version that doesn't start, or a wrong `.env`, no longer takes the site down with this setting: the old one never stopped.
+- It needs two more free ports and one change to nginx on the server; the steps are in `.env.example`. The script checks them first and changes nothing when one is missing.
+- **Without the setting a deploy goes as before**, with one difference: when Docker can't start the container at once (the port of the one before isn't free yet), it tries once more after 3 s.
+- **For every derived repo:** optional; `deploy.sh`, `docker-compose.yml` and `.env.example` go together.
+- Tests: `npm run check:image` deploys with real containers while requests keep coming, and every one must be answered: first deploy, the two taking turns, going back, and deploys that fail in five ways. nginx itself is a stand-in there. Each of 11 rules was broken once to see the check fail.
+- Existing test that changed: the one on what `check-image.sh` must not take from the shell now reads the settings out of `docker-compose.yml` and `deploy.sh` instead of a fixed list.
+- Not tested: a real nginx, and the second try after 3 s.
+- Review (AD-23, Neon high): round 1: three findings (a change to nginx's file that couldn't be written still stopped the old version; another app's file on the same server passed for this one's; a rollback could pick a much older version), fixed with its remarks; round 2: nothing found.
+- Corrected: the numbers of tests in the entries of 1.0.65 and 1.0.66.
+
+---
+
 ## 1.0.66 · 2026-12-31 · enhance
 
 **While developing, a save shows in the open tab without a refresh**
@@ -19,7 +37,7 @@ A repo created from this boilerplate replaces these entries with its own first o
 - **Nothing changes for visitors:** all of it is in `webpack.hot.js`, which only `npm run dev` reads, and the browser tests refuse a production build with any of it inside.
 - Two packages for development: `@pmmmwh/react-refresh-webpack-plugin` and `react-refresh`.
 - **For every derived repo:** optional, it only makes developing nicer.
-- Tests: 28 more; four of them run `npm run dev` with an open tab, in a copy of the project. Each of 17 rules was broken once to see its test fail.
+- Tests: 25 more; four of them run `npm run dev` with an open tab, in a copy of the project. Each of 17 rules was broken once to see its test fail.
 - Review (AD-23, Neon medium): round 1: two findings (update files the browser could keep for a year; an undo during a swap was missed), fixed with its two remarks; round 2: nothing found, one remark about a test, fixed.
 
 ---
@@ -34,7 +52,7 @@ A repo created from this boilerplate replaces these entries with its own first o
 - It takes up to 5 minutes, or until the visitor comes back to the tab, as with the notice. A tab opened before this version only knows the notice. `LIVE_RELOAD=off` turns both off.
 - **For every derived repo:** take it over before the first release that needs it, since only tabs opened after that know the dialog.
 - Existing tests that changed: the question the page asks carries its version now (`/__livereload?v=1.0.65`), and the browser tests run with the notice on, as production does.
-- Tests: 25 more, one of them in each real browser; each of 19 rules was broken once to see its test fail.
+- Tests: 24 more, one of them in each real browser; each of 19 rules was broken once to see its test fail.
 - Review (AD-23, Neon medium): round 1: nothing that had to be fixed; its six remarks fixed anyway (a menu left open took the first click on Refresh in Safari); round 2: one remark about a late answer, fixed; round 3: nothing found.
 
 ---

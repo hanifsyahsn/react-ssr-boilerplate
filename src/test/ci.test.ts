@@ -69,10 +69,16 @@ describe("what CI checks", () => {
         expect(JSON.parse(kept)).toEqual(["refs/heads/master", "refs/heads/development", "refs/heads/production"]);
     });
 
-    it("the image check never takes a container's name from the shell it runs in", () => {
-        expect(read("scripts/check-image.sh")).toMatch(
-            /^unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES$/m
-        );
+    it("the image check takes no container's name, port or nginx file from the shell it runs in", () => {
+        const forgotten = /^unset (.+)$/m.exec(read("scripts/check-image.sh"))?.[1].split(" ") ?? [];
+        const names = (file: string, pattern: RegExp) => [...read(file).matchAll(pattern)].map((match) => match[1]);
+        const settings = [
+            ...names("docker-compose.yml", /\$\{([A-Z_]+)/g).filter((name) => name !== "VERSION"), // the scripts set it
+            ...names("deploy.sh", /\$\(setting ([A-Z_]+)/g),
+            ...["HEALTH_TIMEOUT", "COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES"],
+        ];
+        expect(settings).toEqual(expect.arrayContaining(["APP_NAME", "LOCAL_PORT", "NGINX_UPSTREAM_FILE"]));
+        expect(settings.filter((name) => !forgotten.includes(name))).toEqual([]);
     });
 
     it("the search for secrets sees the whole history", () => {

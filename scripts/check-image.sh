@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Compose prefers these over .env: one left in the shell would rebuild and replace the container it names.
-unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
+unset APP_NAME COMPOSE_PROJECT_NAME LOCAL_PORT LOCAL_PORT_BLUE LOCAL_PORT_GREEN DEPLOY_STRATEGY DEPLOY_DRAIN_SECONDS NGINX_UPSTREAM_FILE NGINX_DIR HEALTH_TIMEOUT DOCKER_NETWORK COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 PORT=${CHECK_IMAGE_PORT:-3987}
 NAME="image-check-$$"
@@ -15,7 +15,8 @@ COPY=$(mktemp -d)
 cleanup() {
     status=$?
     if [ "$status" -ne 0 ]; then docker logs --tail 30 "$NAME" 2>&1 || true; fi
-    docker rm -f "$NAME" >/dev/null 2>&1 || true
+    rm -f "$COPY/visiting" # ends the visitors of check-blue-green.sh
+    docker rm -f "$NAME" "${NAME}_blue" "${NAME}_green" >/dev/null 2>&1 || true
     docker images -q "$NAME" | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
     docker network rm "$NAME" >/dev/null 2>&1 || true
     rm -rf "$COPY"
@@ -69,6 +70,8 @@ mv package.json.good package.json
 docker tag "$NAME:0.0.0-broken" "$NAME:$VERSION"
 goes_back "the same version, rebuilt,"
 ok "a version that doesn't start gives way to the one before"
+
+. ./scripts/check-blue-green.sh
 
 [ "$(docker exec "$NAME" id -u)" = 10001 ] || fail "the app doesn't run as user 10001"
 for folder in /app /app/dist /app/dist/client /app/dist/server; do # one by one: a refusal of one must not hide the other

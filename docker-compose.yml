@@ -1,43 +1,65 @@
 # AD-18: the same file on every server. Every per-server value comes from .env
 # (see .env.example, "Docker deploy"); never edit this file on a server.
 # Build and deploy with ./build.sh && ./deploy.sh, never `docker compose restart`.
+
+# What every container of the app has, however it is deployed
+x-app: &app
+  image: ${APP_NAME:?set APP_NAME in .env}:${VERSION:?run ./build.sh or ./deploy.sh, they set VERSION}
+  restart: unless-stopped
+  # What someone who breaks into the app can still do in here: next to nothing. No file can be written (the app writes
+  # none; one that must gets a `tmpfs:` or a volume for that folder), no rights of root are left and none can be gained.
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 200 # Node uses about 20 (threads count too)
+  # deploy.sh stops with SIGTERM; the app closes open connections after 15 s (src/server/shutdown.ts)
+  stop_grace_period: 30s
+  env_file:
+    - .env
+  environment:
+    NODE_ENV: production
+    PORT: 3000
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "15"
+  networks:
+    backend:
+      # One name for all of them, for who calls the app over this network (Prometheus: <APP_NAME>:9091)
+      aliases:
+        - ${APP_NAME:?set APP_NAME in .env}
+
 services:
   app:
+    <<: *app
     build:
       context: .
       labels:
         # build.sh removes this project's dangling images by this label
         - "project=${APP_NAME:?set APP_NAME in .env}"
     container_name: ${APP_NAME:?set APP_NAME in .env}
-    image: ${APP_NAME:?set APP_NAME in .env}:${VERSION:?run ./build.sh or ./deploy.sh, they set VERSION}
     ports:
       # Loopback only: the host nginx is the only public entry (TLS, security headers, limits).
       # Node still listens on every interface inside the container.
       # The metrics' port (METRICS_ADDRESS) is not published at all: Prometheus reads it over the network below.
       - "127.0.0.1:${LOCAL_PORT:-3000}:3000"
-    restart: unless-stopped
-    # What someone who breaks into the app can still do in here: next to nothing. No file can be written (the app writes
-    # none; one that must gets a `tmpfs:` or a volume for that folder), no rights of root are left and none can be gained.
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 200 # Node uses about 20 (threads count too)
-    # deploy.sh stops with SIGTERM; the app closes open connections after 15 s (src/server/shutdown.ts)
-    stop_grace_period: 30s
-    env_file:
-      - .env
-    environment:
-      NODE_ENV: production
-      PORT: 3000
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
-        max-file: "15"
-    networks:
-      - backend
+
+  # The two that take turns with DEPLOY_STRATEGY=bluegreen (deploy.sh). Without it they are never started.
+  app_blue:
+    <<: *app
+    profiles: [bluegreen]
+    container_name: ${APP_NAME:?set APP_NAME in .env}_blue
+    ports:
+      - "127.0.0.1:${LOCAL_PORT_BLUE:-}:3000"
+  app_green:
+    <<: *app
+    profiles: [bluegreen]
+    container_name: ${APP_NAME:?set APP_NAME in .env}_green
+    ports:
+      - "127.0.0.1:${LOCAL_PORT_GREEN:-}:3000"
 
 networks:
   # Shared with the API container, so API_BASE_URL can be http://<api container>:<port>.
