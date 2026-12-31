@@ -43,6 +43,8 @@ import { CLIENT_ASSETS_PREFIX, type ClientAssets } from "./clientAssets";
 import { servePrecompressed } from "./precompressed";
 import { SERVICE_WORKER_PATH } from "../serviceWorker/pushWorker";
 import type { RouteContext } from "../types/routing";
+import { MINIMUM_VERSION } from "../minimumVersion";
+import { APP_VERSION } from "../version";
 
 export interface AppConfig {
     isDev: boolean;
@@ -56,6 +58,8 @@ export interface AppConfig {
     sourceMapsDir?: string;
     liveReloadMode: LiveReloadMode;
     buildId: string;
+    /** The oldest version an open tab may go on with. Left out: `MINIMUM_VERSION`. */
+    minimumVersion?: string;
     /**
      * MOCK_AUTH=true: the session endpoints (`/api/auth/*`, `/api/me`) are served
      * by the in-process mock and SSR asks the mock, so the app runs without the backend.
@@ -109,7 +113,7 @@ export function createApp(config: AppConfig): Express {
     // AD-29: the browser-visible values, the same for every page this app renders.
     const runtimeConfig = runtimeConfigFrom(config);
     const app = express();
-    const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev, config.buildId);
+    const liveReloadScript = liveReloadClientScript(config.liveReloadMode, config.isDev, config.buildId, APP_VERSION);
 
     // AD-27: before every route, so every answer (4xx / 5xx included) carries them.
     registerSecurityHeaders(app);
@@ -130,7 +134,7 @@ export function createApp(config: AppConfig): Express {
     });
 
     if (config.liveReloadMode !== "off") {
-        registerLiveReloadEndpoint(app, config.buildId, config.isDev);
+        registerLiveReloadEndpoint(app, config.buildId, config.isDev, config.minimumVersion ?? MINIMUM_VERSION);
     }
 
     // AD-10: hashed names never change content, so a year and `immutable` (no revalidation).

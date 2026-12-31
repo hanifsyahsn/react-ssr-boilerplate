@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { ERROR_TITLE } from "../src/components/error-screen/errorText";
 import { expect, hydrated, open, test } from "./fixtures";
@@ -75,6 +76,38 @@ test("a browser that doesn't know 'strict-dynamic' (Safari before 15.4) may load
     await page.getByRole("link", { name: "Login" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Login" })).toBeVisible();
     expect(loads).toEqual([]);
+});
+
+test("a tab whose version may not go on can only refresh, whatever the page does", async ({ page }) => {
+    let next = "retry: 1\ndata: another-build\n\n";
+    await page.route(/\/__livereload\?v=/, (route) => route.fulfill({ contentType: "text/event-stream", body: next }));
+    await page.clock.install();
+    await open(page, "/auth/login");
+    await page.clock.fastForward("05:00");
+    await expect(page.getByRole("alert").filter({ hasText: "A new version is available." })).toBeVisible();
+
+    next = `: refresh required\n${next}`;
+    await page.clock.fastForward("05:00");
+    const dialog = page.getByRole("alertdialog", { name: "Please refresh to continue" });
+    const refresh = dialog.getByRole("button", { name: "Refresh" });
+    await expect(refresh).toBeFocused();
+    await expect(page.getByRole("alert").filter({ hasText: "A new version is available." })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+
+    for (const key of ["Tab", "Shift+Tab", "Escape", "Tab"]) await page.keyboard.press(key);
+    await expect(refresh).toBeFocused();
+    // The field under it takes neither a click nor the focus.
+    const box = await page.locator("#email").boundingBox();
+    if (box) await page.mouse.click(box.x + 5, box.y + 5);
+    await page.locator("#email").evaluate((field) => field.focus());
+    await expect(page.locator("#email")).not.toBeFocused();
+
+    const loads = pageLoads(page);
+    const loaded = page.waitForEvent("load");
+    await refresh.click();
+    await loaded;
+    expect(loads).toEqual(["/auth/login"]);
+    await expect(dialog).toHaveCount(0);
 });
 
 test.describe("a tab left open while a new version was deployed", () => {

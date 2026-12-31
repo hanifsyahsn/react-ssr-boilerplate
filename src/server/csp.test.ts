@@ -128,7 +128,7 @@ describe("page policy (AD-40)", () => {
     });
 
     it("keeps style attributes out of the new-version banner, which the policy would strip", () => {
-        expect(liveReloadClientScript("prompt", false, "build-1")).not.toMatch(/style="/);
+        expect(liveReloadClientScript("prompt", false, "build-1", "1.0.0")).not.toMatch(/style="/);
     });
 });
 

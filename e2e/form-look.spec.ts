@@ -215,11 +215,11 @@ test("a button with a look of its own keeps it: the link-like one and the passwo
 });
 
 test("the banner about a new version can be read, and its buttons can be seen", async ({ page }) => {
-    await page.route("**/__livereload", (route) =>
+    await page.route(/\/__livereload\?v=/, (route) =>
         route.fulfill({ contentType: "text/event-stream", body: "retry: 1\ndata: the-new-build\n\n" })
     );
     await page.clock.install();
-    await openControls(page, `<script>${liveReloadClientScript("prompt", false, "the-old-build")}</script>`);
+    await openControls(page, `<script>${liveReloadClientScript("prompt", false, "the-old-build", "1.0.0")}</script>`);
     await page.clock.fastForward("05:00"); // when it asks
     const banner = page.getByRole("alert");
     await expect(banner).toContainText("A new version is available.");

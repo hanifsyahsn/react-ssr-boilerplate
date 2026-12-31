@@ -3,8 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
+import { fireEvent, within } from "@testing-library/dom";
+import { MINIMUM_VERSION } from "../minimumVersion";
+import { APP_VERSION } from "../version";
 import {
     computeBuildId,
+    isOlder,
     liveReloadClientScript,
     registerLiveReloadEndpoint,
     resolveLiveReloadMode,
@@ -28,6 +32,35 @@ describe("resolveLiveReloadMode (LIVE_RELOAD env var)", () => {
         expect(result.warning).toBe(
             'Unknown LIVE_RELOAD="sometimes", falling back to "prompt" (use auto | prompt | off)'
         );
+    });
+});
+
+describe("isOlder: which versions a minimum stops", () => {
+    it.each([
+        ["1.0.9", "1.0.10"],
+        ["1.9.9", "1.10.0"],
+        ["1.9.9", "2.0.0"],
+    ])("%s is older than %s", (version, minimum) => {
+        expect(isOlder(version, minimum)).toBe(true);
+        expect(isOlder(minimum, version)).toBe(false);
+    });
+
+    it("a version is not older than itself", () => {
+        expect(isOlder("1.2.3", "1.2.3")).toBe(false);
+    });
+
+    it.each([undefined, "", "abc", "1.2", ["0.0.1", "0.0.2"], { a: "0.0.1" }, Object.create(null)])(
+        "stops nobody over what isn't a version: %j",
+        (version) => {
+            expect(isOlder(version, "9.9.9")).toBe(false);
+        }
+    );
+});
+
+describe("MINIMUM_VERSION", () => {
+    it("is a version, and not above the app's own: a tab that has refreshed may go on", () => {
+        expect(MINIMUM_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+        expect(isOlder(APP_VERSION, MINIMUM_VERSION)).toBe(false);
     });
 });
 
@@ -82,7 +115,7 @@ class FakeEventSource {
 }
 
 function runScript(mode: LiveReloadMode) {
-    const body = liveReloadClientScript(mode, true, "build-1"); // the page comes from build-1
+    const body = liveReloadClientScript(mode, true, "build-1", "1.1.0"); // the page comes from build-1
     const reload = vi.fn();
     const setTimeoutFake = vi.fn(() => 7);
     const clearTimeoutFake = vi.fn();
@@ -102,12 +135,13 @@ function runScript(mode: LiveReloadMode) {
 }
 
 const banner = () => document.getElementById("__livereload-prompt");
+const mustRefresh = () => document.getElementById("__livereload-required");
 
 describe("live reload client script in development: a stream", () => {
     afterEach(() => banner()?.remove());
 
     it("is empty when live reload is off", () => {
-        expect(liveReloadClientScript("off", true, "build-1")).toBe("");
+        expect(liveReloadClientScript("off", true, "build-1", "1.1.0")).toBe("");
     });
 
     it("connects to /__livereload on page load", () => {
@@ -250,6 +284,8 @@ describe("live reload client script in production: a question now and then", () 
     afterEach(() => {
         stop();
         banner()?.remove();
+        mustRefresh()?.remove();
+        document.body.removeAttribute("inert");
         vi.useRealTimers();
         vi.restoreAllMocks();
     });
@@ -257,22 +293,30 @@ describe("live reload client script in production: a question now and then", () 
     function runInProduction(mode: LiveReloadMode = "prompt") {
         const server = {
             build: "build-1",
-            answer: () => Promise.resolve(new Response(`retry: 1\ndata: ${server.build}\n\n`)),
+            required: false,
+            answer: () =>
+                Promise.resolve(
+                    new Response(`${server.required ? ": refresh required\n" : ""}retry: 1\ndata: ${server.build}\n\n`)
+                ),
         };
         const ask = vi.fn((_url: string, _init: RequestInit) => server.answer());
         const reload = vi.fn();
         const page = new EventTarget();
-        const listen = vi.spyOn(document, "addEventListener");
+        const added = [document, window].map((target) => ({ target, listen: vi.spyOn(target, "addEventListener") }));
         FakeEventSource.instances = [];
-        new Function("window", "location", "EventSource", "fetch", liveReloadClientScript(mode, false, "build-1"))(
-            page,
-            { reload },
-            FakeEventSource,
-            ask
-        );
-        const listeners = listen.mock.calls.map(([type, listener]) => [type, listener] as const);
+        new Function(
+            "window",
+            "location",
+            "EventSource",
+            "fetch",
+            liveReloadClientScript(mode, false, "build-1", "1.1.0")
+        )(page, { reload }, FakeEventSource, ask);
         stop = () => {
-            for (const [type, listener] of listeners) document.removeEventListener(type, listener);
+            for (const { target, listen } of added) {
+                for (const [type, listener, options] of listen.mock.calls) {
+                    target.removeEventListener(type, listener, options);
+                }
+            }
         };
         const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
         const show = async (state: DocumentVisibilityState) => {
@@ -297,7 +341,7 @@ describe("live reload client script in production: a question now and then", () 
     it("asks every 5 minutes, past every cache, and shows the banner once a new version is there", async () => {
         const { server, ask, pass } = runInProduction();
         await pass(5 * MINUTE);
-        expect(ask).toHaveBeenCalledExactlyOnceWith("/__livereload", { cache: "no-store" });
+        expect(ask).toHaveBeenCalledExactlyOnceWith("/__livereload?v=1.1.0", { cache: "no-store" });
         expect(banner()).toBeNull();
         server.build = "build-2";
         await pass(5 * MINUTE);
@@ -358,6 +402,116 @@ describe("live reload client script in production: a question now and then", () 
         }
     });
 
+    describe("a version that may not go on", () => {
+        async function stopped(mode?: LiveReloadMode) {
+            const page = runInProduction(mode);
+            Object.assign(page.server, { build: "build-2", required: true });
+            await page.pass(5 * MINUTE);
+            return page;
+        }
+
+        it("gets a dialog with nothing but Refresh, which has the focus and reloads the page", async () => {
+            const { reload } = await stopped();
+            const dialog = within(document.documentElement).getByRole("alertdialog", {
+                name: "Please refresh to continue",
+            });
+            expect(dialog).toHaveAccessibleDescription(/Anything you haven't saved here will be lost\./);
+            const button = within(dialog).getByRole("button");
+            expect(button).toHaveTextContent("Refresh");
+            expect(button).toHaveFocus();
+            expect(reload).not.toHaveBeenCalled(); // never by itself: the visitor may be typing
+            button.click();
+            expect(reload).toHaveBeenCalledOnce();
+        });
+
+        it("has the whole page out of reach, and stands outside it, so that a dialog of the page can't disable it", async () => {
+            await stopped();
+            expect(document.body).toHaveAttribute("inert");
+            expect(document.body).not.toContainElement(mustRefresh());
+        });
+
+        it("keeps Tab on the button in a browser without inert, and leaves the other keys alone", async () => {
+            await stopped();
+            const button = within(mustRefresh()!).getByRole("button");
+            button.blur();
+            expect(fireEvent.keyDown(document.body, { key: "a" })).toBe(true);
+            expect(button).not.toHaveFocus();
+            expect(fireEvent.keyDown(document.body, { key: "Tab" })).toBe(false);
+            expect(button).toHaveFocus();
+        });
+
+        it("hears a click on Refresh and the keys before the page, whose open menu or dialog would take them", async () => {
+            const pageHears = vi.fn((event: Event) => event.stopImmediatePropagation());
+            for (const type of ["click", "keydown"]) document.addEventListener(type, pageHears, true);
+            const { reload } = await stopped();
+            const button = within(mustRefresh()!).getByRole("button");
+            fireEvent.keyDown(button, { key: "Escape" });
+            expect(pageHears).not.toHaveBeenCalled();
+            fireEvent.click(mustRefresh()!);
+            expect(reload).not.toHaveBeenCalled();
+            fireEvent.click(button);
+            expect(reload).toHaveBeenCalledOnce();
+            for (const type of ["click", "keydown"]) document.removeEventListener(type, pageHears, true);
+        });
+
+        it.each([
+            ["still there", () => {}],
+            ["put off with Later", () => (banner()!.querySelector('[data-act="dismiss"]') as HTMLElement).click()],
+        ])("gets it in place of the banner of an earlier version, %s", async (_case, act) => {
+            const { server, pass } = runInProduction();
+            server.build = "build-2";
+            await pass(5 * MINUTE);
+            act();
+            server.required = true;
+            await pass(5 * MINUTE);
+            expect(banner()).toBeNull();
+            expect(mustRefresh()).not.toBeNull();
+        });
+
+        it("asks no more: that one dialog stays, whatever is released after it", async () => {
+            const { server, ask, pass, show, backButton } = await stopped();
+            server.build = "build-3";
+            await pass(10 * MINUTE);
+            await show("visible");
+            await backButton();
+            expect(ask).toHaveBeenCalledOnce();
+            expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+        });
+
+        it("gets no second dialog, nor the banner, from an answer that was late", async () => {
+            const { server, pass, show } = runInProduction();
+            const answers: ((text: string) => void)[] = [];
+            server.answer = () =>
+                new Promise((resolve) => {
+                    answers.push((text) => resolve(new Response(text)));
+                });
+            for (let i = 0; i < 3; i++) {
+                await pass(MINUTE);
+                await show("visible");
+            }
+            expect(answers).toHaveLength(3);
+            answers[0](": refresh required\ndata: build-2\n\n");
+            answers[1](": refresh required\ndata: build-2\n\n");
+            answers[2]("data: build-3\n\n");
+            await pass(0);
+            expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+            expect(banner()).toBeNull();
+        });
+
+        it("isn't stopped by a wrong setting when it is the newest itself", async () => {
+            const { server, pass } = runInProduction();
+            server.required = true;
+            await pass(5 * MINUTE);
+            expect(mustRefresh()).toBeNull();
+        });
+
+        it("auto mode: reloads as always, without a dialog", async () => {
+            const { reload } = await stopped("auto");
+            expect(reload).toHaveBeenCalledOnce();
+            expect(mustRefresh()).toBeNull();
+        });
+    });
+
     it("auto mode: reloads the page", async () => {
         const { server, reload, pass } = runInProduction("auto");
         server.build = "build-2";
@@ -390,7 +544,7 @@ describe("/__livereload endpoint in development", () => {
     function connect() {
         let handler!: (req: any, res: any) => void;
         const app = { get: (_path: string, h: typeof handler) => (handler = h) } as any;
-        registerLiveReloadEndpoint(app, "build-xyz", true);
+        registerLiveReloadEndpoint(app, "build-xyz", true, "0.0.0");
 
         const req = new EventEmitter();
         const res = { set: vi.fn(), flushHeaders: vi.fn(), write: vi.fn() };

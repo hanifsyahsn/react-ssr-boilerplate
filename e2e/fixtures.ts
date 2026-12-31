@@ -23,7 +23,7 @@ function serverEnv(port: number): NodeJS.ProcessEnv {
         API_BASE_URL: "http://127.0.0.1:9", // nothing listens there: the mock answers, no real backend is reached
         MOCK_AUTH: "true",
         ALLOW_MOCK_AUTH_IN_PRODUCTION: "true",
-        LIVE_RELOAD: "off",
+        LIVE_RELOAD: "prompt", // what production does
         CSP_REPORT_ONLY: "",
     };
 }

@@ -10,6 +10,21 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.65 · 2026-12-31 · feature
+
+**A release can require open tabs to refresh**
+
+- Until now a tab left open while a new version came out got a notice with "Refresh" and "Later". That stays, for an ordinary release.
+- **New: `MINIMUM_VERSION` in `src/minimumVersion.ts`.** A tab from an older version gets a dialog over the whole page with only "Refresh". Set it, in the release's own commit, when an open tab must not go on: the API changed in a way the old page can't handle, or a security fix. Who skipped that release and is still on an older one has to refresh too.
+- The page never reloads by itself: the visitor presses the button, and is told that what isn't saved here is lost.
+- It takes up to 5 minutes, or until the visitor comes back to the tab, as with the notice. A tab opened before this version only knows the notice. `LIVE_RELOAD=off` turns both off.
+- **For every derived repo:** take it over before the first release that needs it, since only tabs opened after that know the dialog.
+- Existing tests that changed: the question the page asks carries its version now (`/__livereload?v=1.0.65`), and the browser tests run with the notice on, as production does.
+- Tests: 25 more, one of them in each real browser; each of 19 rules was broken once to see its test fail.
+- Review (AD-23, Neon medium): round 1: nothing that had to be fixed; its six remarks fixed anyway (a menu left open took the first click on Refresh in Safari); round 2: one remark about a late answer, fixed; round 3: nothing found.
+
+---
+
 ## 1.0.64 · 2026-12-31 · fix · AD-18
 
 **What went wrong is no longer shown, or left, as if it went right: a logout, a session check, a deploy**
@@ -23,7 +38,7 @@ A repo created from this boilerplate replaces these entries with its own first o
 - The two calls the server makes for the session follow no redirect, so a visitor's cookies never go anywhere else.
 - **For every derived repo with a sign-in:** the first two points, the wrong password and when the check runs (`src/client/index.tsx`); with these Docker files: `deploy.sh`.
 - Existing tests that changed, because the rule did: a failed logout (store, and the push subscription), a failed session check and a failed login (store).
-- Tests: 26 more, two of them in each real browser; each of 19 rules was broken once to see its test fail. `npm run check:image` deploys two versions that don't start and looks whether the old one is back.
+- Tests: 22 more, two of them in each real browser; each of 19 rules was broken once to see its test fail. `npm run check:image` deploys two versions that don't start and looks whether the old one is back.
 - Review (AD-23, Neon high): round 1: three findings (the wrong password; the focus after "Try again"; a second failure a screen reader didn't hear), fixed with two of its three remarks; round 2 (medium): one, when the session check runs, fixed; round 3 (medium): nothing found.
 
 ---

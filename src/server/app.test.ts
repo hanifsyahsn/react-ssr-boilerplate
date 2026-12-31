@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { APP_VERSION } from "../version";
 import type http from "node:http";
 import nodeHttp from "node:http";
 import type { AddressInfo } from "node:net";
@@ -577,7 +578,7 @@ describe("live reload wiring", () => {
         const app = testApp({ liveReloadMode: "prompt", buildId: "abc123", isDev: false });
         const page = await request(app).get("/");
         expect(page.text).not.toContain("EventSource");
-        expect(page.text).toContain('fetch("/__livereload"');
+        expect(page.text).toContain('fetch("/__livereload?v="');
 
         const res = await request(app).get("/__livereload"); // comes back only because the answer ends
         expect(res.status).toBe(200);
@@ -585,6 +586,16 @@ describe("live reload wiring", () => {
         // An older tab opened a stream: it needs this type and shape, and then waits an hour, not 5 s, to connect again.
         expect(res.headers["content-type"]).toMatch(/^text\/event-stream/);
         expect(res.text).toBe("retry: 3600000\ndata: abc123\n\n");
+    });
+
+    it("in production tells a tab older than the minimum version that it must refresh, and nobody else", async () => {
+        const app = testApp({ liveReloadMode: "prompt", buildId: "abc123", isDev: false, minimumVersion: "1.2.0" });
+        const answer = async (query: string) => (await request(app).get(`/__livereload${query}`)).text;
+        expect(await answer("?v=1.1.9")).toBe(": refresh required\nretry: 3600000\ndata: abc123\n\n");
+        for (const query of ["?v=1.2.0", "?v=1.3.0", "", "?v=1.1.9&v=1.1.8", "?v=x"]) {
+            expect(await answer(query), query).toBe("retry: 3600000\ndata: abc123\n\n");
+        }
+        expect((await request(app).get("/")).text).toContain(`var version = "${APP_VERSION}"`);
     });
 
     it("injects no script and has no endpoint when LIVE_RELOAD is off", async () => {

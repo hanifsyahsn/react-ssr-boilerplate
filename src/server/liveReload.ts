@@ -8,7 +8,8 @@ import type { Express, Request, Response } from "express";
 // and hears of a new build at once; in production it asks now and then, so that
 // open tabs hold no connections. LIVE_RELOAD picks what happens at a new build:
 // "auto" reloads, "prompt" shows a banner, "off" disables it. Defaults to
-// "auto" in development and "prompt" in production.
+// "auto" in development and "prompt" in production. A release can make "prompt" a must for older tabs: see
+// src/minimumVersion.ts.
 export const LIVE_RELOAD_MODES = ["auto", "prompt", "off"] as const;
 export type LiveReloadMode = (typeof LIVE_RELOAD_MODES)[number];
 
@@ -43,7 +44,22 @@ export function computeBuildId(files: string[]): string {
     return hash.digest("hex").slice(0, 12);
 }
 
+/** Whether `version` is older than `minimum`. False for anything that isn't x.y.z: nobody is stopped by mistake. */
+export function isOlder(version: unknown, minimum: string): boolean {
+    const parts = (value: unknown) =>
+        /^(\d+)\.(\d+)\.(\d+)$/
+            .exec(typeof value === "string" ? value : "")
+            ?.slice(1)
+            .map(Number);
+    const [mine, least] = [parts(version), parts(minimum)];
+    if (!mine || !least) return false;
+    const at = mine.findIndex((part, i) => part !== least[i]);
+    return at !== -1 && mine[at] < least[at];
+}
+
 const ENDPOINT = "/__livereload";
+/** A line of the answer that a stream takes for a comment, so a tab from an older version just skips it. */
+const REQUIRED = ": refresh required";
 
 /** Development: a stream, open as long as the page is. */
 const LISTEN = `
@@ -71,13 +87,13 @@ const LISTEN = `
 const ASK = `
             var asked = Date.now();
             function ask() {
-                if (document.visibilityState === "hidden") return;
+                if (stopped || document.visibilityState === "hidden") return;
                 asked = Date.now();
-                fetch("${ENDPOINT}", { cache: "no-store" })
+                fetch("${ENDPOINT}?v=" + encodeURIComponent(version), { cache: "no-store" })
                     .then(function (res) { return res.ok ? res.text() : ""; })
                     .then(function (text) {
                         var id = /^data: (\\S+)$/m.exec(text);
-                        if (id) heard(id[1]);
+                        if (id) heard(id[1], text.indexOf("${REQUIRED}") !== -1);
                     })
                     .catch(function () {}); // offline, or the server is just starting again: the next answer tells
             }
@@ -94,15 +110,18 @@ const ASK = `
  * Code of the inline script in the HTML shell; empty when live reload is off. It styles the banner through
  * `element.style`: a `style="…"` attribute in `innerHTML` violates the page's CSP (AD-40).
  * `buildId` is the build this page comes from. Taking the server's first message for it instead would miss a new version
- * that arrived between the page and that message.
+ * that arrived between the page and that message. `version` is the app's version in this page, for the server to say
+ * whether it may go on.
  */
-export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, buildId: string): string {
+export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, buildId: string, version: string): string {
     if (mode === "off") return "";
     return `
         (function () {
             var mode = ${JSON.stringify(mode)};
             var buildId = ${JSON.stringify(buildId)};
+            var version = ${JSON.stringify(version)};
             var told; // the last new version the visitor was told about
+            var stopped; // this version may not go on
 
             function showPrompt() {
                 if (document.getElementById("__livereload-prompt")) return;
@@ -124,9 +143,48 @@ export function liveReloadClientScript(mode: LiveReloadMode, isDev: boolean, bui
                 document.body.appendChild(bar);
             }
 
-            function heard(id) {
+            // Next to <body>, not in it: all of the page is out of reach then, and a dialog of the page, which puts
+            // what it finds in <body> out of reach, can't do that to this one.
+            function stop() {
+                stopped = true;
+                var bar = document.getElementById("__livereload-prompt");
+                if (bar) bar.remove();
+                var cover = document.createElement("div");
+                cover.id = "__livereload-required";
+                cover.setAttribute("role", "alertdialog");
+                cover.setAttribute("aria-modal", "true");
+                cover.setAttribute("aria-labelledby", "__livereload-title");
+                cover.setAttribute("aria-describedby", "__livereload-text");
+                cover.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:rgba(17,24,39,.75);font:16px/1.5 system-ui,sans-serif";
+                cover.innerHTML = '<div><div id="__livereload-title">Please refresh to continue</div>'
+                    + "<div id='__livereload-text'>A new version is out and this page can't go on with the old one. Anything you haven't saved here will be lost.</div>"
+                    + '<button type="button">Refresh</button></div>';
+                cover.firstChild.style.cssText = "max-width:400px;margin:auto;padding:24px;border-radius:12px;background:#fff;color:#111827";
+                cover.querySelector("#__livereload-title").style.cssText = "font-size:20px;font-weight:600";
+                cover.querySelector("#__livereload-text").style.cssText = "margin:8px 0 20px";
+                var button = cover.querySelector("button");
+                button.style.cssText = "min-height:44px;padding:8px 20px;border:0;border-radius:8px;background:#111827;color:#fff;font:inherit;cursor:pointer";
+                document.documentElement.appendChild(cover);
+                document.body.setAttribute("inert", "");
+                button.focus();
+                // Heard before the page hears them: a menu left open takes the first click outside it for itself, and Esc
+                // would close a dialog behind this one.
+                self.addEventListener("click", function (e) {
+                    if (e.target === button) location.reload();
+                }, true);
+                self.addEventListener("keydown", function (e) {
+                    e.stopPropagation();
+                    if (e.key !== "Tab") return;
+                    e.preventDefault(); // without inert (Safari before 15.5) it would go on into the page
+                    button.focus();
+                }, true);
+            }
+
+            function heard(id, required) {
                 // The page's own version again (a rollback, an instance not updated yet) is no news.
-                if (id === buildId || id === told) return;
+                if (stopped || id === buildId) return;
+                if (required && mode === "prompt") return stop();
+                if (id === told) return;
                 told = id;
                 if (mode === "auto") location.reload();
                 else showPrompt();
@@ -136,13 +194,14 @@ ${isDev ? LISTEN : ASK}
     `;
 }
 
-export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev: boolean): void {
+export function registerLiveReloadEndpoint(app: Express, buildId: string, isDev: boolean, minimum: string): void {
     if (!isDev) {
-        app.get(ENDPOINT, (_req: Request, res: Response) => {
+        app.get(ENDPOINT, (req: Request, res: Response) => {
             res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
             // Written like the stream: a tab opened before 1.0.51 still listens for one. It hears of the new version
             // from this, and then comes back only once an hour.
-            res.send(`retry: 3600000\ndata: ${buildId}\n\n`);
+            const required = isOlder(req.query.v, minimum) ? `${REQUIRED}\n` : "";
+            res.send(`${required}retry: 3600000\ndata: ${buildId}\n\n`);
         });
         return;
     }
