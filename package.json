@@ -1,6 +1,6 @@
 {
   "name": "react-ssr-boilerplate",
-  "version": "1.0.67",
+  "version": "1.0.68",
   "main": "index.js",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -25,6 +25,7 @@
     "check:image": "bash scripts/check-image.sh",
     "check:secrets": "bash scripts/check-secrets.sh",
     "check:new-repo": "bash scripts/check-new-repo.sh",
+    "measure:load": "npm run build && node scripts/measure-load.js",
     "new-repo": "node scripts/new-repo.js",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage"
   },

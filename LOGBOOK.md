@@ -10,6 +10,18 @@ A repo created from this boilerplate replaces these entries with its own first o
 
 ---
 
+## 1.0.68 · 2026-12-31 · development
+
+**How many visitors one server can take is measured now**
+
+- New: `npm run measure:load` starts the production build with a stand-in backend and asks as fast as it can.
+- **Result on a developer laptop:** about 450 to 1,700 pages a second and 380 to 1,000 `/api` calls, from one process, with none failing. A backend that takes 3 seconds holds up only the pages that ask it.
+- Found: the `/api` proxy opens a new connection to the backend for every call, which is its first limit. Left as it is: far above what an internal app needs, and keeping them open has traps of its own. What to do when an app gets there is written down.
+- **For every derived repo:** optional; worth a run before an app is opened to the public.
+- Nothing in the app itself changed, so no review round. Tests: 3 more.
+
+---
+
 ## 1.0.67 · 2026-12-31 · feature · AD-18
 
 **A deploy without a moment away, for apps that need it (blue-green)**

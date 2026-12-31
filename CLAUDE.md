@@ -18,6 +18,7 @@ npm run test:e2e      # production build + tests in Chromium and WebKit (AD-42);
 npm run audit:prod    # dependency audit (AD-38), audit:all: also the build tools, critical only, audit:node: a hole in the image's Node (AD-36), audit:image: in the rest of the image (needs Docker). Own CI workflow, also weekly; need the network, so not in check
 npm run check:size    # production build of the client, then what a visitor downloads against scripts/size-budget.json (build.md)
 npm run check:image   # Docker image built, deployed and checked on the mock; check:secrets: no secret in any commit (ci.md). Own CI jobs, need Docker
+npm run measure:load  # how many visitors one server process can take, on this computer (load.md); by hand, not in CI
 npm run new-repo -- ../my-app --title "My App"   # new repo from this one (new-repo.md); check:new-repo proves it works, own CI job
 npm run dev           # webpack watches client+server, runs dist/server/server.js and starts it again on change (build.md)
 npm run build         # production bundles of client + server into dist/, whatever NODE_ENV says
@@ -55,6 +56,7 @@ npm start             # production server (run build first)
 | `auth-pages.md` | `src/pages/{login,forgot-password,reset-password,register,verify-email,change-password,devices}/**`, `src/service/{authApi,newPassword,session,deviceName,loginNext}*`, `src/client/PrivateRoute*`, `src/hooks/**`, `src/server/{mockAuth,authRoutes}*` | auth pages beyond login (forgot / reset password, sign up + verify email, change password, device list, back to the page after login so far): shared pieces, decisions, mock, order of the next ones |
 | `layers.md` | `src/components/{layers,loading}/**`, `src/hooks/**`, `src/pages/App.tsx`, `e2e/layers*` | AD-34: shared dialog, confirm dialog and menu, one closing rule, what is behind a layer is out of reach |
 | `web-push.md` | `src/serviceWorker/**`, `src/service/{webPush,pushApi}*`, `src/components/web-push/**`, `src/pages/devices/**`, `webpack.client.js` | AD-41: push notifications: service worker, opt-in card, switch, life cycle, backend contract |
+| `load.md` | `scripts/measure-load.js`, `src/server/{apiProxy,render,app}*` | how many visitors one process can take, what was measured, the first limit |
 | `docker-deploy.md` | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `*.sh`, `.env.example`, `src/server/{server,shutdown,healthz}.ts*` | AD-18 / AD-15: one committed set of Docker files, `.env` per server, UID 10001, loopback port, `/healthz`, graceful shutdown, optional blue-green |
 | `versioning.md` | `package.json`, `LOGBOOK.md`, `src/version.ts`, `webpack.*.js`, `vitest.config.mts` | AD-13: version source, footer, commit titles, LOGBOOK, patch only here, release flow in deploying repos |
 | `fonts.md` | `src/**/*.{css,tsx}`, `src/server/render.tsx`, `src/assets/**`, `webpack.*.js` | AD-35 (optional default): UI text in a system stack (`--font-sans`), codes in JetBrains Mono (`font-mono`), self-hosted + hashed + SHA-checked, never from a font CDN |
